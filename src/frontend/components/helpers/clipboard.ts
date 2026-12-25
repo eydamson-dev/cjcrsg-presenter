@@ -68,6 +68,7 @@ import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
 import { setCaret } from "../edit/scripts/textStyle"
+import { isEditingSlides } from "../present/presentScreen"
 import { activeEdit } from "./../../stores"
 import { clone, keysToID, removeDeleted } from "./array"
 import { pasteText } from "./caretHelper"
@@ -247,7 +248,7 @@ export function selectAll(data: any = {}) {
     if (get(activePage) === "stage" && get(activeStage)?.id) {
         selectId = "stage_items"
     } else if (!selectId) {
-        if (get(activeEdit) && get(activePage) === "edit") selectId = "edit_items"
+        if (get(activeEdit) && (get(activePage) === "edit" || (isEditingSlides() && get(activeEdit).items?.length))) selectId = "edit_items"
         else if (get(activeStage) && get(activePage) === "stage") selectId = "stage_items"
         else if (get(activeDrawerTab) === "calendar" && get(drawerTabsData).calendar?.activeSubTab !== "timers") selectId = "events"
         else if ((get(activeShow)?.type === "show" || get(activeShow)?.type === undefined) && get(activePage) === "show") selectId = "slide"
@@ -589,7 +590,7 @@ const copyActions = {
 
 const pasteActions = {
     item: (data: any) => {
-        if (!data || get(activePage) !== "edit") return
+        if (!data || !isEditingSlides()) return
 
         if (get(activeEdit).id) {
             const type = get(activeEdit).type
@@ -762,7 +763,7 @@ const deleteActions = {
     },
     slide: (data, type: "delete" | "remove" = "delete") => {
         removeSlide(data, type)
-        if (get(activePage) === "edit") refreshEditSlide.set(true)
+        if (isEditingSlides()) refreshEditSlide.set(true)
     },
     group: (data: any) => {
         if (!Array.isArray(data)) return

@@ -33,6 +33,7 @@ export interface Show {
         template: null | ID
         customAction?: string // special custom trigger
         customFonts?: CustomFont[]
+        editor?: "lyrics" | "slides" // chosen editor on the Present page
     }
     timestamps: {
         created: number

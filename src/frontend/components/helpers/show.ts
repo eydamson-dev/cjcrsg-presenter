@@ -1,7 +1,8 @@
 import { get } from "svelte/store"
 import type { Item, Show, ShowList, Shows, Slide, TrimmedShow, TrimmedShows } from "../../../types/Show"
-import { activeEdit, activeFocus, activePage, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
+import { activeEdit, activeFocus, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
 import { translateText } from "../../utils/language"
+import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID, removeValues, sortByName, sortByNameAndNumber } from "./array"
 import { GetLayout } from "./get"
 import { history } from "./history"
@@ -106,7 +107,7 @@ export function openShow(showId: string) {
     activeShow.set(newShow)
 
     if (get(activeEdit).id) activeEdit.set({ type: "show", slide: 0, items: [], showId })
-    if (get(activePage) === "edit") refreshEditSlide.set(true)
+    if (isEditingSlides()) refreshEditSlide.set(true)
 }
 
 // check if label exists as a global label

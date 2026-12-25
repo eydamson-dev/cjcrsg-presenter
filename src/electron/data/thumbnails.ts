@@ -9,7 +9,7 @@ import type { Output } from "../../types/Output"
 import type { Resolution } from "../../types/Settings"
 import { requestToMain, sendToMain } from "../IPC/main"
 import { OutputHelper } from "../output/OutputHelper"
-import { createFolder, deleteFile, doesPathExist, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, makeDir, openInSystem, sanitizeFileName } from "../utils/files"
+import { createFolder, deleteFile, doesPathExist, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, makeDir, normalizeLocalPath, openInSystem, sanitizeFileName } from "../utils/files"
 import { waitUntilValueIsDefined } from "../utils/helpers"
 import { captureOptions } from "../utils/windowOptions"
 import { imageExtensions, videoExtensions } from "./media"
@@ -267,6 +267,22 @@ export function saveImage(data: { id?: string; path?: string; base64?: string; b
 
     const image = buffer ? nativeImage.createFromBuffer(Buffer.from(buffer)) : nativeImage.createFromDataURL(dataURL!)
     saveToDisk(savePath, image, data.format || "png", data.id)
+}
+
+/** The average color of an image. The app window is not allowed to read the pixels of local files. */
+export function getImageColor(filePath: string) {
+    const image = filePath.startsWith("data:") ? nativeImage.createFromDataURL(filePath) : nativeImage.createFromPath(normalizeLocalPath(filePath))
+    if (image.isEmpty()) return null
+
+    // the bitmap has 4 values for each pixel: blue, green, red and alpha
+    const pixels = image.resize({ width: 16, height: 16, quality: "good" }).toBitmap()
+    const average = (channel: number) => {
+        let sum = 0
+        for (let i = channel; i < pixels.length; i += 4) sum += pixels[i]
+        return Math.round(sum / (pixels.length / 4))
+    }
+
+    return "#" + [average(2), average(1), average(0)].map((value) => value.toString(16).padStart(2, "0")).join("")
 }
 
 export async function pdfToImage({ filePath }: { filePath: string }) {

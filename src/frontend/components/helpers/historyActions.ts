@@ -2,11 +2,12 @@ import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { breakLongLines, removeItemValues } from "../../show/slides"
-import { activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
+import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
 import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
 import { getItemText } from "../edit/scripts/textStyle"
+import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID } from "./array"
 import { history } from "./history"
 import { _updaters } from "./historyHelpers"
@@ -661,7 +662,7 @@ function handleTemplate(obj, data, initializing) {
             show.slides = slides
         }
         updateSlidesWithTemplate(template)
-        if (get(activePage) === "edit") refreshEditSlide.set(true)
+        if (isEditingSlides()) refreshEditSlide.set(true)
     }
 
     cachedShowsData.update((a) => {

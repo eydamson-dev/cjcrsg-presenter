@@ -1,0 +1,210 @@
+<script lang="ts">
+    import { createEventDispatcher } from "svelte"
+    import type { CustomFont } from "../../../types/Show"
+    import { dictionary } from "../../stores"
+    import { translateText } from "../../utils/language"
+    import T from "../helpers/T.svelte"
+    import ColorPalette from "./ColorPalette.svelte"
+    import FontPicker from "./FontPicker.svelte"
+    import SegmentedButtons from "./SegmentedButtons.svelte"
+    import type { SlideBackground } from "./slideBackground"
+    import { getColorName, toHexColor } from "./textColors"
+    import type { TextChange, TextStyles } from "./textStyles"
+
+    export let styles: TextStyles
+    export let background: SlideBackground
+    export let showFonts: CustomFont[] = []
+    export let disabled = false
+    /** there is no text to change yet */
+    export let isNew = false
+
+    /** songs only: the most lines any slide has */
+    export let linesPerSlide: number | null = null
+    export let canSplit = true
+
+    const dispatch = createEventDispatcher<{ change: TextChange; lines: number }>()
+    const change = (key: TextChange["key"], value: string | number, relative = false) => dispatch("change", { key, value, relative })
+
+    const SIZE_STEP = 10
+
+    let sizeElem: HTMLInputElement | undefined
+    function typeSize() {
+        const size = Number(sizeElem?.value)
+        if (size && size !== styles.size) change("font-size", size)
+        else if (sizeElem) sizeElem.value = String(styles.size)
+    }
+    function sizeKeydown(e: KeyboardEvent) {
+        // don't clear or change what is on screen
+        e.stopPropagation()
+        if (e.key === "Enter" || e.key === "Escape") sizeElem?.blur()
+    }
+
+    $: styleButtons = [
+        { value: "bold", key: "font-weight", on: "bold", icon: "bold", title: "edit._title_bold" },
+        { value: "italic", key: "font-style", on: "italic", icon: "italic", title: "edit._title_italic" },
+        { value: "underline", key: "text-decoration", on: "underline", icon: "underline", title: "edit._title_underline" }
+    ] as const
+    function toggleStyle(id: string | number) {
+        const button = styleButtons.find(({ value }) => value === id)
+        if (button) change(button.key, styles[button.value] ? "" : button.on)
+    }
+
+    const HORIZONTAL = [
+        { value: "start", icon: "alignLeft", title: "edit._title_left" },
+        { value: "center", icon: "alignCenter", title: "edit._title_center" },
+        { value: "end", icon: "alignRight", title: "edit._title_right" }
+    ]
+    const VERTICAL = [
+        { value: "start", icon: "alignTop", title: "edit._title_top" },
+        { value: "center", icon: "alignMiddle", title: "edit._title_center" },
+        { value: "end", icon: "alignBottom", title: "edit._title_bottom" }
+    ]
+    const LETTERS = [
+        { value: "", text: "Abc", title: "present.letters_typed" },
+        { value: "uppercase", text: "ABC", title: "present.letters_upper" },
+        { value: "lowercase", text: "abc", title: "present.letters_lower" }
+    ]
+
+    $: color = toHexColor(styles.color)
+    let paletteOpened = false
+    $: styleDisabled = disabled || isNew
+    $: if (styleDisabled) paletteOpened = false
+</script>
+
+<div class="controls">
+    <FontPicker value={styles.font} {showFonts} disabled={styleDisabled} on:change={(e) => change("font-family", e.detail)} />
+
+    <div class="control">
+        <span class="label"><T id="present.size" /></span>
+        <div class="size">
+            <button type="button" aria-label="{translateText('present.size', $dictionary)} -" disabled={styleDisabled} on:mousedown|preventDefault on:click={() => change("font-size", -SIZE_STEP, true)}>−</button>
+            <input bind:this={sizeElem} value={styles.size} inputmode="numeric" aria-label={translateText("present.size", $dictionary)} disabled={styleDisabled} on:focus={() => sizeElem?.select()} on:keydown={sizeKeydown} on:blur={typeSize} />
+            <button type="button" aria-label="{translateText('present.size', $dictionary)} +" disabled={styleDisabled} on:mousedown|preventDefault on:click={() => change("font-size", SIZE_STEP, true)}>+</button>
+        </div>
+    </div>
+
+    <div class="control">
+        <span class="label"><T id="edit.color" /></span>
+        <button type="button" class="color" class:paletteOpened aria-expanded={paletteOpened} disabled={styleDisabled} on:mousedown|preventDefault on:click={() => (paletteOpened = !paletteOpened)}>
+            <span class="swatch" style="background: {styles.color};" />
+            <span class="name"
+                >{#if color}<T id="present.color_{getColorName(color)}" />{:else}<T id="present.custom_color" />{/if}</span
+            >
+            <i />
+        </button>
+    </div>
+</div>
+
+<div class="controls second">
+    <SegmentedButtons label="present.style" options={[...styleButtons]} active={styleButtons.filter(({ value }) => styles[value]).map(({ value }) => value)} disabled={styleDisabled} on:select={(e) => toggleStyle(e.detail)} />
+    <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[styles.horizontal]} disabled={styleDisabled} on:select={(e) => change("text-align", e.detail)} />
+    <SegmentedButtons label="present.up_down" options={VERTICAL} active={[styles.vertical]} disabled={styleDisabled} on:select={(e) => change("align-items", e.detail)} />
+    <SegmentedButtons label="present.letters" options={LETTERS} active={[styles.letters]} disabled={styleDisabled} on:select={(e) => change("text-transform", e.detail)} />
+    {#if linesPerSlide !== null}
+        <SegmentedButtons label="create_show.lines_per_slide" options={[1, 2, 3, 4].map((value) => ({ value }))} active={[linesPerSlide]} disabled={disabled || !canSplit} on:select={(e) => dispatch("lines", Number(e.detail))} />
+    {/if}
+</div>
+
+{#if paletteOpened}
+    <ColorPalette value={styles.color} {background} on:change={(e) => change("color", e.detail)} />
+{/if}
+
+<style>
+    .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 8px 14px 0;
+    }
+    .controls.second {
+        padding-bottom: 10px;
+    }
+
+    .control {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .label {
+        font-size: 0.72em;
+        opacity: 0.8;
+    }
+
+    .size,
+    .color {
+        display: flex;
+        align-items: center;
+        height: 32px;
+
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    button {
+        font: inherit;
+        color: var(--text);
+        cursor: pointer;
+    }
+    button:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    .size button {
+        width: 34px;
+        height: 100%;
+        font-size: 1.1em;
+        background: none;
+        border: none;
+    }
+    .size button:hover:not(:disabled) {
+        background-color: var(--hover);
+    }
+    .size input {
+        width: 46px;
+        height: 100%;
+
+        font: inherit;
+        font-size: 0.9em;
+        text-align: center;
+        color: var(--text);
+        background: none;
+        border: none;
+        border-inline: 1px solid var(--primary-lighter);
+        user-select: text;
+    }
+
+    .color {
+        gap: 8px;
+        width: 130px;
+        padding: 0 9px;
+        font-size: 0.9em;
+    }
+    .color.paletteOpened {
+        border-color: var(--secondary);
+    }
+    .swatch {
+        width: 32px;
+        height: 18px;
+        flex-shrink: 0;
+        border: 1px solid rgb(128 128 128 / 0.5);
+        border-radius: 3px;
+    }
+    .name {
+        flex: 1;
+        overflow: hidden;
+        text-align: start;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    i {
+        border: 4px solid transparent;
+        border-top: 5px solid var(--text);
+        border-bottom: none;
+        opacity: 0.7;
+    }
+</style>

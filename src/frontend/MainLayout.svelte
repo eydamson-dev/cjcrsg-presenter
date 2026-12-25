@@ -9,6 +9,8 @@
     import Tipbar from "./components/main/Tipbar.svelte"
     import Top from "./components/main/Top.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
+    import LivePanel from "./components/present/LivePanel.svelte"
+    import { detailsOpened, presentScreen } from "./components/present/presentScreen"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
     import Projects from "./components/show/Projects.svelte"
     import Show from "./components/show/Show.svelte"
@@ -16,10 +18,15 @@
     import StageLayouts from "./components/stage/StageLayouts.svelte"
     import Resizeable from "./components/system/Resizeable.svelte"
     import Timeline from "./components/timeline/Timeline.svelte"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, activeStage, ai, currentWindow, editMode, focusMode, loaded, openToolsTab, os, projectView, resized, showChangeProfileMenu, showsCache, special } from "./stores"
     import { DEFAULT_WIDTH } from "./utils/common"
 
     $: page = $activePage
+    // edit in the middle, and present on the right
+    $: isCombined = $presentScreen !== "none"
+    $: if (isCombined && ["groups", "metadata", "media"].includes($openToolsTab)) detailsOpened.set(true)
+    $: closeDetails($activeShow?.id)
+    const closeDetails = (_id: string | undefined) => detailsOpened.set(false)
     $: isWindows = !$currentWindow && $os.platform === "win32"
 
     let previousId = ""
@@ -74,10 +81,16 @@
             {/if}
         </div>
 
-        <Resizeable id="rightPanel" let:width side="right">
-            <div class="right" class:row={width > DEFAULT_WIDTH * 1.8}>
+        <Resizeable id={isCombined ? "rightPanelPresent" : "rightPanel"} defaultWidth={isCombined ? 400 : DEFAULT_WIDTH} maxWidth={isCombined ? 800 : DEFAULT_WIDTH * 2.2} let:width side="right">
+            <div class="right" class:row={!isCombined && width > DEFAULT_WIDTH * 1.8}>
                 <Preview />
-                {#if page === "show"}
+                {#if isCombined}
+                    {#if $detailsOpened}
+                        <ShowTools />
+                    {:else}
+                        <LivePanel />
+                    {/if}
+                {:else if page === "show"}
                     {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
                         <ShowTools />
                     {/if}

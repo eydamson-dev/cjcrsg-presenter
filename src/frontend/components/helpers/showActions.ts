@@ -22,11 +22,11 @@ import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../dra
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
+import { isEditingSlides } from "../present/presentScreen"
 import {
     activeEdit,
     activeFocus,
     activeInteractions,
-    activePage,
     activeProject,
     activeRecording,
     activeShow,
@@ -313,7 +313,7 @@ function randomNumber(end: number) {
 }
 
 export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10) {
-    if (get(activePage) !== "edit") activeEdit.set({ slide: index, items: [] })
+    if (!isEditingSlides()) activeEdit.set({ slide: index, items: [] })
 
     _show(showId).set({ key: "timestamps.used", value: new Date().getTime() })
     if (!layout) return

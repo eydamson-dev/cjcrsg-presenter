@@ -152,7 +152,7 @@ export const guideSteps = [
     {
         title: "guide_title.output",
         description: "guide_description.output_clear",
-        query: ".clear",
+        query: ".clear, #previewArea .clearAll",
         pre: () => {
             activePage.set("show")
             OutputHelper.advanceOutputs()

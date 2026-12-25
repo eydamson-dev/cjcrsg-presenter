@@ -6,6 +6,7 @@
     import { closeContextMenu } from "../../utils/shortcuts"
     import { getEditItems } from "../edit/scripts/itemHelpers"
     import { hexToRgb } from "../helpers/color"
+    import { presentScreen } from "../present/presentScreen"
     import ContextChild from "./ContextChild.svelte"
     import ContextItem from "./ContextItem.svelte"
     import { contextMenuGroups, contextMenuItems, contextMenuLayouts } from "./contextMenus"
@@ -151,7 +152,7 @@
         if (id === "rearrange") return getEditItems().length > 1
 
         if (id === "bind_to" || id === "bind_to_effect" || id === "bind_to_scene") return $contextData.outputList
-        if (id === "format") return $contextData.textContent || $activePage !== "show"
+        if (id === "format") return $contextData.textContent || $activePage !== "show" || $presentScreen === "slides"
         if (id === "remove_layers") return $contextData.layers
         if (id === "tag_filter") return $contextData.tags
         if (id === "media_tag_filter") return $contextData.media_tags

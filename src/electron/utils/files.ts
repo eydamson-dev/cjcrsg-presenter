@@ -829,7 +829,7 @@ function normalizeFileNameForMatch(name: string) {
     return name.normalize("NFC").toLowerCase()
 }
 
-function normalizeLocalPath(filePath: string) {
+export function normalizeLocalPath(filePath: string) {
     if (!filePath || typeof filePath !== "string") return ""
 
     let normalizedPath = filePath

@@ -8,6 +8,8 @@
     import HoverButton from "../inputs/HoverButton.svelte"
     import Splash from "../main/Splash.svelte"
     import Camera from "../output/Camera.svelte"
+    import { presentScreen } from "../present/presentScreen"
+    import PresentShow from "../present/PresentShow.svelte"
     import Layouts from "../slide/Layouts.svelte"
     import Resizeable from "../system/Resizeable.svelte"
     import Timeline from "../timeline/Timeline.svelte"
@@ -118,8 +120,12 @@
                     <FolderShow path={show.id} index={show.index || 0} />
                 {/key}
             {:else if (show.type || "show") === "show"}
-                <Slides showId={$activeShow?.id || ""} />
-                <Layouts />
+                {#if $presentScreen === "none"}
+                    <Slides showId={$activeShow?.id || ""} />
+                    <Layouts />
+                {:else}
+                    <PresentShow />
+                {/if}
             {:else if show.type === "show_placeholder"}
                 <ProjectShowPlaceholder />
             {:else}

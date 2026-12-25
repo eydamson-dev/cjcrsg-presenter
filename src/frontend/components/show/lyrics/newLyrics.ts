@@ -6,9 +6,9 @@ import { clone } from "../../helpers/array"
 import { historyAwait } from "../../helpers/history"
 import { checkName } from "../../helpers/show"
 
-/** New songs get a temporary name, which is replaced by the first line of the lyrics. */
-export function hasTemporaryName(name = "") {
-    const temporaryName = translateText("new.song").toLowerCase()
+/** New songs and presentations get a temporary name. For songs it is replaced by the first line of the lyrics. */
+export function hasTemporaryName(name = "", key = "new.song") {
+    const temporaryName = translateText(key).toLowerCase()
     return name.toLowerCase().replace(/\s+\d+$/, "") === temporaryName
 }
 

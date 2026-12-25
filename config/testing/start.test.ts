@@ -96,29 +96,36 @@ test("Launch electron app", async () => {
         await window.locator(".popup").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
 
         // The lyrics editor opens on the main screen
-        const lyricsBox = window.getByPlaceholder("[Verse]")
+        const lyricsBox = window.getByPlaceholder("Verse 1")
         await expect(lyricsBox).toBeFocused({ timeout: timeoutMs })
-        await lyricsBox.fill(`[Verse]\ntest line 1\ntest line 2\n\n[Chorus]\ntest line 3\ntest line 4`, { timeout: timeoutMs })
+        await lyricsBox.fill(`Verse\ntest line 1\ntest line 2\n\nChorus\ntest line 3\ntest line 4`, { timeout: timeoutMs })
 
         // Name the song (leaving the lyrics box creates the slides)
         const nameInput = window.locator("#name")
         await nameInput.fill("New Test Song", { timeout: timeoutMs })
         await nameInput.press("Enter")
 
-        // Go to the slides
-        await window.locator(".top").getByText("Present", { exact: true }).click({ timeout: timeoutMs })
+        // The words can be shown from the list on the right
+        const liveRows = window.locator("[data-live-index]")
+        await expect(liveRows).toHaveCount(2, { timeout: 5 * timeoutMs })
+        await liveRows.first().click({ timeout: timeoutMs })
+        await expect(liveRows.first()).toContainText("On screen", { timeout: timeoutMs })
 
-        // Try changing group for Chorus (group names render as text in the #group list)
-        await window.locator("#group").getByText("Chorus").first().click({ timeout: timeoutMs })
-        //await window.getByText("Change group").hover({ timeout: timeoutMs })
-        await window
-            .locator("#group")
-            .getByText("Verse")
-            .first()
-            .click({ timeout: 5 * timeoutMs })
+        // Next shows the Chorus
+        await window.getByText("Next ›").click({ timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("On screen", { timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("test line 3", { timeout: timeoutMs })
 
-        // Verify the group changing was successful
-        await expect(window.locator("#group").getByText("Verse").first()).toBeVisible({ timeout: timeoutMs })
+        // Editing does not change the screen until it's updated
+        await lyricsBox.fill((await lyricsBox.inputValue()).replace("test line 3", "changed line 3"), { timeout: timeoutMs })
+        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: timeoutMs })
+        await expect(window.getByText("Update screen", { exact: true })).toHaveCount(0, { timeout: timeoutMs })
+
+        // The groups can be opened from the menu
+        await window.locator(".present [data-title='More options']").click({ timeout: timeoutMs })
+        await window.getByText("Groups, metadata and media").click({ timeout: timeoutMs })
+        await expect(window.locator("#group").getByText("Chorus").first()).toBeVisible({ timeout: timeoutMs })
 
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")

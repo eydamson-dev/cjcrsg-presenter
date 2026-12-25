@@ -56,6 +56,7 @@ import { keysToID } from "../helpers/array"
 import { duplicate } from "../helpers/clipboard"
 import { history } from "../helpers/history"
 import { setDrawerTabData } from "../helpers/historyHelpers"
+import { isEditingSlides } from "../present/presentScreen"
 import { addStageItem } from "../stage/stage"
 import { Main } from "./../../../types/IPC/Main"
 import { getMediaResults, showResult } from "./quicksearchData"
@@ -115,7 +116,7 @@ export async function quicksearch(searchValue: string, categoryFilter: null | Se
             addValues(trimValues(sort(getEditActions())), "custom_actions")
         }
 
-        const isEditMode = get(activePage) === "edit" && (get(activeEdit).slide !== undefined || get(activeEdit).type === "overlay" || get(activeEdit).type === "template")
+        const isEditMode = isEditingSlides() && (get(activeEdit).slide !== undefined || get(activeEdit).type === "overlay" || get(activeEdit).type === "template")
         const isStageMode = get(activePage) === "stage" && get(activeStage).id
 
         if (isEditMode) {

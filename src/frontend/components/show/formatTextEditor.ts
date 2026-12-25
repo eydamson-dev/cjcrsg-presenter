@@ -13,8 +13,16 @@ import { _show } from "../helpers/shows"
 
 export function formatText(text: string, showId = "", itemIndex = 0) {
     if (!showId) showId = get(activeShow)?.id || ""
-    const show: Show = clone(_show(showId).get())
+    const show = getFormattedShow(text, showId, itemIndex)
     if (!show) return
+
+    history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+}
+
+/** The show with its slides made from the text. Nothing is stored. */
+export function getFormattedShow(text: string, showId: string, itemIndex = 0, originalShow: Show | null = null): Show | null {
+    const show: Show = clone(originalShow || _show(showId).get())
+    if (!show) return null
 
     const newSlidesText = text.split("\n\n")
 
@@ -94,10 +102,10 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
         newLayoutSlides.push({ id: slidesNew[0].id })
     })
 
-    let layoutId = _show(showId).get("settings.activeLayout")
+    let layoutId = show.settings?.activeLayout
     if (!layoutId || !show.layouts?.[layoutId]) {
         layoutId = Object.keys(show.layouts || {})[0] || ""
-        if (!layoutId) return
+        if (!layoutId) return null
     }
 
     const oldLayoutSlides = show.layouts[layoutId]?.slides || []
@@ -322,7 +330,7 @@ export function formatText(text: string, showId = "", itemIndex = 0) {
     show.slides = newSlidesOrdered
     // if (!show.settings.template) show.settings.template = "default"
 
-    history({ id: "UPDATE", newData: { data: show }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
+    return show
 }
 
 function getSlide(slideText: string): Slide {

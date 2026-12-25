@@ -19,6 +19,7 @@ import { clearAll, clearBackground, clearSlide } from "../components/output/clea
 import { getRecentlyUsedProjects, openProject } from "../components/show/project"
 import { importFromClipboard } from "../converters/importHelpers"
 import { addSection } from "../converters/project"
+import { isEditingSlides, presentScreen } from "../components/present/presentScreen"
 import { requestMain, sendMain } from "../IPC/main"
 import { changeSlidesView } from "../show/slides"
 import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, audioChannelsData, contextActive, drawer, editMode, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, playingVideoState, projects, quickSearchActive, refreshEditSlide, selected, showRecentlyUsedProjects, special, spellcheck, styles, timelineRecordingAction, topContextActive } from "../stores"
@@ -66,6 +67,8 @@ const shiftCtrlKeys = {
     t: () => {
         // toggle text edit
         if (get(activeShow)?.type !== "show") return
+        // the lyrics are already open
+        if (get(presentScreen) === "song") return
         if (get(activePage) === "edit" && get(editMode) === "text_edit") {
             activePage.set("show")
             editMode.set("default")
@@ -142,7 +145,8 @@ const keys = {
 }
 
 export function shouldOpenReplace() {
-    return get(activePage) === "edit" && get(activeEdit) && ((get(activeEdit).type || "show") === "show" || get(activeEdit).type === "overlay" || get(activeEdit).type === "template")
+    if (get(presentScreen) === "song") return true
+    return isEditingSlides() && get(activeEdit) && ((get(activeEdit).type || "show") === "show" || get(activeEdit).type === "overlay" || get(activeEdit).type === "template")
 }
 
 export function keydown(e: KeyboardEvent) {
@@ -221,7 +225,7 @@ export function keydown(e: KeyboardEvent) {
 
             if (preventDefaults.includes(k)) {
                 e.preventDefault()
-                if (get(activePage) === "edit") refreshEditSlide.set(true)
+                if (isEditingSlides()) refreshEditSlide.set(true)
             }
 
             return true

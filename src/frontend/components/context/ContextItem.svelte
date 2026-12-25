@@ -53,6 +53,7 @@
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
+    import { presentScreen } from "../present/presentScreen"
     import { type ContextMenuItem, contextMenuItems } from "./contextMenus"
     import { menuClick } from "./menuClick"
 
@@ -271,7 +272,7 @@
             }, 20)
         },
         insert_virtual_break: () => {
-            if (window.getSelection()?.toString() || ($activeEdit.type || "show") !== "show" || $activePage !== "edit") hide = true
+            if (window.getSelection()?.toString() || ($activeEdit.type || "show") !== "show" || ($activePage !== "edit" && $presentScreen !== "slides")) hide = true
         },
 
         // arrange items
