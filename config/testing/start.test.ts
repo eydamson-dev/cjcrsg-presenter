@@ -90,28 +90,23 @@ test("Launch electron app", async () => {
         if (didSetup) await skipGuide.waitFor({ timeout: 5 * timeoutMs })
         if ((await skipGuide.count()) > 0) await skipGuide.click({ timeout: timeoutMs })
 
-        // Create a new project, then try creating a new show under the project
-        await window.getByText("New project").first().click({ timeout: timeoutMs })
-        await window.getByText("New show").first().click({ timeout: timeoutMs })
+        // Create a new service, then a new song in it
+        await window.getByText("New service").first().click({ timeout: timeoutMs })
+        await window.getByText("New song or presentation").first().click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
 
-        // Expect the create-show popup to be visible (the name input is part of it)
-        await expect(window.locator("#name")).toBeVisible({ timeout: timeoutMs })
-
-        // Fill name of show
-        await window.locator("#name").fill("New Test Show", { timeout: timeoutMs })
-
-        // Select category (this will sometimes not have any categories)
-        // await window.getByText("—").click()
-        // await window.locator("#id_categorysong").click()
-
-        // Put lyrics
-        await window.getByText("Quick Lyrics").click({ timeout: timeoutMs })
-        let lyricsBox = window.getByPlaceholder("[Verse]")
-        await lyricsBox.focus()
+        // The lyrics editor opens on the main screen
+        const lyricsBox = window.getByPlaceholder("[Verse]")
+        await expect(lyricsBox).toBeFocused({ timeout: timeoutMs })
         await lyricsBox.fill(`[Verse]\ntest line 1\ntest line 2\n\n[Chorus]\ntest line 3\ntest line 4`, { timeout: timeoutMs })
 
-        // Click new show
-        await window.getByTestId("create.show.popup.new.show").click({ timeout: timeoutMs })
+        // Name the song (leaving the lyrics box creates the slides)
+        const nameInput = window.locator("#name")
+        await nameInput.fill("New Test Song", { timeout: timeoutMs })
+        await nameInput.press("Enter")
+
+        // Go to the slides
+        await window.locator(".top").getByText("Present", { exact: true }).click({ timeout: timeoutMs })
 
         // Try changing group for Chorus (group names render as text in the #group list)
         await window.locator("#group").getByText("Chorus").first().click({ timeout: timeoutMs })

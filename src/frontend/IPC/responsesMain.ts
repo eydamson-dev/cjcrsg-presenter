@@ -471,7 +471,7 @@ export const mainResponses: MainResponses = {
 
                 // global song origin setting has priority, then the stored link mode, otherwise ask (and remember)
                 const mode = !hasSlides ? "online" : songOrigin || link?.mode
-                const useLocal = mode ? mode === "local" : await confirmCustom(`This show already exists: ${linkedShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`)
+                const useLocal = mode ? mode === "local" : await confirmCustom(`This song already exists: ${linkedShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`)
                 setProviderItemLink(data.providerId, id, linkedShow.id, mode || (useLocal ? "local" : "online"), onlineHash)
                 if (useLocal) continue
 
@@ -484,7 +484,7 @@ export const mainResponses: MainResponses = {
             const existingShow = showName ? allShows.find(({ id: existingId, name }) => existingId !== id && normalizeShowName(name) === showName) : null
             // const existingShowHasContent = existingShow && (await loadShows([existingShow.id])) && getSlidesText(get(showsCache)[existingShow.id].slides)
             if (existingShow && songOrigin !== "online") {
-                const useLocal = songOrigin === "local" || (await confirmCustom(`There is an existing show with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
+                const useLocal = songOrigin === "local" || (await confirmCustom(`There is already a song with the same name: ${existingShow.name}.<br><br>Would you like to use the local version instead of the one from ${providerName}?`))
                 if (useLocal) {
                     setProviderItemLink(data.providerId, id, existingShow.id, songOrigin ? undefined : "local", onlineHash)
                     replaceIds[id] = existingShow.id

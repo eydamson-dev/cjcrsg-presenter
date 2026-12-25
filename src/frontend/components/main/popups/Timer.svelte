@@ -348,7 +348,7 @@
                 {#if !pcoAvailablePlans.length}
                     <p style="opacity: 0.6;font-size: 0.9em;">No upcoming services found!</p>
                 {:else}
-                    <MaterialDropdown label="formats.project (Service)" style="width: 100%;" options={pcoPlanOptions} value={timer.pco?.planId && timer.pco?.serviceTypeId ? timer.pco.planId + "|" + timer.pco.serviceTypeId : "|"} on:change={updatePcoPlan} />
+                    <MaterialDropdown label="formats.project (Planning Center)" style="width: 100%;" options={pcoPlanOptions} value={timer.pco?.planId && timer.pco?.serviceTypeId ? timer.pco.planId + "|" + timer.pco.serviceTypeId : "|"} on:change={updatePcoPlan} />
                 {/if}
             </div>
         </div>

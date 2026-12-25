@@ -649,7 +649,7 @@ function dropFileInDrawerNavigation(drag) {
     if (drawerTab === "media" || drawerTab === "audio") {
         drag.data.forEach((file) => {
             if (file.type) {
-                newToast("Drag media files into a project or a show!")
+                newToast("Drag media files into a service, a song or a presentation!")
                 return
             }
 

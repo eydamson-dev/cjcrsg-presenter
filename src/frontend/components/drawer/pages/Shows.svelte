@@ -304,7 +304,7 @@
 <FloatingInputs onlyOne gradient>
     <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
         <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
-            {#if !$labelsDisabled}<T id="new.show" />{/if}
+            {#if !$labelsDisabled}<T id="popup.show" />{/if}
         </MaterialButton>
     </div>
 </FloatingInputs>

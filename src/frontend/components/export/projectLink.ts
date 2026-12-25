@@ -201,7 +201,7 @@ export async function shareProjectLink(project: Project, projectId: string) {
         newToast("actions.copied")
     } catch (err: any) {
         console.error("Failed to share project:", err)
-        newToast("Could not copy project URL")
+        newToast("Could not copy service URL")
     }
 }
 

@@ -3,7 +3,7 @@
     import Icon from "../helpers/Icon.svelte"
     import MaterialButton from "./MaterialButton.svelte"
 
-    export let options: { id: string; name: string; title?: string; icon: string; tip?: string; disabled?: boolean; colored?: boolean }[] = []
+    export let options: { id: string; name: string; title?: string; icon: string; customIcon?: boolean; tip?: string; disabled?: boolean; colored?: boolean }[] = []
     export let value: string = ""
     export let highlightFirst = true
     export let gradient = false
@@ -26,7 +26,7 @@
                 {#if option.icon.includes(".webp")}
                     <img src={option.icon} alt="{option.id}-logo" draggable={false} />
                 {:else}
-                    <Icon id={option.icon} size={5} white={!option.colored && !gradient} {gradient} />
+                    <Icon id={option.icon} custom={option.customIcon} size={5} white={!option.colored && !gradient} {gradient} />
                 {/if}
                 <div class="text">
                     <p>{option.name}</p>
