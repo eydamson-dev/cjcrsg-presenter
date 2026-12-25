@@ -37,7 +37,6 @@ import {
     playingVideos,
     projects,
     scenes,
-    scriptures,
     scriptureSettings,
     serverData,
     showsCache,
@@ -51,7 +50,6 @@ import {
     transitionData,
     usageLog
 } from "../../stores"
-import { trackScriptureUsage } from "../../utils/analytics"
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
@@ -157,23 +155,12 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
     const resolvedOutputId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outs = resolvedOutputId ? [resolvedOutputId] : allOutputIds
 
-    // track usage (& set attributionString)
+    // set attributionString
     if (type === "slide" && data?.id) {
         const showReference = _show(data.id).get("reference")
         const slide = _show(data.id).get("slides")?.[ref[data.index]?.id] || {}
         if (showReference?.type === "scripture") {
             const translation = showReference.data
-
-            const scripture = get(scriptures)[translation.collection] || {}
-            const versions = scripture.collection?.versions || [scripture.id || ""]
-            versions.forEach((id) => {
-                const name = get(scriptures)[id]?.name || translation.version || ""
-                const scriptureId = get(scriptures)[id]?.id || id
-                const apiId = translation.api ? scriptureId : null
-                if (name || apiId) trackScriptureUsage(name, apiId, slide.group)
-            })
-
-            // set attributionString
             if (translation.attributionString) data.attributionString = translation.attributionString
         }
 
