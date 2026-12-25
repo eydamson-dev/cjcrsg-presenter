@@ -42,7 +42,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.
 
-- **Room to work.** Opening an item of the service closes the library to its tabs. A tab opens it again, and it has a
+- **Room to work.** Clicking an item in the service list, or making a new one, closes the library to its tabs. A tab opens it again, and it has a
   Close button. Opening something from the library keeps it open. An empty service opens the library.
 - **One panel on the right.** The whole Present page has the same "On screen now" panel. With more than a slide on the
   screen, each thing is a button with its name that takes only that off.
@@ -53,4 +53,9 @@ The owner asked for the app to be made easier while away. These are the choices 
 - **Same controls everywhere.** Overlays and templates with text have the text controls of the Present page above them.
   The older tools are behind "All editing tools".
 - **Empty slides say what to do**, and the text controls wait until there is text.
+- **One button to show it.** A picture, video, website, overlay or camera has "Show on screen" where a song has its words.
+- **Bring things in from one place.** "Add to service" opens a file window for pictures, videos and sound, and takes a
+  pasted YouTube, Vimeo or website link. The Media tab names its parts "Cameras, NDI, screens" and "YouTube, online".
+- **Empty tabs say what they are for**, with the button that fills them.
+- **Overlays wait too.** An edited overlay that is live stays as it was until "Update screen", the same as a slide.
 - **Small windows.** Below 1150 px wide or 720 px high the controls lose their labels, and the side panels get narrower.

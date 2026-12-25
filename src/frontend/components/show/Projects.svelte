@@ -12,7 +12,7 @@
     import { clone, keysToID, removeDuplicateValues, sortByName } from "../helpers/array"
     import { duplicateShow } from "../helpers/clipboard"
     import { history } from "../helpers/history"
-    import { getDefaultProjectName, getProjectName, projectReplacers } from "../helpers/historyHelpers"
+    import { getProjectName, projectReplacers } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
     import { checkInput } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
@@ -309,16 +309,16 @@
 
     // options
 
-    function updateSpecial(value: any, key: string, allowEmpty = false) {
+    function updateSpecial(value: any, key: string) {
         special.update((a) => {
-            if (!allowEmpty && !value) delete a[key]
+            if (!value) delete a[key]
             else a[key] = value
 
             return a
         })
     }
 
-    $: projectName = $special.default_project_name ?? getDefaultProjectName()
+    $: projectName = $special.default_project_name || ""
 
     let projectReplacerTitle = getReplacerTitle()
     function getReplacerTitle() {
@@ -534,7 +534,7 @@
         <ProjectContentList tree={[]} on:scrollElem={(e) => (contentScrollElem = e.detail)} isTemplate />
     {:else if !projectActive && showProjectsOptions}
         <div class="options">
-            <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} defaultValue={getDefaultProjectName()} on:change={(e) => updateSpecial(e.detail, "default_project_name", true)} />
+            <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} placeholder={getProjectName("", $special)} defaultValue="" on:change={(e) => updateSpecial(e.detail, "default_project_name")} />
             <MaterialToggleSwitch label="settings.startup_projects_list" checked={$special.startupProjectsList} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "startupProjectsList")} />
         </div>
     {:else if !projectActive}

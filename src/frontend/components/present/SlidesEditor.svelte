@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { onDestroy, onMount, tick } from "svelte"
+    import { onDestroy, tick } from "svelte"
     import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
     import { addItem } from "../edit/scripts/itemHelpers"
-    import { addStyleString, getSavedRange, getSelectionRange, isSelectionBackward, restoreSelection } from "../edit/scripts/textStyle"
+    import { addStyleString } from "../edit/scripts/textStyle"
     import { clone } from "../helpers/array"
     import { history } from "../helpers/history"
     import { allOutputsHasStyleTemplate, getFirstActiveOutput } from "../helpers/output"
@@ -24,7 +24,8 @@
     import PictureButton from "./PictureButton.svelte"
     import { storeShow } from "./storeShow"
     import TextControls from "./TextControls.svelte"
-    import { isTextItem, readTextStyles, type TextChange, type TextSelection } from "./textStyles"
+    import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
+    import { trackTextSelection } from "./textSelection"
 
     /** a new editor is created for each show */
     export let showId: string
@@ -74,57 +75,18 @@
 
     $: items = slide?.items || []
     $: textItems = items.map((_, i) => i).filter((i) => isTextItem(items[i]))
+    const selection = trackTextSelection(".editArea.embedded")
+    onDestroy(() => selection.stop())
+
     // change all of the text when nothing is selected
     $: targets = $activeEdit.items.length ? textItems.filter((i) => $activeEdit.items.includes(i)) : textItems
-    $: textStyles = readTextStyles(items[targets[0]], selection)
-
-    let selection: TextSelection = null
-    $: if (!$activeEdit.items.length) setSelection(null)
-
-    const highlights: Map<string, unknown> | undefined = typeof CSS === "undefined" ? undefined : (CSS as any).highlights
-    const getTextElem = () => document.querySelector(".editArea.embedded")?.querySelectorAll(".editItem")?.[$activeEdit.items[0]]?.querySelector(".edit")
-
-    function setSelection(newSelection: TextSelection) {
-        selection = newSelection
-        highlights?.delete("selection")
-    }
-
-    function selectionChanged() {
-        const node = window.getSelection()?.anchorNode
-        const elem = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement
-        if (document.activeElement?.closest(".edit") && elem?.closest(".editArea.embedded .edit")) {
-            setSelection(getSelectionRange())
-            return
-        }
-
-        // keep it while typing in one of the controls, and show what is selected
-        if (!selection || !document.activeElement?.closest(".editTools")) return
-        const textElem = getTextElem()
-        const range = textElem ? getSavedRange(textElem, selection)?.range : null
-        if (range) highlights?.set("selection", new (window as any).Highlight(range))
-    }
-
-    onMount(() => document.addEventListener("selectionchange", selectionChanged))
-    onDestroy(() => {
-        document.removeEventListener("selectionchange", selectionChanged)
-        highlights?.delete("selection")
-    })
+    $: textStyles = readTextStyles(items[targets[0]], $selection)
 
     function changeText(change: TextChange) {
         if (isLocked || !ref) return
 
-        const savedSelection = clone(selection)
-        const isBackward = isSelectionBackward(window.getSelection())
-        changeSlideText(showId, ref.id, targets, change, targets.length === 1 ? selection : null)
-
-        if (!savedSelection?.length) return
-        // the text is drawn again
-        requestAnimationFrame(() => {
-            const textElem = getTextElem()
-            if (!textElem) return
-            selection = savedSelection
-            restoreSelection(textElem, savedSelection, isBackward)
-        })
+        const { id } = ref
+        selection.keep(() => changeSlideText(showId, id, targets, change, targets.length === 1 ? $selection : null))
     }
 
     // the category or the output can decide what the text looks like

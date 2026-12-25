@@ -15,6 +15,7 @@
     import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
     import { showMedia } from "../present/showItem"
+    import { makeRoomForItem } from "../service/drawerSpace"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
@@ -146,6 +147,7 @@
         }
 
         activeShow.set(newShow)
+        if (isProject) makeRoomForItem()
 
         if (type === "image" || type === "video") activeEdit.set({ id, type: "media", items: [] })
         else if ($activeEdit.id) activeEdit.set({ type: "show", slide: 0, items: [], showId: $activeShow?.id })

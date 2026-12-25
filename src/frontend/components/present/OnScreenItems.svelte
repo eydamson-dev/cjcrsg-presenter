@@ -2,6 +2,7 @@
     import { clearAudio } from "../../audio/audioFading"
     import { dictionary, effects, outLocked, outputs, overlays, overlayTimers, playerVideos, playingAudio, playingMetronome, scenes } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { stopMetronome } from "../drawer/audio/metronome"
     import { clearBackground, clearOverlay, clearScene, clearSlide, clearTimers } from "../output/clear"
     import Icon from "../helpers/Icon.svelte"
     import { getFileName, removeExtension } from "../helpers/media"
@@ -16,7 +17,7 @@
         outputIds.map((id) => $outputs[id]?.out),
         {
             hasSlide: !isOutCleared("slide", $outputs),
-            hasTimer: !isOutCleared("transition", $outputs) || Object.values($overlayTimers).some((a) => outputIds.includes(a.outputId)),
+            hasTimer: outputIds.some((id) => $outputs[id]?.out?.transition) || Object.values($overlayTimers).some((a) => outputIds.includes(a.outputId)),
             overlays: $overlays,
             effects: $effects,
             scenes: $scenes,
@@ -34,7 +35,7 @@
         else if (type === "overlay" || type === "effect") clearOverlay(id)
         else if (type === "scene") clearScene()
         else if (type === "timer") clearTimers()
-        else if (type === "metronome") clearAudio("", { clearPlaylist: true, commonClear: true })
+        else if (type === "metronome") stopMetronome()
         else clearAudio(id, { clearPlaylist: true, clearMicrophones: true })
     }
 </script>

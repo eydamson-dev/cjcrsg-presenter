@@ -213,7 +213,7 @@ export function togglePanels() {
 
     // close all
     if (drawerIsOpened || leftPanelIsOpened || rightPanelIsOpened) {
-        drawer.set({ height: minDrawerHeight, stored: get(drawer).height })
+        if (drawerIsOpened) drawer.set({ height: minDrawerHeight, stored: get(drawer).height })
         resized.set({ ...get(resized), leftPanel: minPanelWidth, rightPanel: minPanelWidth })
         panelsManuallyClosed = !leftPanelIsOpened && !rightPanelIsOpened
         return

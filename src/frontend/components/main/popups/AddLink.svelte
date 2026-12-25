@@ -8,6 +8,7 @@
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
+    import { makeRoomForItem } from "../../service/drawerSpace"
     import { getLinkName, readLink } from "../../service/onlineLink"
 
     // paste any link, and it's added to the open service
@@ -37,6 +38,7 @@
         }
 
         addProjectItem({ id: playerId, type: "player", data: { type, id, name: $playerVideos[playerId].name } })
+        makeRoomForItem()
         activePopup.set(null)
     }
 

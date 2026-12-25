@@ -6,6 +6,7 @@ import { destroyMain, receiveToMain, sendMain } from "../../IPC/main"
 import { translateText } from "../../utils/language"
 import { audioExtensions, mediaExtensions } from "../../values/extensions"
 import { addDrawerFolder } from "../helpers/dropActions"
+import { makeRoomForItem } from "./drawerSpace"
 
 let listenerId = ""
 let folderListenerId = ""
@@ -19,6 +20,7 @@ export function addFilesToService() {
     listenerId = receiveToMain(ToMain.OPEN_FILE2, (data) => {
         if (data.id !== id || !data.files?.length) return
         addToProject(null, data.files)
+        makeRoomForItem()
     })
 
     sendMain(Main.OPEN_FILE, { channel: "SERVICE", id, title: translateText("start.add_files"), filter: { name: "Media", extensions: [...mediaExtensions, ...audioExtensions] }, multiple: true })

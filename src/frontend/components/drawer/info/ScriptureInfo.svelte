@@ -212,7 +212,7 @@
     <!-- settings -->
     <div class="settings border">
         {#if $canAddToService}
-            <MaterialButton variant="contained" icon="add" title="new.show_convert [Ctrl+N]" style="flex-shrink: 0;margin-bottom: 10px;" on:click={createScriptureShow}>
+            <MaterialButton variant="contained" icon="add" title="new.show_convert [Ctrl+N]" style="flex-shrink: 0;margin-bottom: 10px;" disabled={!selectedVerses[0]?.length} on:click={createScriptureShow}>
                 <T id="context.addToProject" />
             </MaterialButton>
         {/if}

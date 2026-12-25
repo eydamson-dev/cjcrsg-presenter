@@ -23,6 +23,7 @@
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getOpenHeight } from "../service/drawerSpace"
     import { getVisibleTabs } from "../service/drawerTabs"
     import Resizeable from "../system/Resizeable.svelte"
     import Info from "./info/Info.svelte"
@@ -94,7 +95,7 @@
         }
 
         // open drawer
-        drawer.set({ height: storeHeight === null || storeHeight < DEFAULT_DRAWER_HEIGHT ? DEFAULT_DRAWER_HEIGHT : storeHeight, stored: null })
+        drawer.set({ height: getOpenHeight(storeHeight), stored: null })
         if ($activePage === "edit") drawerOpenedInEdit.set(true)
 
         // if drawer is closed when searching, set category to "all"

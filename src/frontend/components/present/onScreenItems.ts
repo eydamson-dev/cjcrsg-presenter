@@ -41,7 +41,7 @@ export function getOnScreenItems(outs: (OutData | undefined)[], sources: Sources
     })
 
     Object.entries(sources.audio).forEach(([path, audio]) => add("audio", path, "audio", "preview.audio", audio.name || sources.getFileLabel(path)))
-    if (sources.hasMetronome) add("metronome", "", "metronome", "preview.audio")
+    if (sources.hasMetronome) add("metronome", "", "metronome", "audio.metronome")
     if (sources.hasTimer) add("timer", "", "clock", "preview.nextTimer")
 
     if (sources.hasSlide && items.length) items.unshift({ type: "slide", id: "", icon: "slide", label: "preview.slide", name: "" })
