@@ -44,6 +44,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 - Back, Next and Clear are in one row below the pictures, and always in view.
 - The picture gets smaller in a low window, so some words always fit. When there is no room at all, the panel has the earlier small layout.
 - Songs: no column for "Verse 1" and "Chorus". The first line of each part has a short tag at its end (V1, C1, PC), and pointing at it shows the full name.
+- Only what is on the screen is marked, in red. The next line or slide has no box and no "Next" word.
 - Skipped by the owner: names on the top buttons, opening the first item with the service, and song buttons for a clock overlay.
 
 ## Proposals (built 2026-12-25, not accepted by the owner yet)

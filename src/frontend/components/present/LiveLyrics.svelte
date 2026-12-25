@@ -16,7 +16,6 @@
     export let layoutSlides: SlideData[]
     export let liveSlides: (LiveSlide | undefined)[]
     export let liveIndex: number
-    export let nextIndex: number
     export let isLocked = false
     export let size = 2
 
@@ -72,7 +71,7 @@
                     {@const isLive = index === liveIndex}
                     {@const live = liveSlides[index]}
 
-                    <div class="row context #{isLocked || isSlideLocked(showId, data.id, currentShow) ? 'default' : slide.group === null ? 'slideChild' : 'slide'}" class:isLive class:isNext={index === nextIndex && !isLive} class:disabled={data.disabled} data-live-index={index} role="none" on:click={(event) => dispatch("play", { event, index })}>
+                    <div class="row context #{isLocked || isSlideLocked(showId, data.id, currentShow) ? 'default' : slide.group === null ? 'slideChild' : 'slide'}" class:isLive class:disabled={data.disabled} data-live-index={index} role="none" on:click={(event) => dispatch("play", { event, index })}>
                         <SelectElem id="slide" data={{ index, showId }} draggable={!isLocked} {shiftRange} selectable={!isLocked} trigger="column">
                             <div class="content">
                                 <div class="words">
@@ -87,8 +86,6 @@
                                         <T id="present.on_screen" />
                                         {#if live && live.maxLines > 1}{live.line + 1}/{live.maxLines}{/if}
                                     </span>
-                                {:else if index === nextIndex}
-                                    <span class="state"><T id="media.next" /></span>
                                 {/if}
                                 {#if i === 0 && part.name}
                                     <span class="name" data-title={part.name}>{shortNames[part.name]}</span>
@@ -144,10 +141,6 @@
         cursor: pointer;
     }
     .row:hover {
-        background-color: var(--primary-darkest);
-    }
-    .row.isNext {
-        box-shadow: inset 0 0 0 2px var(--secondary);
         background-color: var(--primary-darkest);
     }
     .row.isLive {

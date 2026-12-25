@@ -115,6 +115,8 @@ test("Launch electron app", async () => {
         await expect(liveRows).toHaveCount(2, { timeout: 5 * timeoutMs })
         await liveRows.first().click({ timeout: timeoutMs })
         await expect(liveRows.first()).toContainText("On screen", { timeout: timeoutMs })
+        // only what is on the screen is marked
+        await expect(liveRows.nth(1)).not.toContainText("Next", { timeout: timeoutMs })
 
         // Next shows the Chorus
         await window.getByText("Next ›").click({ timeout: timeoutMs })
