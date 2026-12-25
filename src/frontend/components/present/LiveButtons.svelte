@@ -12,7 +12,7 @@
     $: hasNextItem = ($activeShow?.index ?? -1) + 1 < ($projects[$activeProject || ""]?.shows?.length || 0)
     $: canGoNext = [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
     // without any slide on screen, "Back" would show the last one
-    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || $outputSlideCache[id]?.id === $activeShow?.id)
+    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
 
     $: isCleared = isOutCleared(null, $outputs) && !Object.values($playingAudio).some((a) => !a.isMic) && !$playingMetronome
     $: if (!isCleared) outputCache.set(null)

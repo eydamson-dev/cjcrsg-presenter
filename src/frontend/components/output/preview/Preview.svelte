@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { actions, activeEdit, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
+    import { actions, activeEdit, activePage, activePopup, activeShow, activeTimers, contextActive, focusMode, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -9,6 +9,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { getActiveOutputs, getFirstOutputIdWithBackground, isOutCleared, outputSlideHasContent, setOutput } from "../../helpers/output"
+    import { getExtension, getMediaType } from "../../helpers/media"
     import { getLayoutRef } from "../../helpers/show"
     import { getFewestOutputLines, getItemWithMostLines, playNextGroup, playPreviousGroup, updateOut } from "../../helpers/showActions"
     import { _show } from "../../helpers/shows"
@@ -18,6 +19,7 @@
     import LiveButtons from "../../present/LiveButtons.svelte"
     import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
     import OnScreenBar from "../../present/OnScreenBar.svelte"
+    import OnScreenItems from "../../present/OnScreenItems.svelte"
     import { presentScreen } from "../../present/presentScreen"
     import ShowActions from "../ShowActions.svelte"
     import Audio from "../tools/Audio.svelte"
@@ -260,18 +262,24 @@
 
     startLiveState()
 
-    $: isCombined = $presentScreen !== "none"
+    $: isPresenting = $activePage === "show" && !$focusMode
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
-    // audio, timers, overlays and videos have their own controls
-    $: showClearButtons = $activePage === "show" && (!isCombined || showMore || (!!updatedActiveClear && updatedActiveClear !== "slide"))
+    $: showClearButtons = $activePage === "show" && (!isPresenting || showMore)
+
+    // sound, timers and videos can be paused and moved, everything else is only taken off by its name
+    $: bgOut = currentBgOutput?.out?.background
+    $: hasVideo = !!bgOut && ["video", "player"].includes(bgOut.type || getMediaType(getExtension(bgOut.path || "")))
+    $: hasAudio = Object.keys($playingAudio).length > 0 || !!$playingMetronome
+    $: hasTimer = !!timer?.timer || $activeTimers.length > 0
+    $: showControls = isPresenting && !showMore && (hasVideo || hasAudio || hasTimer)
 </script>
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main" class:combined={isCombined}>
-    {#if isCombined}
+<div id="previewArea" class="main" class:combined={isPresenting}>
+    {#if isPresenting}
         <OnScreenBar bind:showMore />
     {/if}
 
@@ -292,12 +300,12 @@
             </Button>
         {/if}
 
-        {#if isCombined}
+        {#if isPresenting}
             <LiveButtons />
         {/if}
     </div>
 
-    {#if isCombined && isEdited}
+    {#if isPresenting && isEdited}
         <div class="update">
             <p><T id="present.screen_is_older" /></p>
             <MaterialButton variant="contained" style="padding: 6px 12px;flex-shrink: 0;" title="present.update_screen_tip [Ctrl+R]" disabled={$outLocked} on:click={updateScreen}>
@@ -306,9 +314,29 @@
         </div>
     {/if}
 
-    {#if enablePreview && (!isCombined || showMore)}
+    {#if enablePreview && (!isPresenting || showMore)}
         <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
             <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
+        </div>
+    {/if}
+
+    {#if isPresenting && !showMore}
+        <OnScreenItems />
+    {/if}
+
+    {#if showControls}
+        <div class="section">
+            {#if hasVideo}
+                <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
+            {/if}
+            {#if hasAudio}
+                <Audio />
+            {/if}
+            {#if timer?.timer}
+                <NextTimer {currentOutput} {timer} />
+            {:else if $activeTimers.length}
+                <TimerControls />
+            {/if}
         </div>
     {/if}
 
