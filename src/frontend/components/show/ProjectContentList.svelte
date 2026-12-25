@@ -25,6 +25,7 @@
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
+    import { addFilesToService } from "../service/addFiles"
     import { clipboardToProject, isProjectLinked } from "./project"
 
     export let tree: Tree[]
@@ -481,15 +482,15 @@
                 </MaterialButton>
             {/if}
 
-            <!-- WIP popup -->
-            <!-- images/videos, (audio), YouTube, webpages? -->
-            <MaterialButton variant="outlined" icon="image" title="guide_description.media" on:click={() => openSearch("media")} white>
+            <MaterialButton variant="outlined" icon="image" title="start.add_files_tip" on:click={addFilesToService} white>
                 <div class="label">
-                    <p><T id="items.media" /></p>
+                    <p><T id="start.add_files" /></p>
                 </div>
+            </MaterialButton>
 
-                <div class="actionType">
-                    <Icon id="search" size={0.7} white />
+            <MaterialButton variant="outlined" icon="youtube" title="start.link_tip" on:click={() => activePopup.set("add_link")} white>
+                <div class="label">
+                    <p><T id="start.add_link" /></p>
                 </div>
             </MaterialButton>
 

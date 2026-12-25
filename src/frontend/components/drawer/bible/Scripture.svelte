@@ -5,9 +5,10 @@
     import type { VerseReference } from "json-bible/lib/reference"
     import { onMount } from "svelte"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
-    import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
+    import { activeEdit, activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { escapeRegExp, wait } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
+    import { getAccess } from "../../../utils/profile"
     import { getNormalizedKey } from "../../../utils/shortcuts"
     import { clone } from "../../helpers/array"
     import { brightenDarkColor, fadeColor } from "../../helpers/color"
@@ -22,6 +23,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
+    import EmptyDrawer from "../EmptyDrawer.svelte"
     import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, sanitizeVerseText, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
@@ -1047,7 +1049,9 @@
 
 <div class="scroll" style="flex: 1;overflow-y: auto;">
     <div class="main scripture">
-        {#if !previewBibleId || $notFound.bible?.includes(previewBibleId) || !$scriptures[previewBibleId] || apiError}
+        {#if !Object.keys($scriptures).length}
+            <EmptyDrawer title="scripture.empty" tip="scripture.empty_tip" button="scripture.add_bible" disabled={getAccess("scripture").global === "read"} on:click={() => activePopup.set("import_scripture")} />
+        {:else if !previewBibleId || $notFound.bible?.includes(previewBibleId) || !$scriptures[previewBibleId] || apiError}
             <Center faded>
                 <T id="error.bible{apiError ? '_api' : ''}" />
             </Center>

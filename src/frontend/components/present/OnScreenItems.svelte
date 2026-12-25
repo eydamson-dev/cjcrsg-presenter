@@ -1,6 +1,6 @@
 <script lang="ts">
     import { clearAudio } from "../../audio/audioFading"
-    import { dictionary, effects, outLocked, outputs, overlays, overlayTimers, playingAudio, playingMetronome, scenes } from "../../stores"
+    import { dictionary, effects, outLocked, outputs, overlays, overlayTimers, playerVideos, playingAudio, playingMetronome, scenes } from "../../stores"
     import { translateText } from "../../utils/language"
     import { clearBackground, clearOverlay, clearScene, clearSlide, clearTimers } from "../output/clear"
     import Icon from "../helpers/Icon.svelte"
@@ -22,7 +22,7 @@
             scenes: $scenes,
             audio: $playingAudio,
             hasMetronome: !!$playingMetronome,
-            getFileLabel: (path) => removeExtension(getFileName(path))
+            getFileLabel: (path) => $playerVideos[path]?.name || removeExtension(getFileName(path))
         }
     )
 

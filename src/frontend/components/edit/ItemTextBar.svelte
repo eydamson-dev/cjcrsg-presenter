@@ -15,9 +15,10 @@
     $: current = (type === "template" ? $templates : $overlays)[id]
     $: items = (current?.items || []) as Item[]
 
-    // change all of the text when nothing is selected
+    // change all of the text when no text is selected
     $: textItems = items.map((_, i) => i).filter((i) => isTextItem(items[i]))
-    $: targets = $activeEdit.items.length ? textItems.filter((i) => $activeEdit.items.includes(i)) : textItems
+    $: selected = textItems.filter((i) => $activeEdit.items.includes(i))
+    $: targets = selected.length ? selected : textItems
 
     $: access = getAccess(type === "template" ? "templates" : "overlays")
     $: isReadOnly = access.global === "read" || access[current?.category || ""] === "read"

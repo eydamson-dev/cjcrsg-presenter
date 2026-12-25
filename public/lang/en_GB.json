@@ -176,9 +176,15 @@
         "sunday_service": "Sunday service",
         "create_service": "Create service",
         "open_service": "or open one from the list on the left",
-        "add_items": "Press + next to a song or presentation in the library to add it to this service, or make a new one.",
+        "add_items": "Press Add to service to put in songs, Bible verses, pictures and videos, in the order you need them.",
         "from_library": "From the library",
-        "add_to_service": "Add to service"
+        "add_to_service": "Add to service",
+        "add_files": "Pictures, videos or sound",
+        "add_files_tip": "Choose files on this computer",
+        "add_link": "YouTube or website",
+        "link": "Link",
+        "link_tip": "Paste a link from YouTube, Vimeo or any website.",
+        "not_a_link": "This is not a link. Copy the address from the top of your web browser."
     },
     "present": {
         "on_screen_now": "On screen now",
@@ -188,9 +194,9 @@
         "show_again": "Show again",
         "locked": "Screen is locked",
         "more_controls": "More controls",
-        "screen_is_older": "You changed this slide. The screen still shows the old version.",
+        "screen_is_older": "You made changes. The screen still shows the old version.",
         "update_screen": "Update screen",
-        "update_screen_tip": "Show the changed slide on the screen",
+        "update_screen_tip": "Show your changes on the screen",
         "click_words": "Click the words to show them",
         "click_slide": "Click a slide to show it",
         "empty_song": "Type or paste the lyrics, and the words show up here.",
@@ -265,7 +271,8 @@
         "edit_anyway": "Edit anyway",
         "empty_slide": "This slide is empty",
         "also_on_screen": "Also on screen",
-        "take_off": "Take this off the screen"
+        "take_off": "Take this off the screen",
+        "show_on_screen": "Show on screen"
     },
     "clear": {
         "general": "Clear",
@@ -335,7 +342,11 @@
         "media_sync_folder": "Media sync folder",
         "media_sync_folder_tip": "Copy all used media files continuously into one shared folder. Any custom sync provider can be pointed to that folder.",
         "bundle_media_files": "Bundle all media files",
-        "bundle_media_files_tip": "Copy the media files from all songs, presentations and services into one folder"
+        "bundle_media_files_tip": "Copy the media files from all songs, presentations and services into one folder",
+        "empty": "Your pictures and videos will be here",
+        "empty_tip": "Choose a folder on this computer, and everything in it shows up here.",
+        "inputs": "Cameras, NDI, screens",
+        "youtube_online": "YouTube, online"
     },
     "audio": {
         "settings": "Audio settings",
@@ -392,7 +403,9 @@
         "type_effect": "Effect",
         "unknown_artist": "Unknown Artist",
         "unknown_title": "Unknown Title",
-        "unknown_album": "Unknown Album"
+        "unknown_album": "Unknown Album",
+        "empty": "Your music and sounds will be here",
+        "empty_tip": "Choose a folder on this computer, and everything in it shows up here."
     },
     "menu": {
         "show": "Present",
@@ -684,7 +697,8 @@
         "quit": "Quit without saving",
         "save_quit": "Save & Quit",
         "ai_model_manager": "Manage models",
-        "ai_chat": "Chat"
+        "ai_chat": "Chat",
+        "add_link": "Add from the internet"
     },
     "confirm": {
         "statement_slide_exists_arrangement": "Slide exists in a different arrangement!",
@@ -1701,7 +1715,10 @@
         "reference_at_bottom": "Move to bottom",
         "red_jesus": "Jesus words in red",
         "show_all": "Show all",
-        "search": "Search in the Bible"
+        "search": "Search in the Bible",
+        "empty": "There is no Bible here yet",
+        "empty_tip": "Add one to find verses and put them on the screen.",
+        "add_bible": "Add a Bible"
     },
     "filter": {
         "blur": "Blur",

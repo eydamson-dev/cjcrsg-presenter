@@ -15,6 +15,8 @@
     import T from "../../helpers/T.svelte"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
+    import AddToService from "../../service/AddToService.svelte"
+    import { canAddToService } from "../../service/openService"
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
@@ -174,6 +176,10 @@
                     <img src={active === "website" ? `${encodeFilePath(video.thumbnail || "")}?v=${video.thumbnailUpdated || 0}` : getThumbnail(video.id || "")} alt="Thumbnail for {video.name || 'video'}" style="width: 100%;height: 100%;aspect-ratio: 19/9;object-fit: cover;" on:load={() => (loaded[video.rid] = true)} />
                 {/if}
             </SelectElem>
+
+            {#if $canAddToService}
+                <AddToService item={{ id: video.rid, type: "player", data: { type: video.type, id: video.id, name: video.name } }} isCard />
+            {/if}
         </Card>
     {/each}
 {:else}

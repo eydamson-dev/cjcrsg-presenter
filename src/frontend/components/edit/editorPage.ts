@@ -22,10 +22,7 @@ export function closeEditor() {
 export const allToolsOpened = writable(false)
 
 /** If there is text in the overlay or template that is edited. A clock, for example, only has its own tools. */
-export const hasSimpleTools = derived([activeEdit, overlays, templates], ([edit, allOverlays, allTemplates]) => {
+export const hasTextBar = derived([activeEdit, overlays, templates], ([edit, allOverlays, allTemplates]) => {
     const item = edit.type === "overlay" ? allOverlays[edit.id || ""] : edit.type === "template" ? allTemplates[edit.id || ""] : null
-    if (!item) return false
-
-    const selected = edit.items.length ? edit.items.map((i) => item.items[i]) : item.items
-    return selected.some((a) => isTextItem(a))
+    return !!item?.items?.some((a) => isTextItem(a))
 })

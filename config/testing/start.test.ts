@@ -176,6 +176,18 @@ test("Launch electron app", async () => {
         await expect(window.locator(".serviceName .text")).toHaveText(/^Sunday service, /, { timeout: timeoutMs })
         await expect(drawer.locator("button#closeDrawer")).toBeVisible({ timeout: timeoutMs })
 
+        // A pasted link becomes an item in the service, and one button shows it
+        await window.locator(".addButton").first().click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("YouTube or website").click({ timeout: timeoutMs })
+        await window.locator("#link").fill("not a link", { timeout: timeoutMs })
+        await expect(window.locator("#addLink")).toBeDisabled({ timeout: timeoutMs })
+        await window.locator("#link").fill("https://example.com/", { timeout: timeoutMs })
+        await window.locator("#addLink").click({ timeout: timeoutMs })
+        await expect(window.locator("#projectArea").getByText("example.com", { exact: true })).toHaveCount(1, { timeout: timeoutMs })
+        await window.locator("#showItem").click({ timeout: timeoutMs })
+        await expect(window.locator(".onScreenItem").getByText("example.com")).toBeVisible({ timeout: timeoutMs })
+        await expect(window.locator("#showItem")).toHaveCount(0)
+
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")
         await window.keyboard.press("Control+s")

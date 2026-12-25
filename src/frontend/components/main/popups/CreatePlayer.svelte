@@ -12,7 +12,7 @@
     import { clone } from "../../helpers/array"
     import { addVideoMarker } from "../../helpers/media"
     import { joinTime, secondsToTime } from "../../helpers/time"
-    import { getWebsiteDomain } from "../../helpers/websiteControls"
+    import { getWebsiteDomain } from "../../helpers/websiteUrl"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
 
     let active: "website" | "youtube" | "vimeo" = $popupData.active || "website"

@@ -3,7 +3,7 @@
     import { onDestroy } from "svelte"
     import { customActionActivation } from "./components/actions/actions"
     import DrawTabs from "./components/draw/DrawTabs.svelte"
-    import { allToolsOpened, hasSimpleTools } from "./components/edit/editorPage"
+    import { allToolsOpened, hasTextBar } from "./components/edit/editorPage"
     import EditorHeader from "./components/edit/EditorHeader.svelte"
     import ItemTextBar from "./components/edit/ItemTextBar.svelte"
     import Navigation from "./components/edit/Navigation.svelte"
@@ -16,6 +16,8 @@
     import Top from "./components/main/Top.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
     import LivePanel from "./components/present/LivePanel.svelte"
+    import { isShownAtOnce } from "./components/present/showItem"
+    import ShowItemPanel from "./components/present/ShowItemPanel.svelte"
     import { detailsOpened, presentScreen } from "./components/present/presentScreen"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
     import { startDrawerSpace } from "./components/service/drawerSpace"
@@ -83,7 +85,7 @@
             {:else if page === "edit"}
                 {#if !$focusMode}
                     <EditorHeader />
-                    {#if $hasSimpleTools}
+                    {#if $hasTextBar}
                         <ItemTextBar />
                     {/if}
                 {/if}
@@ -106,6 +108,8 @@
                     {:else}
                         <LivePanel />
                     {/if}
+                {:else if isPresenting && isShownAtOnce($activeShow)}
+                    <ShowItemPanel />
                 {:else if page === "show"}
                     {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
                         <ShowTools />
@@ -122,7 +126,7 @@
                     {:else if $activeEdit.type === "overlay" || $activeEdit.type === "template" || $showsCache[$activeShow?.id || ""]}
                         {#if $focusMode || (($activeEdit.type || "show") === "show" && $editMode !== "default")}
                             <!-- show nothing -->
-                        {:else if $hasSimpleTools && !$allToolsOpened}
+                        {:else if $hasTextBar && !$allToolsOpened}
                             <div class="allTools">
                                 <MaterialButton id="allTools" variant="outlined" icon="options" on:click={() => allToolsOpened.set(true)}>
                                     <T id="present.all_tools" />

@@ -6,6 +6,7 @@
     import { requestMain } from "../../../IPC/main"
     import { addProjectItem } from "../../../converters/project"
     import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, isOptimizedMode, labelsDisabled, media, mediaFolders, mediaOptions, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
+    import { getAccess } from "../../../utils/profile"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
@@ -17,7 +18,9 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
+    import { addDrawerTabFolder } from "../../service/addFiles"
     import Center from "../../system/Center.svelte"
+    import EmptyDrawer from "../EmptyDrawer.svelte"
     import VirtualList from "../VirtualList.svelte"
     import BMDStreams from "../live/BMDStreams.svelte"
     import Cameras from "../live/Cameras.svelte"
@@ -145,7 +148,7 @@
     }
 
     const onlineTabs = ["website", "youtube", "vimeo"]
-    let onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "website"
+    let onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
     $: if (active === "online" && onlineTab === "pixabay" && (searchValue !== null || activeView)) loadFilesAsync()
     $: if (active === "online" && onlineTab === "unsplash" && (searchValue !== null || activeView)) loadFilesAsync()
 
@@ -634,9 +637,13 @@
             </div>
         {:else}
             <div class={specialTabs.includes(active || "") ? "" : "context #media"} style="display: contents;">
-                <Center style="opacity: 0.2;">
-                    <Icon id="noImage" size={5} white />
-                </Center>
+                {#if active === "all" && !searchValue}
+                    <EmptyDrawer title="media.empty" tip="media.empty_tip" button="new.system_folder" disabled={getAccess("media").global === "read"} on:click={() => addDrawerTabFolder("media")} />
+                {:else}
+                    <Center style="opacity: 0.2;">
+                        <Icon id="noImage" size={5} white />
+                    </Center>
+                {/if}
             </div>
         {/if}
     </div>

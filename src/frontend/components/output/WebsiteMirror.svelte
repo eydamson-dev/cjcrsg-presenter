@@ -6,7 +6,7 @@
     import { sendMain } from "../../IPC/main"
     import { playerVideos } from "../../stores"
     import { destroy, receive } from "../../utils/request"
-    import { normalizeWebsiteUrl } from "../helpers/websiteControls"
+    import { normalizeWebsiteUrl } from "../helpers/websiteUrl"
 
     export let id: string
     export let fit = "contain"

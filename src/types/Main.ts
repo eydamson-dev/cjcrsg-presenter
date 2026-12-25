@@ -423,6 +423,7 @@ export type Popups =
     | "manage_metadata"
     | "manage_dynamic_values"
     | "create_online"
+    | "add_link"
     | "template_style_overrides"
     | "regex_manager"
     | "rename"
