@@ -104,6 +104,15 @@ export function brightenDarkColor(hex: string) {
     return hslToHex(hsl.h, hsl.s, hsl.l)
 }
 
+export function darkenBrightColor(hex: string) {
+    const hsl = hexToHSL(hex)
+
+    // dark enough to see on a light background
+    if (hsl.l > 35) hsl.l = 35
+
+    return hslToHex(hsl.h, hsl.s, hsl.l)
+}
+
 // CONTRAST
 
 export function getContrast(hex: string) {

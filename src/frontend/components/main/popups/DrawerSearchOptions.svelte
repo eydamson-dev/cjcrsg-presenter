@@ -20,7 +20,7 @@
 
 {#if drawerTab === "scripture"}
     <ul style="list-style-position: inside;margin-bottom: 10px;">
-        <li>Press <key class:swapped={enterSwapped}>{addToProjectShortcut}</key> to add to project</li>
+        <li>Press <key class:swapped={enterSwapped}>{addToProjectShortcut}</key> to add to service</li>
         <li>Press <key class:swapped={enterSwapped}>{playShortcut}</key> to play</li>
     </ul>
 

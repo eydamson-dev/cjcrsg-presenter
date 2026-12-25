@@ -152,6 +152,7 @@ export enum Main {
     FILE_INFO = "FILE_INFO",
     READ_FOLDER = "READ_FOLDER",
     READ_FILE = "READ_FILE",
+    IMAGE_COLOR = "IMAGE_COLOR",
     OPEN_FOLDER = "OPEN_FOLDER",
     OPEN_FILE = "OPEN_FILE",
     // SYNC
@@ -280,6 +281,7 @@ export interface MainSendPayloads {
     [Main.FILE_INFO]: string
     [Main.READ_FOLDER]: { path: string | string[]; depth?: number; generateThumbnails?: boolean; captureFolderContent?: boolean }
     [Main.READ_FILE]: { path: string }
+    [Main.IMAGE_COLOR]: { path: string }
     [Main.OPEN_FOLDER]: { channel: string; title?: string; path?: string }
     [Main.OPEN_FILE]: { id: string; channel: string; title?: string; filter: any; multiple: boolean; read?: boolean }
     // SYNC
@@ -406,6 +408,7 @@ export interface MainReturnPayloads {
     [Main.FILE_INFO]: { path: string; stat: Stats; extension: string; folder: boolean } | null
     [Main.READ_FOLDER]: Promise<{ [key: string]: FileFolder }>
     [Main.READ_FILE]: { content: string }
+    [Main.IMAGE_COLOR]: { color: string | null }
     // SYNC
     [Main.CAN_SYNC]: Promise<boolean>
     [Main.GET_TEAMS]: Promise<{ id: string; churchId: string; name: string }[]>

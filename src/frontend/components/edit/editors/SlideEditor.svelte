@@ -37,6 +37,9 @@
     import { setCaretAtEnd } from "../scripts/textStyle"
     import { centerZoom } from "../scripts/zoom"
 
+    /** next to the live slides on the Present page, with its own header and controls */
+    export let embedded = false
+
     $: currentShowId = $activeShow?.id || $activeEdit.showId || ""
     $: currentShow = $showsCache[currentShowId]
     $: if (currentShowId && currentShow && $activeEdit.slide === null && _show(currentShowId).slides().get().length) activeEdit.set({ slide: 0, items: [], showId: currentShowId })
@@ -238,6 +241,9 @@
     onMount(() =>
         // timeout to prevent number 2 from getting typed if changing with shortcuts
         setTimeout(() => {
+            // the keyboard should still control what is on screen
+            if (embedded) return
+
             // set focus to textbox if only one
             if (Slide?.items?.length === 1 && !$activeEdit.items.length) {
                 activeEdit.update((a) => ({ ...(a || {}), items: [0] }))
@@ -329,11 +335,11 @@
 
 <svelte:window on:keydown={keydown} on:keyup={keyup} on:blur={blurred} on:paste={paste} />
 
-{#if currentShow}
+{#if currentShow && !embedded}
     <EditHeader showId={currentShowId} />
 {/if}
 
-<div class="editArea">
+<div class="editArea" class:embedded>
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
             <DropArea id="edit" file>
@@ -367,7 +373,7 @@
                         {#each Slide.items as item, index}
                             <!-- filter={layoutSlide.filterEnabled?.includes("foreground") ? layoutSlide.filter : ""} -->
                             <!-- backdropFilter={layoutSlide.filterEnabled?.includes("foreground") ? layoutSlide["backdrop-filter"] : ""} -->
-                            <Editbox backdropFilter={layoutSlide["backdrop-filter"] || ""} {item} slide={Slide} chordsMode={$editMode === "chords"} {chordsAction} ref={{ showId: currentShowId, id: Slide.id, origin: currentShow.origin }} {index} {ratio} bind:mouse />
+                            <Editbox backdropFilter={layoutSlide["backdrop-filter"] || ""} {item} slide={Slide} chordsMode={$editMode === "chords" && !embedded} {chordsAction} ref={{ showId: currentShowId, id: Slide.id, origin: currentShow.origin }} {index} {ratio} bind:mouse />
                         {/each}
                     {/key}
                 </Zoomed>
@@ -379,7 +385,7 @@
         {/if}
     </div>
 
-    {#if $slideNotesActive}
+    {#if $slideNotesActive && !embedded}
         <Resizeable id="notes" side="bottom" defaultWidth={DEFAULT_WIDTH * 0.5} maxWidth={DEFAULT_WIDTH * 0.8} minWidth={47}>
             <div class="dark" style="display: contents;">
                 <Notes on:edit={edit} value={note} autofocus />
@@ -389,14 +395,17 @@
                 <Icon id={note ? "remove" : "close"} white />
             </MaterialButton>
         </Resizeable>
-    {:else if notesVisible}
+    {:else if notesVisible && !embedded}
         <div class="notes" role="none" data-title={translateText("tools.notes")} on:click={() => slideNotesActive.set(true)}>
             <Icon id="notes" right white />
             <p>{@html notes}</p>
         </div>
     {/if}
 
-    {#if !$focusMode && !isLocked && !$slideNotesActive && !$special.slideTimelineActive}
+    {#if embedded}
+        <!-- zoom by scrolling -->
+        <MaterialZoom hidden columns={zoom} min={0.2} max={4} defaultValue={1} addValue={0.1} on:change={updateZoom} on:origin={(e) => (zoomOrigin = e.detail)} />
+    {:else if !$focusMode && !isLocked && !$slideNotesActive && !$special.slideTimelineActive}
         <FloatingInputs side="left" bottom={notesVisible ? bottomHeight : 10} onlyOne={$editMode !== "chords" && hasBackground}>
             {#if $editMode === "chords"}
                 <MaterialButton on:click={transposeUp} title="edit.transpose_up">
@@ -428,7 +437,7 @@
         </FloatingInputs>
     {/if}
 
-    {#if $special.slideTimelineActive}
+    {#if $special.slideTimelineActive && !embedded}
         <MaterialZoom hidden columns={zoom} min={0.2} max={4} defaultValue={1} addValue={0.1} on:change={updateZoom} on:origin={(e) => (zoomOrigin = e.detail)} />
 
         <Resizeable id="slide_timeline" side="bottom" maxWidth={DEFAULT_WIDTH} minWidth={40}>
@@ -445,6 +454,10 @@
         height: calc(100% - 30px);
         display: flex;
         flex-direction: column;
+    }
+
+    .editArea.embedded {
+        height: 100%;
     }
 
     .parent {

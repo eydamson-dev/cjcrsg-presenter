@@ -6,11 +6,12 @@
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
+    import T from "../helpers/T.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import Splash from "../main/Splash.svelte"
     import Tabs from "../main/Tabs.svelte"
     import TextEditor from "../show/TextEditor.svelte"
+    import Center from "../system/Center.svelte"
     import AudioEditor from "./editors/AudioEditor.svelte"
     import CameraEditor from "./editors/CameraEditor.svelte"
     import EffectEditor from "./editors/EffectEditor.svelte"
@@ -57,9 +58,8 @@
             if ($drawer.height > minHeight) drawer.set({ height: minHeight, stored: $drawer.height, autoclosed: true })
         }
 
-        // mainly for overlay preview
-        const isOverlay = $activeShow?.type === "overlay" || $activeEdit?.type === "overlay"
-        if ($activeShow?.id && ($activeShow.type || "show") !== "show" && (!isOverlay ? !$activeEdit.id || $activeEdit.type === $activeShow.type : !$activeEdit.id)) {
+        // edit the open item, if it's not opened from another one
+        if ($activeShow?.id && ($activeShow.type || "show") !== "show" && !$activeEdit.id) {
             activeEdit.set({ id: $activeShow.id, type: $activeShow.type, items: [] } as any)
         }
     })
@@ -131,7 +131,7 @@
                 {/if}
             </div>
         {:else}
-            <Splash />
+            <Center faded><T id="empty.show" /></Center>
         {/if}
     {/key}
 </div>

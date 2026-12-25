@@ -118,6 +118,8 @@ import { changeSingleOutputStyle, sendMidi } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { isEditingSlides, presentScreen } from "../present/presentScreen"
+import { changeSongWords } from "../present/songActions"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import type { ContextMenuItem } from "./contextMenus"
@@ -339,7 +341,7 @@ const clickActions = {
     },
     remove_group: (obj: ObjData) => {
         removeSlide(obj.sel?.data || [], "remove")
-        if (get(activePage) === "edit") refreshEditSlide.set(true)
+        if (isEditingSlides()) refreshEditSlide.set(true)
     },
     delete_slide: (obj: ObjData) => clickActions.delete(obj),
     delete_group: (obj: ObjData) => clickActions.delete(obj),
@@ -1301,7 +1303,7 @@ const clickActions = {
             if (!slide) return
             activeEdit.set({ slide: slide.index, items: [], showId: slide.showId || get(activeShow)?.id })
             editMode.set("default")
-            activePage.set("edit")
+            if (get(presentScreen) !== "slides") activePage.set("edit")
             setTimeout(() => selected.set({ id: null, data: [] }))
         } else if (obj.sel.id === "media") {
             const path = obj.sel.data[0]?.path
@@ -1328,8 +1330,8 @@ const clickActions = {
             const showId = obj.sel.data[0]?.id
             activeShow.set({ type: "show", id: showId })
             activeEdit.set({ type: "show", slide: 0, items: [], showId })
-            if (get(activePage) === "edit") refreshEditSlide.set(true)
-            activePage.set("edit")
+            // the editor is on the Present page
+            activePage.set("show")
         } else if (["overlay", "template", "effect", "scene"].includes(obj.sel.id || "")) {
             if (get(activePage) === "edit") refreshEditSlide.set(true)
             activePage.set("edit")
@@ -2447,7 +2449,12 @@ export async function format(id: string, obj: ObjData, data: any = null) {
     }
 
     const ref = getLayoutRef()
-    if (get(editMode) === "text_edit") {
+    if (get(presentScreen) === "song" && !obj.sel?.id?.includes("slide")) {
+        changeSongWords(get(activeShow)!.id, (text) => formatting[id](text, data))
+        return
+    }
+
+    if (get(activePage) === "edit" && get(editMode) === "text_edit") {
         // select all slides
         slideIds = _show()
             .slides()

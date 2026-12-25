@@ -1,25 +1,25 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
-    import { activeEdit, activeFocus, activePage, activePopup, alertMessage, cachedShowsData, categories, focusMode, groups, lessonsLoaded, notFound, outLocked, outputs, outputSlideCache, showsCache, slidesOptions, special, templates } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activePopup, alertMessage, cachedShowsData, focusMode, groups, lessonsLoaded, notFound, outputs, outputSlideCache, showsCache, slidesOptions, special } from "../../stores"
     import { hasNewerUpdate, wait } from "../../utils/common"
     import { getAccess } from "../../utils/profile"
     import { videoExtensions } from "../../values/extensions"
-    import { customActionActivation } from "../actions/actions"
     import { loadCustomFonts } from "../helpers/fonts"
     import { history } from "../helpers/history"
     import { encodeFilePath, getExtension } from "../helpers/media"
-    import { getActiveOutputs, refreshOut, setOutput } from "../helpers/output"
+    import { getActiveOutputs } from "../helpers/output"
     import { getCachedShow } from "../helpers/show"
-    import { checkActionTrigger, getFewestOutputLines, getFewestOutputLinesReveal, getItemWithMostLines, updateOut } from "../helpers/showActions"
-    import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
+    import { getLiveSlides } from "../present/liveSlides"
+    import { playSlide } from "../present/playSlide"
     import SkeletonSlide from "../slide/SkeletonSlide.svelte"
     import Slide from "../slide/Slide.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
+    import { applyShowTemplate, capitalizeWords, fixBrokenMedia, getTemplateSignature } from "./prepareShow"
     import ShowHeader from "./ShowHeader.svelte"
 
     export let showId: string
@@ -49,27 +49,7 @@
     })
 
     // fix broken media
-    $: if (showId) fixBrokenMedia()
-    function fixBrokenMedia() {
-        if (!currentShow) return
-        showsCache.update((a) => {
-            if (!a[showId]) return a
-            Object.entries(currentShow.layouts || {}).forEach(([layoutId, layout]) => {
-                if (Array.isArray(layout.slides)) {
-                    layout.slides.forEach((slide, i) => {
-                        if (!slide) return
-                        let backgroundId = slide.background
-                        if (backgroundId && !currentShow.media[backgroundId]) {
-                            if (a[showId].layouts?.[layoutId]?.slides?.[i]) {
-                                delete a[showId].layouts[layoutId].slides[i].background
-                            }
-                        }
-                    })
-                }
-            })
-            return a
-        })
-    }
+    $: if (showId) fixBrokenMedia(showId)
 
     let shouldSkipSmooth = 0
     $: if (showId) {
@@ -96,55 +76,7 @@
     let nextScrollTimeout: NodeJS.Timeout | null = null
     let disableAutoScroll = false
     function slideClick(e: any, index: number) {
-        // TODO: duplicate function of "preview:126 - updateOut"
-        if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
-
-        customActionActivation("slide_click")
-
-        let slideRef = _show(showId).layouts([activeLayout]).ref()[0] || []
-
-        let data = slideRef[index]?.data
-        checkActionTrigger(data, index)
-        // allow custom actions to trigger first
-        setTimeout(() => {
-            // get line
-            let outputId = getActiveOutputs($outputs, true, true, true)[0]
-            let currentOutput = $outputs[outputId] || {}
-            let outSlide = currentOutput.out?.slide || null
-            let amountOfLinesToShow = getFewestOutputLines()
-            let showSlide = _show(showId).slides([slideRef[index]?.id]).get()?.[0]
-            let line = 0
-            if (outSlide && outSlide.id === showId && outSlide.layout === activeLayout && outSlide.index === index && amountOfLinesToShow > 0) {
-                line = (outSlide.line || 0) + amountOfLinesToShow
-
-                let slideLines = showSlide ? getItemWithMostLines(showSlide) : 0
-                // loop back to line start
-                if (line >= slideLines) line = 0
-            }
-
-            // get item click reveal
-            const clickRevealItems = Array.isArray(showSlide?.items) ? showSlide.items.filter((a) => a?.clickReveal) : []
-            const isRevealed = clickRevealItems.length ? !!outSlide?.itemClickReveal : true
-            let itemClickReveal = false
-            if (outSlide && outSlide.id === showId && outSlide.layout === activeLayout && outSlide.index === index && clickRevealItems.length) {
-                // WIP this does not toggle on click
-                itemClickReveal = true
-            }
-
-            // get lines reveal
-            const linesRevealItems = Array.isArray(showSlide?.items) ? showSlide.items.filter((a) => a?.lineReveal) : []
-            let revealCount = outSlide?.revealCount ?? 0
-            if (outSlide && outSlide.id === showId && outSlide.layout === activeLayout && outSlide.index === index && linesRevealItems.length && isRevealed) {
-                revealCount++
-
-                // loop back to start
-                let maxLines = getItemWithMostLines({ items: linesRevealItems })
-                if (revealCount > maxLines) revealCount = 0
-            } else revealCount = 0
-
-            setOutput("slide", { id: showId, layout: activeLayout, index, line, revealCount, itemClickReveal })
-            updateOut(showId, index, slideRef, !e.altKey)
-        })
+        if (!playSlide(e, showId, activeLayout, index)) return
 
         // set to active in focus mode
         if ($focusMode) {
@@ -176,15 +108,7 @@
     // apply any group templates whenever a new slide group is added/updated
     let previousTemplateSignature = ""
     $: if (showId && loaded) {
-        const templateSignature = layoutSlides
-            .map((layoutSlide) => {
-                const slide = currentShow?.slides?.[layoutSlide.id]
-                const slideTemplate = slide?.settings?.template
-                const groupTemplate = slide?.globalGroup && $groups[slide.globalGroup]?.template
-                return slideTemplate || groupTemplate || ""
-            })
-            .join("|")
-
+        const templateSignature = getTemplateSignature(currentShow, layoutSlides, $groups)
         if (templateSignature && templateSignature !== previousTemplateSignature) setTimeout(updateTemplate, 100)
         previousTemplateSignature = templateSignature
     }
@@ -192,72 +116,12 @@
     // update show by its template
     $: if (showId && loaded) setTimeout(updateTemplate, 100)
     function updateTemplate() {
-        if (!loaded) return
-
-        let currentTemplate = currentShow?.settings?.template || ""
-        let createItems = false
-
-        // override with category template if any
-        const categoryTemplate = $categories[currentShow?.category || ""]?.template || ""
-        if (categoryTemplate && $templates[categoryTemplate]) {
-            currentTemplate = categoryTemplate
-            createItems = true
-        }
-
-        history({ id: "TEMPLATE", save: false, newData: { id: currentTemplate, data: { createItems } }, location: { page: "show" } })
+        if (loaded) applyShowTemplate(currentShow)
     }
 
-    $: if (showId && $special.capitalize_words) capitalizeWords()
-    function capitalizeWords() {
-        if (isDestroyed || !showId) return
-        // keep letters and spaces
-        // const regEx = /[^a-zA-Z\s]+/
-
-        let capitalized = false
-        let slides = _show(showId).get("slides") || {}
-        Object.keys(slides).forEach((slideId) => {
-            let slide = slides[slideId]
-            if (!Array.isArray(slide?.items)) return
-
-            slide.items.forEach((item) => {
-                if (!Array.isArray(item?.lines)) return
-
-                item.lines.forEach((line) => {
-                    if (!Array.isArray(line?.text)) return
-
-                    line.text.forEach((text) => {
-                        let newValue = capitalize(text.value)
-                        if (text.value !== newValue) capitalized = true
-                        text.value = newValue
-                    })
-                })
-            })
-        })
-
-        if (!capitalized) return
-
-        showsCache.update((a) => {
-            a[showId].slides = slides
-            return a
-        })
-
-        function capitalize(value: string) {
-            $special.capitalize_words.split(",").forEach((word) => {
-                let newWord = word.trim()
-                if (!newWord.length) return
-
-                // match whole words, respecting Unicode letters (accented characters)
-                const regEx = new RegExp(`(?<!\\p{L})${newWord.toLowerCase()}(?!\\p{L})`, "giu")
-                value = value.replace(regEx, (match) => {
-                    // always capitalize: newWord.charAt(0).toUpperCase() + newWord.slice(1)
-                    // use the input case styling (meaning all uppercase/lowercase also works)
-                    // but don't change anything if the text is already fully uppercase
-                    return match === match.toUpperCase() ? match : newWord
-                })
-            })
-
-            return value
-        }
+    $: if (showId && $special.capitalize_words) capitalizeShowWords()
+    function capitalizeShowWords() {
+        if (!isDestroyed) capitalizeWords(showId, $special.capitalize_words)
     }
 
     let altTimeout: NodeJS.Timeout | null = null
@@ -290,55 +154,7 @@
 
     $: activeOutputs = getActiveOutputs($outputs, false, true)
 
-    let activeSlides: any[] = []
-    $: {
-        activeSlides = []
-        activeOutputs.forEach((a) => {
-            let currentOutput = $outputs[a]
-            if (!currentOutput || currentOutput.stageOutput) return
-
-            // let currentStyle = $styles[currentOutput?.style || ""] || {}
-            let outSlide = currentOutput.out?.slide || $outputSlideCache[a] || {}
-
-            if (activeSlides[outSlide.index] || outSlide.id !== showId || outSlide.layout !== activeLayout) return
-            if (projectIndex !== -1 && outSlide.projectIndex !== undefined && outSlide.projectIndex !== projectIndex) return
-
-            let ref = outSlide?.id === "temp" ? [{ temp: true, items: outSlide.tempItems, id: "" }] : _show(outSlide.id).layouts([outSlide.layout]).ref()[0] || []
-            let showSlide = outSlide.index !== undefined ? _show(outSlide.id).slides([ref[outSlide.index]?.id]).get()?.[0] : null
-
-            // get progress of current line division
-            // let amountOfLinesToShow: number = currentStyle.lines !== undefined ? Number(currentStyle.lines) : 0
-            let amountOfLinesToShow: number = getFewestOutputLines($outputs)
-            let lineIndex = 0
-            let maxLines = 0
-            if (amountOfLinesToShow > 0) {
-                let slideLines = showSlide ? getItemWithMostLines(showSlide) : null
-
-                maxLines = slideLines && amountOfLinesToShow < slideLines ? Math.ceil(slideLines / amountOfLinesToShow) : 0
-
-                let outputLine = amountOfLinesToShow && outSlide ? outSlide.line || 0 : null
-                let linesPercentage = slideLines && outputLine !== null ? outputLine / slideLines : 0
-                lineIndex = maxLines !== null ? Math.floor(maxLines * linesPercentage) : 0
-
-                if (!maxLines) maxLines = 1
-            }
-
-            // lines reveal
-            const linesRevealItems = (showSlide?.items || []).filter((a) => a?.lineReveal)
-            if (linesRevealItems.length) {
-                lineIndex = getFewestOutputLinesReveal($outputs) - 1
-                maxLines = getItemWithMostLines({ items: linesRevealItems })
-            }
-
-            activeSlides[outSlide.index] = {
-                color: $outputs[a].color,
-                line: lineIndex,
-                maxLines,
-                cached: !currentOutput.out?.slide,
-                clickRevealed: !!currentOutput.out?.slide?.itemClickReveal
-            }
-        })
-    }
+    $: activeSlides = getLiveSlides(activeOutputs, { outputs: $outputs, cleared: $outputSlideCache }, { showId, layoutId: activeLayout, projectIndex })
 
     let profile = getAccess("shows")
     $: isLocked = currentShow?.locked || profile.global === "read" || profile[currentShow?.category || ""] === "read"

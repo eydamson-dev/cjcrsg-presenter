@@ -2,17 +2,18 @@ import { get } from "svelte/store"
 import type { OutSlide } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
-import { activeEdit, activePage, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outLocked, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, selected, slideTimers, topContextActive } from "../../stores"
+import { activeEdit, activePopup, activeStage, contextActive, customMessageCredits, drawSettings, focusMode, outLocked, outputCache, outputs, outputSlideCache, overlays, overlayTimers, playingAudio, playingMetronome, selected, slideTimers, topContextActive } from "../../stores"
 import { customActionActivation } from "../actions/actions"
 import { startMetronome } from "../drawer/audio/metronome"
 import { clone } from "../helpers/array"
 import { clearOverlayTimer, getAllActiveOutputIds, getAllActiveOutputs, isOutCleared, setOutput } from "../helpers/output"
 import { _show } from "../helpers/shows"
+import { isEditingSlides, presentScreen } from "../present/presentScreen"
 import { getActiveTimelinePlayback } from "../timeline/TimelinePlayback"
 
 export function clearAll(button = false) {
     if (get(outLocked)) return
-    if (!button && (get(activePopup) || (get(selected).id && get(selected).id !== "scripture") || (get(activePage) === "edit" && get(activeEdit).items.length) || get(activeStage).items.length || get(contextActive) || get(topContextActive))) return
+    if (!button && (get(activePopup) || (get(selected).id && get(selected).id !== "scripture") || (isEditingSlides() && get(activeEdit).items.length) || get(activeStage).items.length || get(contextActive) || get(topContextActive))) return
 
     // reset slide cache on Escape
     outputSlideCache.set({})
@@ -25,7 +26,8 @@ export function clearAll(button = false) {
 
     getActiveTimelinePlayback()?.stop()
 
-    const keepLastSlide = get(focusMode)
+    // with the button next to "Next", continue from the same place
+    const keepLastSlide = get(focusMode) || (button && get(presentScreen) !== "none")
     clearBackground()
     clearSlide(!keepLastSlide)
     clearOverlays()

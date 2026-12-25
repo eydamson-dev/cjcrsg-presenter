@@ -57,6 +57,19 @@ export class OutputHelper {
         this.playNext(outputId, opts) // ArrowRight, PageDown, Space
     }
 
+    /** The slide that will be shown next, or null if there are no more slides. Nothing is played. */
+    static getUpcoming(outputId: string): OutSlide | null {
+        // the active item can just have changed
+        const storedActiveShow = this.currentActiveShow
+        this.currentActiveShow = { time: 0, show: null }
+
+        const show = this.getShow(outputId, true)
+        const upcoming = show ? this.getNextSlide(outputId, show) : null
+
+        this.currentActiveShow = storedActiveShow
+        return upcoming
+    }
+
     /////
 
     private static playFirstSlide(outputId: string) {

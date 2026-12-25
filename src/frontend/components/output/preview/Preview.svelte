@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
+    import { actions, activeEdit, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -15,6 +15,10 @@
     import { newSlideTimer } from "../../helpers/tick"
     import Button from "../../inputs/Button.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import LiveButtons from "../../present/LiveButtons.svelte"
+    import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
+    import OnScreenBar from "../../present/OnScreenBar.svelte"
+    import { presentScreen } from "../../present/presentScreen"
     import ShowActions from "../ShowActions.svelte"
     import Audio from "../tools/Audio.svelte"
     import MediaControls from "../tools/MediaControls.svelte"
@@ -50,6 +54,9 @@
 
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
         if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return
+
+        // the selected item in the slide editor is moved or deleted
+        if ($presentScreen === "slides" && $activeEdit.items.length && (e.key.includes("Arrow") || e.key === "Backspace" || e.key === "Delete")) return
 
         // start action with custom shortcut key
         // /^[A-Z]{1}$/i.test(e.key) &&
@@ -248,34 +255,64 @@
     $: if ($theme || $themes) light = !isDarkTheme()
     $: isOptimized = $isOptimizedMode
     $: isSplitted = $resized.rightPanel > DEFAULT_WIDTH * 1.8
+
+    // EDIT & PRESENT
+
+    startLiveState()
+
+    $: isCombined = $presentScreen !== "none"
+    $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
+
+    let showMore = false
+    // audio, timers, overlays and videos have their own controls
+    $: showClearButtons = $activePage === "show" && (!isCombined || showMore || (!!updatedActiveClear && updatedActiveClear !== "slide"))
 </script>
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main">
-    {#if enablePreview}
-        <div class="top">
-            <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
-            <!-- disable before hiding: disableTransitions={!enablePreview} -->
-            <MultiOutputs />
-            <div class="preview-meter">
-                <AudioMeter channelId="main" preview />
-            </div>
-        </div>
-    {:else}
-        <Button on:click={() => (enablePreview = true)} style="width: 100%;" center dark>
-            <Icon id="eye" right />
-            <T id="preview.show_preview" />
-        </Button>
+<div id="previewArea" class="main" class:combined={isCombined}>
+    {#if isCombined}
+        <OnScreenBar bind:showMore />
     {/if}
 
-    {#if enablePreview}
+    <div class="screen">
+        {#if enablePreview}
+            <div class="top">
+                <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
+                <!-- disable before hiding: disableTransitions={!enablePreview} -->
+                <MultiOutputs />
+                <div class="preview-meter">
+                    <AudioMeter channelId="main" preview />
+                </div>
+            </div>
+        {:else}
+            <Button on:click={() => (enablePreview = true)} style="width: 100%;" center dark>
+                <Icon id="eye" right />
+                <T id="preview.show_preview" />
+            </Button>
+        {/if}
+
+        {#if isCombined}
+            <LiveButtons />
+        {/if}
+    </div>
+
+    {#if isCombined && isEdited}
+        <div class="update">
+            <p><T id="present.screen_is_older" /></p>
+            <MaterialButton variant="contained" style="padding: 6px 12px;flex-shrink: 0;" title="present.update_screen_tip [Ctrl+R]" disabled={$outLocked} on:click={updateScreen}>
+                <T id="present.update_screen" />
+            </MaterialButton>
+        </div>
+    {/if}
+
+    {#if enablePreview && (!isCombined || showMore)}
         <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
             <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
         </div>
     {/if}
 
-    {#if $activePage === "show"}
+    {#if showClearButtons}
         <div class="section clear-btns" style="margin-top: 2px;">
             <ClearButtons bind:autoChange activeClear={updatedActiveClear} on:update={(e) => (activeClear = e.detail)} />
 
@@ -297,7 +334,9 @@
                 {/if}
             {/if}
         </div>
+    {/if}
 
+    {#if $activePage === "show"}
         <IcecastStatus />
         <SpotifyController />
     {/if}
@@ -309,6 +348,40 @@
         flex: 1;
         min-width: 50%;
         position: relative;
+    }
+
+    .main.combined {
+        --live: #d92f3f;
+        --live-dark: #7a1420;
+
+        flex: none;
+        max-height: 70%;
+        overflow: hidden auto;
+        background-color: var(--primary-darker);
+    }
+
+    .combined .screen {
+        display: flex;
+        gap: 10px;
+        padding: 10px;
+    }
+    .combined .top {
+        flex: 1.15;
+        min-width: 0;
+        align-self: flex-start;
+    }
+
+    .update {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+
+        padding: 0 10px 10px;
+        font-size: 0.9em;
+    }
+    .update p {
+        white-space: normal;
     }
 
     .top {

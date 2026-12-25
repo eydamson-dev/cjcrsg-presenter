@@ -90,40 +90,60 @@ test("Launch electron app", async () => {
         if (didSetup) await skipGuide.waitFor({ timeout: 5 * timeoutMs })
         if ((await skipGuide.count()) > 0) await skipGuide.click({ timeout: timeoutMs })
 
-        // Create a new project, then try creating a new show under the project
-        await window.getByText("New project").first().click({ timeout: timeoutMs })
-        await window.getByText("New show").first().click({ timeout: timeoutMs })
+        // Create a new service, then a new song in it
+        await expect(window.locator("#serviceName")).toHaveValue(/^Sunday service, /, { timeout: timeoutMs })
+        await window.locator("#serviceName").fill("Test Service", { timeout: timeoutMs })
+        await window.getByText("Create service", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator(".header .title, .header p").getByText("Test Service", { exact: true }).first()).toBeVisible({ timeout: timeoutMs })
+        await window.getByText("New song or presentation").first().click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
 
-        // Expect the create-show popup to be visible (the name input is part of it)
-        await expect(window.locator("#name")).toBeVisible({ timeout: timeoutMs })
+        // The lyrics editor opens on the main screen
+        const lyricsBox = window.getByPlaceholder("Verse 1")
+        await expect(lyricsBox).toBeFocused({ timeout: timeoutMs })
+        await lyricsBox.fill(`Verse\ntest line 1\ntest line 2\n\nChorus\ntest line 3\ntest line 4`, { timeout: timeoutMs })
 
-        // Fill name of show
-        await window.locator("#name").fill("New Test Show", { timeout: timeoutMs })
+        // Name the song (leaving the lyrics box creates the slides)
+        const nameInput = window.locator("#name")
+        await nameInput.fill("New Test Song", { timeout: timeoutMs })
+        await nameInput.press("Enter")
 
-        // Select category (this will sometimes not have any categories)
-        // await window.getByText("—").click()
-        // await window.locator("#id_categorysong").click()
+        // The words can be shown from the list on the right
+        const liveRows = window.locator("[data-live-index]")
+        await expect(liveRows).toHaveCount(2, { timeout: 5 * timeoutMs })
+        await liveRows.first().click({ timeout: timeoutMs })
+        await expect(liveRows.first()).toContainText("On screen", { timeout: timeoutMs })
 
-        // Put lyrics
-        await window.getByText("Quick Lyrics").click({ timeout: timeoutMs })
-        let lyricsBox = window.getByPlaceholder("[Verse]")
-        await lyricsBox.focus()
-        await lyricsBox.fill(`[Verse]\ntest line 1\ntest line 2\n\n[Chorus]\ntest line 3\ntest line 4`, { timeout: timeoutMs })
+        // Next shows the Chorus
+        await window.getByText("Next ›").click({ timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("On screen", { timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("test line 3", { timeout: timeoutMs })
 
-        // Click new show
-        await window.getByTestId("create.show.popup.new.show").click({ timeout: timeoutMs })
+        // Editing does not change the screen until it's updated
+        await lyricsBox.fill((await lyricsBox.inputValue()).replace("test line 3", "changed line 3"), { timeout: timeoutMs })
+        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: timeoutMs })
+        await expect(window.getByText("Update screen", { exact: true })).toHaveCount(0, { timeout: timeoutMs })
 
-        // Try changing group for Chorus (group names render as text in the #group list)
-        await window.locator("#group").getByText("Chorus").first().click({ timeout: timeoutMs })
-        //await window.getByText("Change group").hover({ timeout: timeoutMs })
-        await window
-            .locator("#group")
-            .getByText("Verse")
-            .first()
-            .click({ timeout: 5 * timeoutMs })
+        // The groups can be opened from the menu
+        await window.locator(".present [data-title='More options']").click({ timeout: timeoutMs })
+        await window.getByText("Groups, metadata and media").click({ timeout: timeoutMs })
+        await expect(window.locator("#group").getByText("Chorus").first()).toBeVisible({ timeout: timeoutMs })
 
-        // Verify the group changing was successful
-        await expect(window.locator("#group").getByText("Verse").first()).toBeVisible({ timeout: timeoutMs })
+        // The plus button in the library adds the song to the service again
+        const serviceItems = window.locator("#projectArea").getByText("New Test Song")
+        await expect(serviceItems).toHaveCount(1, { timeout: timeoutMs })
+        await window.locator(".drawer .item", { hasText: "New Test Song" }).locator(".add button").click({ timeout: timeoutMs })
+        await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
+
+        // There is no Edit tab, an overlay opens its editor from the menu, and "Go back" closes it
+        await expect(window.locator(".top").getByText("Edit", { exact: true })).toHaveCount(0)
+        await window.locator("#overlays").click({ timeout: timeoutMs })
+        await window.locator(".drawer .context[class*='#overlay_card']").first().click({ button: "right", timeout: timeoutMs })
+        await window.locator(".contextMenu").getByText("Edit", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator(".center .editor")).toBeVisible({ timeout: timeoutMs })
+        await window.locator("#closeEditor").click({ timeout: timeoutMs })
+        await expect(window.locator(".center .editor")).toHaveCount(0, { timeout: timeoutMs })
 
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")

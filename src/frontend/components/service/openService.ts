@@ -1,0 +1,47 @@
+import { derived, get } from "svelte/store"
+import type { Folders } from "../../../types/Projects"
+import { activeProfile, activeProject, activeShow, editingProjectTemplate, folders, profiles, projects, projectTemplates, projectView, showRecentlyUsedProjects } from "../../stores"
+import { getAccess } from "../../utils/profile"
+import { history } from "../helpers/history"
+
+/** The service (or service template) with its items open on the left. */
+export const openService = derived([activeProject, projects, editingProjectTemplate, projectTemplates, projectView, showRecentlyUsedProjects, folders, activeProfile, profiles], ([projectId, allProjects, templateId, allTemplates, isList, isRecentlyUsed, allFolders]) => {
+    const isTemplate = !!templateId
+    const id = templateId || projectId
+    const service = id ? (isTemplate ? allTemplates : allProjects)[id] : null
+    if (!id || !service || isList || isRecentlyUsed) return null
+
+    return { id, name: service.name, isTemplate, isReadOnly: !canChangeServices(isTemplate ? "/" : service.parent, allFolders) }
+})
+
+/** If the active profile can change the services in this folder. */
+export function canChangeServices(folderId = "/", allFolders: Folders = get(folders)) {
+    const access = getAccess("projects")
+    if (access.global === "read") return false
+
+    // the access of a folder also applies to the folders in it
+    const checked: string[] = []
+    let id = folderId
+    while (allFolders[id] && !checked.includes(id)) {
+        if (access[id] === "read" || access[id] === "none") return false
+        checked.push(id)
+        id = allFolders[id].parent
+    }
+
+    return true
+}
+
+/** Adds a song or presentation to the end of the open service. What is open and on the screen stays the same. */
+export function addToOpenService(showId: string) {
+    const service = get(openService)
+    if (!service || service.isReadOnly) return false
+
+    const items = get(service.isTemplate ? projectTemplates : projects)[service.id].shows || []
+    history({ id: "UPDATE", newData: { key: "shows", data: [...items, { id: showId }] }, oldData: { id: service.id }, location: { page: "show", id: service.isTemplate ? "project_template" : "project_ref" } })
+
+    // it was open from the library, but now it has a place in the service
+    const active = get(activeShow)
+    if (active?.id === showId && active.index === undefined) activeShow.set({ ...active, index: items.length })
+
+    return true
+}

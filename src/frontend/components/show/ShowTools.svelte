@@ -2,7 +2,10 @@
     import type { TabsObj } from "../../../types/Tabs"
     import { activeShow, labelsDisabled, showsCache } from "../../stores"
     import { _show } from "../helpers/shows"
+    import T from "../helpers/T.svelte"
+    import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
+    import { detailsOpened, presentScreen } from "../present/presentScreen"
     import Media from "./tools/Media.svelte"
     import Metadata from "./tools/Metadata.svelte"
     import SlideGroups from "./tools/SlideGroups.svelte"
@@ -45,6 +48,12 @@
     {#if reference === "lessons"}
         <!-- nothing needed -->
     {:else}
+        {#if $presentScreen !== "none"}
+            <MaterialButton icon="back" style="justify-content: flex-start;padding: 9px 12px;border-top: 1px solid var(--primary-lighter);" on:click={() => detailsOpened.set(false)}>
+                <T id={$presentScreen === "song" ? "present.back_to_words" : "present.back_to_slides"} />
+            </MaterialButton>
+        {/if}
+
         <Tabs {tabs} bind:active />
 
         {#if currentShow}

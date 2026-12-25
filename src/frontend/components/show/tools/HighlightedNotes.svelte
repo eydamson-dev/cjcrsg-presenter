@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { afterUpdate, createEventDispatcher } from "svelte"
+    import { afterUpdate, createEventDispatcher, onMount } from "svelte"
     import { translateText } from "../../../utils/language"
     import { groups } from "../../../stores"
     import { getGlobalGroup } from "../../helpers/show"
@@ -24,6 +24,11 @@
 
     afterUpdate(syncScroll)
 
+    // the autofocus attribute only works while the page loads
+    onMount(() => {
+        if (autofocus) textareaEl?.focus()
+    })
+
     function input() {
         syncScroll()
         if (timeout) return
@@ -36,6 +41,14 @@
     function change() {
         syncScroll()
         setTimeout(() => dispatch("change", value))
+    }
+
+    function paste() {
+        // the textarea has the new text after this
+        requestAnimationFrame(() => {
+            syncScroll()
+            dispatch("pasted", value)
+        })
     }
 
     $: highlightedText = getHighlighted(value, $groups)
@@ -67,7 +80,7 @@
             {@html highlightedText}
         </div>
     </div>
-    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:paste={() => requestAnimationFrame(syncScroll)} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} {autofocus} />
+    <textarea bind:this={textareaEl} placeholder={placeholder || translateText("empty.text...")} class="edit {$$props.class}" rows={lines} style={$$props.style || ""} bind:value on:input={input} on:change={change} on:paste={paste} on:keydown on:keyup={syncScroll} on:click={syncScroll} on:scroll={syncScroll} {disabled} />
 </div>
 
 <style>

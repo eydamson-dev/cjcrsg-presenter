@@ -152,7 +152,7 @@ export const guideSteps = [
     {
         title: "guide_title.output",
         description: "guide_description.output_clear",
-        query: ".clear",
+        query: ".clear, #previewArea .clearAll",
         pre: () => {
             activePage.set("show")
             OutputHelper.advanceOutputs()
@@ -163,10 +163,11 @@ export const guideSteps = [
     // editing
     {
         title: "guide_title.editing",
-        description: "guide_description.edit",
-        query: ".row",
+        description: "guide_description.edit_items",
+        query: ".drawer",
         pre: () => {
-            activePage.set("edit")
+            activeDrawerTab.set("overlays")
+            openDrawer()
         }
     },
     // done

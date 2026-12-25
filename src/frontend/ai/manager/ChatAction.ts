@@ -133,7 +133,7 @@ export class ChatAction {
         if (action.type === "CREATE_SLIDE") {
             const currentShowId = get(activeShow)?.id || get(activeEdit).showId || ""
             if (!currentShowId) {
-                newToast("No active show")
+                newToast("No song or presentation is open")
                 return
             }
 

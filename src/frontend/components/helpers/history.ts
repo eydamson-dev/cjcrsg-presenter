@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import type { History, HistoryNew, HistoryTypes } from "../../../types/History"
-import { activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, undoHistory } from "../../stores"
+import { activeEdit, activePage, activeProject, activeShow, contextActive, historyCacheCount, isDev, outputs, projects, undoHistory } from "../../stores"
 import { redoHistory } from "./../../stores"
 import { areObjectsEqual, clone } from "./array"
 import { historyActions } from "./historyActions"
@@ -204,7 +204,11 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
         // this makes more sense
         if ((get(activePage) === "show" || get(activePage) === "edit") && (obj.location!.page === "show" || obj.location!.page === "edit")) {
             // dont do anything
-        } else activePage.set(obj.location!.page)
+        } else {
+            // songs and presentations are edited on the Present page
+            const isShowEdit = obj.location!.page === "edit" && (get(activeEdit).type || "show") === "show"
+            activePage.set(isShowEdit ? "show" : obj.location!.page)
+        }
     }
 
     // }

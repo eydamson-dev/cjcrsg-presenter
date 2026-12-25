@@ -23,12 +23,19 @@
 
     $: if (!mouse && $resized[id]) width = $resized[id]
 
+    // the same panel can have different content with its own size
+    let currentId = id
+    $: if (id !== currentId) {
+        currentId = id
+        width = $resized[id] ?? defaultWidth
+    }
+
     let loaded = false
     onMount(() => {
         setTimeout(() => {
             width = $resized[id] ?? defaultWidth
             // reset to default if closed on startup
-            if ((id === "leftPanel" || id === "rightPanel") && width <= handleWidth) width = defaultWidth
+            if (["leftPanel", "rightPanel", "rightPanelPresent"].includes(id) && width <= handleWidth) width = defaultWidth
             loaded = true
         }, 2000)
     })

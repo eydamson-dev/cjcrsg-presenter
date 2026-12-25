@@ -180,8 +180,14 @@
     let slideData: SlideData | null = null
     let currentSlide: Slide | null = null
 
+    let currentSlideIndex: number | undefined
     $: updateSlideData(slide, outputId, currentStyle)
     function updateSlideData(slide, _outputChanged, _styleChanged) {
+        // the slide got a new position because other slides were changed, so keep showing the same content
+        const onlyMoved = !!slide?.silentIndexUpdate && !!currentSlide && slide.index !== currentSlideIndex
+        currentSlideIndex = slide?.index
+        if (onlyMoved) return
+
         if (!slide) {
             currentLayout = []
             slideData = null

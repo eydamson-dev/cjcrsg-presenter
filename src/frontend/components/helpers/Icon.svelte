@@ -5,7 +5,7 @@
     import { triggerClickOnEnterSpace } from "../../utils/clickable"
     import { customIcons } from "../../values/customIcons"
     import icons from "../../values/icons"
-    import { fadeColor, hexToHSL, hslToHex } from "./color"
+    import { darkenBrightColor, fadeColor, getContrast, hexToHSL, hslToHex } from "./color"
 
     export let id: string
     export let color: string = ""
@@ -52,10 +52,14 @@
     }
 
     $: if (boxed && !color) color = "#ffffff"
+
+    // the colors are made for a dark background
+    $: isLightTheme = boxed && getContrast($themes[$theme]?.colors?.text || "#ffffff") === "#FFFFFF"
+    $: iconColor = isLightTheme ? darkenBrightColor(color) : color
 </script>
 
 {#if select}
-    <svg class={$$props.class} class:flip class:white class:right class:fill class:select class:boxed on:click={click} on:keydown={triggerClickOnEnterSpace} tabindex={0} role="button" style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
+    <svg class={$$props.class} class:flip class:white class:right class:fill class:select class:boxed on:click={click} on:keydown={triggerClickOnEnterSpace} tabindex={0} role="button" style="{$$props.style || ''};{iconColor ? `color: ${iconColor};` : ''}{boxed && iconColor ? `background-color: ${fadeColor(iconColor, isLightTheme ? 0.15 : 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
         {#if !white && colorMid && colorEnd && colorStart}
             <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -72,7 +76,7 @@
         {/if}
     </svg>
 {:else}
-    <svg class={$$props.class} class:flip class:white class:right class:fill class:boxed style="{$$props.style || ''};{color ? `color: ${color};` : ''}{boxed && color ? `background-color: ${fadeColor(color, 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
+    <svg class={$$props.class} class:flip class:white class:right class:fill class:boxed style="{$$props.style || ''};{iconColor ? `color: ${iconColor};` : ''}{boxed && iconColor ? `background-color: ${fadeColor(iconColor, isLightTheme ? 0.15 : 0.3)};` : ''}min-width: {width};{boxed ? `min-height: ${height};` : ''}" {width} {height} viewBox="0 0 {box} {box}" data-title={title}>
         {#if !white && colorMid && colorEnd && colorStart}
             <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { slide } from "svelte/transition"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, shows, theme, themes } from "../../stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, theme, themes } from "../../stores"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import { DEFAULT_DISPLAY_NAME } from "../../utils/SocketHelper"
@@ -17,12 +17,6 @@
 
     export let isWindows = false
 
-    $: show = $shows[$activeShow?.id || ""]
-    $: showProfile = profile?.access.shows || {}
-    $: isLocked = show?.locked || showProfile.global === "read" || showProfile[show?.category || ""] === "read"
-
-    // && !$editHistory.length
-    $: editDisabled = $activeEdit.id && ($activeEdit.type || "show") !== "show" ? false : $activeShow && ($activeShow?.type || "show") === "show" ? isLocked : $activeShow?.type === "pdf" || !$activeShow?.id
     $: physicalOutputWindows = Object.values($outputs).filter((a) => a.enabled && !a.invisible)
 
     let confirm = false
@@ -90,7 +84,11 @@
             activeShow.set(user.activeShow)
 
             if (user.activeShow.type === "image" || user.activeShow.type === "video") activeEdit.set({ id: user.activeShow.id, type: "media", items: [] })
-            else activeEdit.set({ type: "show", slide: 0, items: [], showId: user.activeShow.id })
+            else {
+                activeEdit.set({ type: "show", slide: 0, items: [], showId: user.activeShow.id })
+                // songs and presentations are edited on the Present page
+                if (user.activePage === "edit") activePage.set("show")
+            }
         }
     }
 </script>
@@ -128,7 +126,6 @@
     </span>
     <span>
         <TopButton id="show" />
-        <TopButton id="edit" disabled={editDisabled} />
         <TopButton id="stage" />
     </span>
     <span style="width: var(--navigation-width);justify-content: flex-end;">

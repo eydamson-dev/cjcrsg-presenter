@@ -72,6 +72,8 @@
                     custom = true
                     iconID = "event"
                 } else iconID = "noIcon"
+
+                if (show.locked) subicon = "locked"
             } else if (type === "audio") {
                 iconID = "music"
             } else if (type === "overlay") {
@@ -101,7 +103,12 @@
     let editActive = false
     function click(e: ClickEvent) {
         const { ctrl, shift, target } = e.detail
-        if (editActive || ctrl || shift || isActive || target.closest("input")) return
+        if (editActive || ctrl || shift || target.closest("input")) return
+
+        // songs and presentations are edited on the Present page
+        if ($activePage === "edit" && type === "show") activePage.set("show")
+
+        if (isActive) return
 
         // set active show
         let pos = index
@@ -283,7 +290,7 @@
                     {:else if thumbnailPath}
                         <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
                     {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={!show.locked} />
+                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={icon || !show.locked} />
                     {/if}
 
                     {#if duration}

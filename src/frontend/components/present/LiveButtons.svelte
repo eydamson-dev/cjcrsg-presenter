@@ -1,0 +1,68 @@
+<script lang="ts">
+    import { onDestroy } from "svelte"
+    import { activeProject, activeShow, cachedShowsData, outLocked, outputCache, outputs, outputSlideCache, playingAudio, playingMetronome, projects } from "../../stores"
+    import { getActiveOutputs, isOutCleared } from "../helpers/output"
+    import { OutputHelper } from "../helpers/OutputHelper"
+    import T from "../helpers/T.svelte"
+    import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { clearAll, restoreOutput } from "../output/clear"
+
+    $: outputIds = getActiveOutputs($outputs, true, true, true)
+
+    $: hasNextItem = ($activeShow?.index ?? -1) + 1 < ($projects[$activeProject || ""]?.shows?.length || 0)
+    $: canGoNext = [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
+    // without any slide on screen, "Back" would show the last one
+    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || $outputSlideCache[id]?.id === $activeShow?.id)
+
+    $: isCleared = isOutCleared(null, $outputs) && !Object.values($playingAudio).some((a) => !a.isMic) && !$playingMetronome
+    $: if (!isCleared) outputCache.set(null)
+
+    // wait a moment, so a double click on "Clear" doesn't show it again
+    let enableRestore = false
+    let restoreTimeout: NodeJS.Timeout | null = null
+    $: if (isCleared) startRestoreTimeout()
+    function startRestoreTimeout() {
+        enableRestore = false
+        if (restoreTimeout) clearTimeout(restoreTimeout)
+        restoreTimeout = setTimeout(() => (enableRestore = true), 1000)
+    }
+    onDestroy(() => restoreTimeout && clearTimeout(restoreTimeout))
+</script>
+
+<div class="buttons">
+    <MaterialButton variant="contained" style="flex: 1;min-height: 56px;font-size: 1.15em;font-weight: bold;" title="preview._next_slide [Arrow Right]" disabled={$outLocked || !canGoNext} on:click={() => OutputHelper.advanceOutputs("next")}>
+        <span><T id="media.next" /> ›</span>
+    </MaterialButton>
+
+    <div class="row">
+        <MaterialButton variant="outlined" style="flex: 1;padding: 8px;" title="preview._previous_slide [Arrow Left]" disabled={$outLocked || !canGoBack} on:click={() => OutputHelper.advanceOutputs("previous")}>
+            <span>‹ <T id="present.back" /></span>
+        </MaterialButton>
+
+        {#if isCleared && $outputCache && $outputCache?.slide?.type !== "ppt"}
+            <MaterialButton variant="outlined" style="flex: 1;padding: 8px;" title="preview.restore_output" disabled={$outLocked || !enableRestore} on:click={restoreOutput}>
+                <T id="present.show_again" />
+            </MaterialButton>
+        {:else}
+            <MaterialButton variant="outlined" class="clearAll" style="flex: 1;padding: 8px;color: white;border-color: transparent;background: {$outLocked || isCleared ? 'var(--primary-darkest)' : 'var(--live-dark)'};" title="clear.all [esc]" disabled={$outLocked || isCleared} on:click={() => clearAll(true)}>
+                <T id="clear.general" />
+            </MaterialButton>
+        {/if}
+    </div>
+</div>
+
+<style>
+    .buttons {
+        flex: 1;
+        min-width: 0;
+
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .row {
+        display: flex;
+        gap: 6px;
+    }
+</style>
