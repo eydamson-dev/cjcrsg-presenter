@@ -1,5 +1,7 @@
 import { _electron as electron } from "playwright"
 import { expect, test } from "@playwright/test"
+import { writeFileSync } from "fs"
+import { join } from "path"
 import tmp from "tmp"
 
 const timeoutMs = 2_000
@@ -187,6 +189,20 @@ test("Launch electron app", async () => {
         await window.locator("#showItem").click({ timeout: timeoutMs })
         await expect(window.locator(".onScreenItem").getByText("example.com")).toBeVisible({ timeout: timeoutMs })
         await expect(window.locator("#showItem")).toHaveCount(0)
+
+        // Chosen files are added too, and each one knows if it's a picture or a sound
+        const soundPath = join(tmpDataFolder.name, "Bell.wav")
+        writeFileSync(soundPath, "")
+        const files = [join(appPath, "public", "icon.png"), soundPath]
+        await electronApp.evaluate(async ({ dialog }, filePaths) => {
+            dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths })
+        }, files)
+        await window.locator(".addButton").first().click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Pictures, videos or sound").click({ timeout: timeoutMs })
+        await expect(window.locator("#projectArea").getByText("Bell", { exact: true })).toHaveCount(1, { timeout: timeoutMs })
+        await expect(window.locator("#showItem")).toHaveCount(0)
+        await window.locator("#projectArea").getByText("icon", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator("#showItem")).toBeVisible({ timeout: timeoutMs })
 
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")
