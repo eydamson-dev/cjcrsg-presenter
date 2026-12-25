@@ -37,3 +37,20 @@ be merged.
 - The right side has a size control for the slides and the words.
 
 Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those controls.
+
+## Proposals (built 2026-12-25, not accepted by the owner yet)
+
+The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.
+
+- **Room to work.** Opening an item of the service closes the library to its tabs. A tab opens it again, and it has a
+  Close button. Opening something from the library keeps it open. An empty service opens the library.
+- **One panel on the right.** The whole Present page has the same "On screen now" panel. With more than a slide on the
+  screen, each thing is a button with its name that takes only that off.
+- **One press to start.** "New service" makes a service named after the next Sunday. "Add to service" is a button with
+  words. Media, audio and overlays have the same plus button as the library, and scripture has "Add to service".
+- **Fewer tabs.** Templates, Calendar and Functions are behind "More…". Settings lists the common pages first and the
+  others under "Advanced".
+- **Same controls everywhere.** Overlays and templates with text have the text controls of the Present page above them.
+  The older tools are behind "All editing tools".
+- **Empty slides say what to do**, and the text controls wait until there is text.
+- **Small windows.** Below 1150 px wide or 720 px high the controls lose their labels, and the side panels get narrower.

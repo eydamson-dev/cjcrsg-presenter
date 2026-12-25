@@ -130,6 +130,18 @@ test("Launch electron app", async () => {
         await window.getByText("Groups, metadata and media").click({ timeout: timeoutMs })
         await expect(window.locator("#group").getByText("Chorus").first()).toBeVisible({ timeout: timeoutMs })
 
+        // The library is closed to leave room for the lyrics, until it's needed
+        const drawer = window.locator(".drawer")
+        await expect(drawer).toHaveCSS("height", "40px")
+        await drawer.locator("button#shows").click({ timeout: timeoutMs })
+        await expect(drawer.locator("button#closeDrawer")).toBeVisible({ timeout: timeoutMs })
+
+        // Tabs that are used less are behind "More"
+        await expect(drawer.locator("button#functions")).toHaveCount(0)
+        await drawer.locator("#moreTabs").click({ timeout: timeoutMs })
+        await expect(drawer.locator("button#functions")).toBeVisible({ timeout: timeoutMs })
+        await drawer.locator("#moreTabs").click({ timeout: timeoutMs })
+
         // The plus button in the library adds the song to the service again
         const serviceItems = window.locator("#projectArea").getByText("New Test Song")
         await expect(serviceItems).toHaveCount(1, { timeout: timeoutMs })
@@ -139,11 +151,30 @@ test("Launch electron app", async () => {
         // There is no Edit tab, an overlay opens its editor from the menu, and "Go back" closes it
         await expect(window.locator(".top").getByText("Edit", { exact: true })).toHaveCount(0)
         await window.locator("#overlays").click({ timeout: timeoutMs })
+
+        // Something on the screen can be taken off by its name, and the words stay
+        await window.locator(".drawer .context[class*='#overlay_card']").first().click({ timeout: timeoutMs })
+        const onScreenOverlay = window.locator(".onScreenItem", { hasText: "Clock" })
+        await onScreenOverlay.click({ timeout: timeoutMs })
+        await expect(onScreenOverlay).toHaveCount(0, { timeout: timeoutMs })
+        await expect(window.locator("#previewArea").getByText("On screen now")).toBeVisible({ timeout: timeoutMs })
+
+        // The plus button adds an overlay to the service without showing it
+        await window.locator(".drawer .add.isCard button").first().click({ timeout: timeoutMs })
+        await expect(window.locator("#projectArea").getByText("Clock", { exact: true })).toHaveCount(1, { timeout: timeoutMs })
+        await expect(onScreenOverlay).toHaveCount(0)
+
         await window.locator(".drawer .context[class*='#overlay_card']").first().click({ button: "right", timeout: timeoutMs })
         await window.locator(".contextMenu").getByText("Edit", { exact: true }).click({ timeout: timeoutMs })
         await expect(window.locator(".center .editor")).toBeVisible({ timeout: timeoutMs })
         await window.locator("#closeEditor").click({ timeout: timeoutMs })
         await expect(window.locator(".center .editor")).toHaveCount(0, { timeout: timeoutMs })
+
+        // A new service gets the name of the next Sunday, and opens the library to add items from
+        await window.locator("[data-title='Services'], .header .left button").first().click({ timeout: timeoutMs })
+        await window.locator("#newService").click({ timeout: timeoutMs })
+        await expect(window.locator(".serviceName .text")).toHaveText(/^Sunday service, /, { timeout: timeoutMs })
+        await expect(drawer.locator("button#closeDrawer")).toBeVisible({ timeout: timeoutMs })
 
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")
