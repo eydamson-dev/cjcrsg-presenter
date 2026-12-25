@@ -47,7 +47,8 @@
 </script>
 
 <Center class="context #splash">
-    <h1>FreeShow</h1>
+    <img class="logo" src="./import-logos/cjcrsg.webp" alt="CJCRSG logo" draggable={false} />
+    <h1>CJCRSG Presenter</h1>
     <p style="opacity: 0.7;">v{$version}</p>
     {#if $special.splashText}
         <p style="padding-top: 30px">
@@ -99,9 +100,16 @@
 </Center>
 
 <style>
+    .logo {
+        height: 110px;
+        margin-bottom: 10px;
+    }
+
     h1 {
-        font-size: 4em;
+        font-size: 3em;
         overflow: initial;
+        white-space: normal;
+        text-align: center;
     }
 
     p {
@@ -131,9 +139,14 @@
         text-decoration: none;
     }
 
+    @media screen and (max-height: 700px) {
+        .logo {
+            display: none;
+        }
+    }
     @media screen and (max-height: 500px) {
         h1 {
-            font-size: 3em;
+            font-size: 2.5em;
         }
     }
     @media screen and (max-height: 400px) {
@@ -141,7 +154,7 @@
             font-size: 2em;
         }
     }
-    @media screen and (max-width: 800px) {
+    @media screen and (max-width: 1100px) {
         h1 {
             font-size: 2em;
         }

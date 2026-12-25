@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { isOptimizedMode } from "../../stores"
+    import { isOptimizedMode, theme, themes } from "../../stores"
     import { isDarkTheme } from "../../utils/common"
     import Icon from "../helpers/Icon.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -13,7 +13,8 @@
 
     let open = false
 
-    const light = !isDarkTheme()
+    let light = false
+    $: if ($theme || $themes) light = !isDarkTheme()
     $: isOptimized = $isOptimizedMode
 </script>
 
@@ -147,7 +148,7 @@
         /* gradient border */
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, color-mix(in srgb, var(--secondary) 70%, #304080) 0%, var(--secondary) 100%) border-box !important;
         border: 2px solid transparent;
 
         transition: 0.4s filter ease;
@@ -157,7 +158,7 @@
     .row.gradient :global(button:not(.isActive):not(:disabled):hover:active) {
         background:
             linear-gradient(var(--background), var(--background)) padding-box,
-            linear-gradient(160deg, #8000f0 0%, #9000f0 10%, #b300f0 20%, #d100db 35%, var(--secondary) 100%) border-box !important;
+            linear-gradient(160deg, color-mix(in srgb, var(--secondary) 70%, #304080) 0%, var(--secondary) 100%) border-box !important;
 
         filter: hue-rotate(15deg);
     }

@@ -152,7 +152,7 @@
         align-items: center;
         gap: 10px;
         padding: 10px 14px;
-        background-color: var(--primary-darkest, #191923);
+        background-color: var(--primary-darkest, #131a31);
         border-bottom: 1px solid var(--primary-lighter, #363945);
         flex-shrink: 0;
     }
@@ -178,7 +178,7 @@
     }
 
     .name-input:focus {
-        border-color: var(--secondary, #f0008c);
+        border-color: var(--secondary, #8c9ee6);
     }
 
     .messages {
@@ -230,7 +230,7 @@
 
     .msg.outgoing {
         background-color: var(--secondary-opacity, rgb(240 0 140 / 0.25));
-        border: 1px solid var(--secondary, #f0008c);
+        border: 1px solid var(--secondary, #8c9ee6);
         border-bottom-right-radius: 4px;
     }
 
@@ -273,8 +273,8 @@
 
     .opt-btn.selected {
         opacity: 1;
-        border-color: var(--secondary, #f0008c);
-        box-shadow: 0 0 0 1px var(--secondary, #f0008c);
+        border-color: var(--secondary, #8c9ee6);
+        box-shadow: 0 0 0 1px var(--secondary, #8c9ee6);
     }
 
     .responded {
@@ -288,7 +288,7 @@
         align-items: center;
         gap: 8px;
         padding: 10px 12px;
-        background-color: var(--primary-darkest, #191923);
+        background-color: var(--primary-darkest, #131a31);
         border-top: 1px solid var(--primary-lighter, #363945);
         flex-shrink: 0;
     }
@@ -307,12 +307,12 @@
     }
 
     .input-row input:focus {
-        border-color: var(--secondary, #f0008c);
+        border-color: var(--secondary, #8c9ee6);
     }
 
     .send-btn {
         flex-shrink: 0;
-        background-color: var(--secondary, #f0008c);
+        background-color: var(--secondary, #8c9ee6);
         color: #fff;
         border: none;
         border-radius: 6px;

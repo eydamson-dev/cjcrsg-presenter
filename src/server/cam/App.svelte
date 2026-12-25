@@ -172,15 +172,15 @@
     }
 
     :root {
-        --primary: #242832;
-        --primary-lighter: #2f3542;
-        --primary-darker: #191923;
-        --primary-darkest: #12121c;
+        --primary: #1b2340;
+        --primary-lighter: #28335a;
+        --primary-darker: #131a31;
+        --primary-darkest: #0d1224;
         --text: #f0f0ff;
         --textInvert: #131313;
-        --secondary: #f0008c;
-        --secondary-opacity: rgba(240, 0, 140, 0.5);
-        --secondary-text: #f0f0ff;
+        --secondary: #8c9ee6;
+        --secondary-opacity: rgba(140, 158, 230, 0.5);
+        --secondary-text: #131313;
 
         --hover: rgb(255 255 255 / 0.05);
         --focus: rgb(255 255 255 / 0.1);

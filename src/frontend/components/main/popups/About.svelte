@@ -24,8 +24,8 @@
 
 <div style="text-align: center;">
     <div class="logo">
-        <img style="height: 35px;" src="./import-logos/freeshow.webp" alt="FreeShow-logo" draggable={false} />
-        <h1 style="color: var(--text);font-size: 1.7em;">FreeShow</h1>
+        <img style="height: 35px;" src="./import-logos/cjcrsg.webp" alt="CJCRSG logo" draggable={false} />
+        <h1 style="color: var(--text);font-size: 1.7em;">CJCRSG Presenter</h1>
     </div>
 
     <p style="font-size: 0.8em;margin-top: 2px;">
@@ -35,9 +35,10 @@
         </MaterialButton>
     </p>
 
-    <!-- <p>
-        <Link url="https://churchapps.org/">ChurchApps</Link>
-    </p> -->
+    <p style="font-size: 0.8em;margin-top: 6px;">
+        Based on <Link url="https://freeshow.app">FreeShow</Link> by <Link url="https://churchapps.org/">ChurchApps</Link>, licensed under GPL-3.0.
+        <Link url="https://github.com/eydamson-dev/cjcrsg-presenter">Source code</Link>
+    </p>
 </div>
 
 <hr />

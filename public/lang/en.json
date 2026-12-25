@@ -308,6 +308,7 @@
         "_title_calendar": "Events",
         "settings": "Settings",
         "_title_settings": "Settings",
+        "_title_switch_theme": "Light / dark mode",
         "_title_display": "Present",
         "_title_display_stop": "Stop presentation",
         "again_confirm": "Click again to confirm"
@@ -574,7 +575,7 @@
         "drawer_search_options": "Search options",
         "template_info": "Template info",
         "cleaning_utility": "Cleaning utility",
-        "initialize": "Welcome to FreeShow",
+        "initialize": "Welcome to CJCRSG Presenter",
         "unsaved": "Are you sure you want to quit?",
         "cancel": "Cancel",
         "continue": "Continue",

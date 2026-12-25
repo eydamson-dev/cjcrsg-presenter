@@ -1,15 +1,19 @@
 <script lang="ts">
     import { slide } from "svelte/transition"
-    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, shows } from "../../stores"
+    import { activeEdit, activePage, activeProfile, activeProject, activeShow, cloudUsers, dictionary, drawSettings, drawTool, os, outputDisplay, outputs, paintCache, profiles, saved, settingsTab, shows, theme, themes } from "../../stores"
     import { getCloudUsers } from "../../utils/cloudSync"
     import { translateText } from "../../utils/language"
     import { DEFAULT_DISPLAY_NAME } from "../../utils/SocketHelper"
+    import { updateThemeValues } from "../../utils/updateSettings"
     import { settingsTabs } from "../../values/tabs"
+    import { clone } from "../helpers/array"
+    import { getContrast } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import { toggleOutputs } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
     import TopButton from "../inputs/TopButton.svelte"
+    import { DARK_THEME, LIGHT_THEME, defaultThemes } from "../settings/tabs/defaultThemes"
 
     export let isWindows = false
 
@@ -52,6 +56,22 @@
     function openOutputSettings() {
         settingsTab.set("display_settings")
         activePage.set("settings")
+    }
+
+    $: isDark = getContrast($themes[$theme]?.colors?.primary || "") === "#FFFFFF"
+    function switchTheme() {
+        const nextTheme = isDark ? LIGHT_THEME : DARK_THEME
+
+        // the theme can be missing if it was deleted, or if the themes come from another setup
+        if (!$themes[nextTheme]) {
+            themes.update((a) => {
+                a[nextTheme] = clone(defaultThemes[nextTheme])
+                return a
+            })
+        }
+
+        theme.set(nextTheme)
+        updateThemeValues($themes[nextTheme])
     }
 
     // disabled tabs
@@ -101,11 +121,10 @@
             <div class="unsaved" />
         {/if}
         <!-- logo -->
-        <h1 style="align-self: center;width: 100%;padding: 0px 10px;text-align: center;font-size: 1.8em;">FreeShow</h1>
-        <!-- <div class="logo">
-            <img style="height: 35px;" src="./import-logos/freeshow.webp" alt="FreeShow-logo" draggable={false} />
-            <h1 style="color: var(--text);font-size: 1.7em;">FreeShow</h1>
-        </div> -->
+        <div class="logo">
+            <img src="./import-logos/cjcrsg.webp" alt="CJCRSG logo" draggable={false} />
+            <h1>CJCRSG Presenter</h1>
+        </div>
     </span>
     <span>
         <TopButton id="show" />
@@ -113,6 +132,14 @@
         <TopButton id="stage" />
     </span>
     <span style="width: var(--navigation-width);justify-content: flex-end;">
+        <button id="theme_switch" class="themeSwitch" class:on={isDark} role="switch" aria-checked={isDark} aria-label={translateText("menu._title_switch_theme", $dictionary)} data-title={translateText("menu._title_switch_theme", $dictionary)} on:click={switchTheme}>
+            <span class="track">
+                <!-- Material Symbols: light_mode / dark_mode -->
+                <svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.9 2.9-1.4 1.4zM15.5 16.9l1.4-1.4 2.9 2.9-1.4 1.4zM15.5 7.1l2.9-2.9 1.4 1.4-2.9 2.9zM4.2 18.4l2.9-2.9 1.4 1.4-2.9 2.9z" /></svg>
+                <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8C12.92 3.04 12.46 3 12 3z" /></svg>
+                <span class="knob" />
+            </span>
+        </button>
         <TopButton id="draw" red={$drawTool === "fill" || ($drawTool === "zoom" && $drawSettings.zoom?.size !== 100) || !!($drawTool === "paint" && $paintCache?.length)} hideLabel />
         {#if !settingsDisabled}
             <TopButton id="settings" hideLabel />
@@ -172,8 +199,78 @@
         /* disabled because it's causing unexpected behaviour in Windows 11 */
         /* -webkit-app-region: drag; */
     }
-    .top span {
+    .logo {
         display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 0 10px;
+        overflow: hidden;
+    }
+    .logo img {
+        height: 30px;
+    }
+    .logo h1 {
+        font-size: 1.3em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .top > span {
+        display: flex;
+    }
+
+    .themeSwitch {
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+    .themeSwitch .track {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-sizing: border-box;
+        width: 48px;
+        height: 24px;
+        padding: 0 4px;
+        border-radius: 12px;
+        background-color: var(--primary-darkest);
+        border: 1px solid var(--text);
+    }
+    .themeSwitch:focus-visible .track {
+        outline: 2px solid var(--text);
+        outline-offset: 2px;
+    }
+    .themeSwitch svg {
+        width: 14px;
+        height: 14px;
+        fill: var(--text);
+        z-index: 1;
+        transition: fill 0.2s;
+    }
+    .themeSwitch .knob {
+        position: absolute;
+        top: 1px;
+        left: 1px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background-color: var(--text);
+        transition: transform 0.2s ease;
+    }
+    .themeSwitch.on .knob {
+        transform: translateX(24px);
+    }
+    /* the icon on top of the knob */
+    .themeSwitch:not(.on) svg:first-child,
+    .themeSwitch.on svg:nth-child(2) {
+        fill: var(--primary-darkest);
     }
 
     .top.drag {

@@ -4,9 +4,9 @@
     "short_name": "ControlShow",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#242832",
-    "theme_color": "#242832",
-    "description": "A remote controller app for FreeShow.",
+    "background_color": "#1b2340",
+    "theme_color": "#1b2340",
+    "description": "A remote controller app for CJCRSG Presenter.",
     "icons": [
         {
             "src": "icon.png",
