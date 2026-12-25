@@ -205,7 +205,7 @@ export async function getMedia(path: string, size: number = mediaSize.drawerSize
             return finish(localPath, thumbnail, path)
         }
 
-        if (!isLocalFile(path) || path.includes("freeshow-cache") || path.includes("media-cache")) {
+        if (!isLocalFile(path) || path.includes("cjcrsg-presenter-cache") || path.includes("media-cache")) {
             return finish(path, path)
         }
 
@@ -464,7 +464,7 @@ export async function loadThumbnail(input: string, size: number = mediaSize.draw
     if (!isLocalFile(input)) return input
 
     // already encoded (this could cause an infinite loop)
-    if (input.includes("freeshow-cache") || input.includes("media-cache")) return input
+    if (input.includes("cjcrsg-presenter-cache") || input.includes("media-cache")) return input
 
     const loadedPath = get(loadedMediaThumbnails)[getThumbnailId({ input, size })]
     if (loadedPath !== undefined) return loadedPath
@@ -481,7 +481,7 @@ export function getThumbnailPath(input: string, size: number) {
     if (!isLocalFile(input)) return input
 
     // already encoded
-    if (input.includes("freeshow-cache") || input.includes("media-cache")) return input
+    if (input.includes("cjcrsg-presenter-cache") || input.includes("media-cache")) return input
 
     const loadedPath = get(loadedMediaThumbnails)[getThumbnailId({ input, size })]
     if (loadedPath !== undefined) return loadedPath

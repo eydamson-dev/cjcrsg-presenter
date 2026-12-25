@@ -12,7 +12,7 @@
 
     initSocket()
 
-    const freeshowLogo = new URL("../../../public/import-logos/freeshow.webp", import.meta.url).href
+    const cjcrsgLogo = new URL("../../../public/import-logos/cjcrsg.webp", import.meta.url).href
 
     let inputPassword: string = ""
 
@@ -165,7 +165,7 @@
     <div class="auth-page">
         <div class="panel" style="align-items: center; text-align: center;">
             <div class="brand">
-                <img class="logo" src={freeshowLogo} alt="FreeShow logo" draggable="false" />
+                <img class="logo" src={cjcrsgLogo} alt="CJCRSG logo" draggable="false" />
                 <h1>StageShow</h1>
             </div>
             <p style="opacity: 0.7; font-size: 0.95em;">{translate("remote.loading", $dictionary, "Loading...")}</p>
@@ -176,7 +176,7 @@
         <div class="auth-page">
             <div class="panel">
                 <div class="brand">
-                    <img class="logo" src={freeshowLogo} alt="FreeShow logo" draggable="false" />
+                    <img class="logo" src={cjcrsgLogo} alt="CJCRSG logo" draggable="false" />
                     <h1>StageShow</h1>
                 </div>
 
@@ -200,7 +200,7 @@
         <div class="auth-page">
             <div class="panel" style="align-items: center; text-align: center;">
                 <div class="brand">
-                    <img class="logo" src={freeshowLogo} alt="FreeShow logo" draggable="false" />
+                    <img class="logo" src={cjcrsgLogo} alt="CJCRSG logo" draggable="false" />
                     <h1>StageShow</h1>
                 </div>
                 <p style="opacity: 0.6; padding: 12px 0;">{translate("empty.shows", $dictionary, "No stage layouts found")}</p>
@@ -269,15 +269,15 @@
     }
 
     :root {
-        --primary: #242832;
-        --primary-lighter: #2f3542;
-        --primary-darker: #191923;
-        --primary-darkest: #12121c;
+        --primary: #1b2340;
+        --primary-lighter: #28335a;
+        --primary-darker: #131a31;
+        --primary-darkest: #0d1224;
         --text: #f0f0ff;
         --textInvert: #131313;
-        --secondary: #f0008c;
-        --secondary-opacity: rgba(240, 0, 140, 0.5);
-        --secondary-text: #f0f0ff;
+        --secondary: #8c9ee6;
+        --secondary-opacity: rgba(140, 158, 230, 0.5);
+        --secondary-text: #131313;
 
         --hover: rgb(255 255 255 / 0.05);
         --focus: rgb(255 255 255 / 0.1);

@@ -47,7 +47,7 @@ export async function cleanupProtectedCache() {
     }
 
     // one-time sweep of the pre-migration temp location from older versions
-    await deleteFolderAsync(path.join(app.getPath("temp"), "freeshow-protected"))
+    await deleteFolderAsync(path.join(app.getPath("temp"), "cjcrsg-presenter-protected"))
 }
 
 const alg = "aes-256-cbc"

@@ -37,7 +37,6 @@ import {
     playingVideos,
     projects,
     scenes,
-    scriptures,
     scriptureSettings,
     serverData,
     showsCache,
@@ -51,7 +50,6 @@ import {
     transitionData,
     usageLog
 } from "../../stores"
-import { trackScriptureUsage } from "../../utils/analytics"
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
@@ -157,23 +155,12 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
     const resolvedOutputId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outs = resolvedOutputId ? [resolvedOutputId] : allOutputIds
 
-    // track usage (& set attributionString)
+    // set attributionString
     if (type === "slide" && data?.id) {
         const showReference = _show(data.id).get("reference")
         const slide = _show(data.id).get("slides")?.[ref[data.index]?.id] || {}
         if (showReference?.type === "scripture") {
             const translation = showReference.data
-
-            const scripture = get(scriptures)[translation.collection] || {}
-            const versions = scripture.collection?.versions || [scripture.id || ""]
-            versions.forEach((id) => {
-                const name = get(scriptures)[id]?.name || translation.version || ""
-                const scriptureId = get(scriptures)[id]?.id || id
-                const apiId = translation.api ? scriptureId : null
-                if (name || apiId) trackScriptureUsage(name, apiId, slide.group)
-            })
-
-            // set attributionString
             if (translation.attributionString) data.attributionString = translation.attributionString
         }
 
@@ -1141,7 +1128,7 @@ export const defaultOutput: Output = {
     enabled: true,
     active: true,
     name: "Output",
-    color: "#F0008C",
+    color: "#8C9EE6",
     bounds: { x: 0, y: 0, width: 1920, height: 1080 }, // x: 1920 ?
     screen: null
 }
@@ -1184,7 +1171,7 @@ export async function checkFFmpeg(): Promise<boolean> {
     const res = await requestMain(Main.FFMPEG_CHECK)
     if (res?.installed) return true
 
-    if (await confirmCustom("To record or stream outputs, FreeShow needs to download and install FFmpeg. Do you want to proceed?")) {
+    if (await confirmCustom("To record or stream outputs, CJCRSG Presenter needs to download and install FFmpeg. Do you want to proceed?")) {
         const downloadRes = await requestMain(Main.FFMPEG_DOWNLOAD)
         if (downloadRes?.success) {
             newToast("FFmpeg installed successfully!")

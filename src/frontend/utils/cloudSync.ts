@@ -228,7 +228,7 @@ export function addToMediaFolder(filePath: string) {
 
     // ensure it's a valid local file path
     if (!isLocalFile(filePath)) return
-    if (filePath.includes("freeshow-cache") || filePath.includes("media-cache")) return
+    if (filePath.includes("cjcrsg-presenter-cache") || filePath.includes("media-cache")) return
     if (!isMainWindow()) return
 
     sendMain(Main.MEDIA_FOLDER_COPY, { paths: [filePath] })

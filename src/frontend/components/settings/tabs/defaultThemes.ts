@@ -1,9 +1,33 @@
 import type { Themes } from "../../../../types/Settings"
 
+// the themes the top bar light/dark switch uses
+export const DARK_THEME = "default"
+export const LIGHT_THEME = "light"
+
 export const defaultThemes: { [key: string]: Themes } = {
     default: {
         name: "default",
         default: true,
+        font: {
+            family: "",
+            size: "1em"
+        },
+        colors: {
+            primary: "#1b2340",
+            "primary-lighter": "#28335a",
+            "primary-darker": "#131a31",
+            "primary-darkest": "#0d1224",
+            text: "#f0f0ff",
+            textInvert: "#131313",
+            "secondary-text": "#131313",
+            secondary: "#8C9EE6",
+            "secondary-opacity": "rgba(140, 158, 230, 0.5)",
+            hover: "rgb(255 255 255 / 0.05)",
+            focus: "rgb(255 255 255 / 0.1)"
+        }
+    },
+    exact_navy: {
+        name: "Exact navy",
         font: {
             family: "",
             size: "1em"
@@ -16,8 +40,8 @@ export const defaultThemes: { [key: string]: Themes } = {
             text: "#f0f0ff",
             textInvert: "#131313",
             "secondary-text": "#f0f0ff",
-            secondary: "#F0008C",
-            "secondary-opacity": "rgba(240, 0, 140, 0.5)",
+            secondary: "#304080",
+            "secondary-opacity": "rgba(48, 64, 128, 0.5)",
             hover: "rgb(255 255 255 / 0.05)",
             focus: "rgb(255 255 255 / 0.1)"
         }
@@ -57,9 +81,9 @@ export const defaultThemes: { [key: string]: Themes } = {
             "primary-darkest": "#EFF2F6",
             text: "#333748",
             textInvert: "#f0f0ff",
-            "secondary-text": "#131313",
-            secondary: "#F0008C",
-            "secondary-opacity": "rgb(230 52 156 / 0.5)",
+            "secondary-text": "#f0f0ff",
+            secondary: "#304080",
+            "secondary-opacity": "rgba(48, 64, 128, 0.5)",
             hover: "rgb(0 0 0 / 0.05)",
             focus: "rgb(0 0 0 / 0.1)"
         }
