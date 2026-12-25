@@ -17,10 +17,32 @@
     import PreviewOutput from "./PreviewOutput.svelte"
 
     export let disableTransitions = false
+    /** Show the first output large, at most this high, and the others in a row below it. */
+    export let mainHeight = 0
+    /** Leave room for the words: some of the outputs are behind a button. */
+    export let isLimited = false
+
+    let fullscreen = false
 
     $: allEnabledOuts = sortObject(sortByName(keysToID($outputs).filter((a) => a.enabled)), "stageOutput")
     $: outs = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => !a.hideFromPreview) : allEnabledOuts
     $: hiddenOuts = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => a.hideFromPreview) : []
+
+    const OTHERS_IN_ROW = 4
+    const MAX_SMALL = 4
+    let showAll = false
+    $: isMainLarge = mainHeight > 0 && !fullscreen
+    $: maxShown = isMainLarge ? OTHERS_IN_ROW + 1 : MAX_SMALL
+    $: hasMore = isLimited && !fullscreen && outs.length > maxShown
+    // the last place is for the "more" button
+    $: shownOuts = hasMore && !showAll ? outs.slice(0, maxShown - 1) : outs
+    $: notShownOuts = outs.slice(shownOuts.length)
+
+    $: mainResolution = outs[0] ? getOutputResolution(outs[0].id, $outputs, true) : null
+    $: mainWidth = (mainHeight * (mainResolution?.width || 1920)) / (mainResolution?.height || 1080)
+    // the whole row, also when the picture is not as wide as the panel
+    $: mainStyle = `width: min(100%, ${mainWidth}px);margin-inline: max(0px, calc((100% - ${mainWidth}px) / 2));`
+    const otherWidth = `calc(${100 / OTHERS_IN_ROW}% - 4.6px)`
 
     $: maxColumns = Math.max(1, outs.length)
     $: gridColumns = allEnabledOuts.length > 1 ? Math.min($special.outputPreviewGrid || 2, maxColumns) : 1
@@ -28,7 +50,7 @@
     let nextZoomTimeout: NodeJS.Timeout | null = null
     function handleWheel(e: WheelEvent) {
         if (!e.ctrlKey && !e.metaKey) return
-        if (allEnabledOuts.length <= 1) return
+        if (allEnabledOuts.length <= 1 || isMainLarge) return
         e.preventDefault()
         if (nextZoomTimeout) return
 
@@ -46,7 +68,6 @@
         }, 300)
     }
 
-    let fullscreen = false
     let fullscreenId = ""
     function toggleFullscreen(e: any) {
         // open output style settings
@@ -198,7 +219,7 @@
 <!-- role="button"
 tabindex="0"
 aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"} -->
-<div on:click={toggleFullscreen} on:wheel={handleWheel} class="multipleOutputs" class:multiple={outs.length > 1} class:fullscreen style={fullscreen ? "width: 100%;height: 100%;" : "width: calc(100% - 4px);"} role="none">
+<div on:click={toggleFullscreen} on:wheel={handleWheel} class="multipleOutputs" class:multiple={outs.length > 1} class:isMainLarge class:fullscreen style={fullscreen ? "width: 100%;height: 100%;" : "width: calc(100% - 4px);"} role="none">
     {#if fullscreen}
         <MaterialButton class="hide" style="z-index: 2;opacity: 1;inset-inline-end: 10px;" title="actions.close" on:click={() => (fullscreen = false)}>
             <Icon id="close" size={1.2} white />
@@ -253,7 +274,7 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         </div>
     {/if}
 
-    {#each outs as output (output.id)}
+    {#each shownOuts as output, i (output.id)}
         {@const style = $styles[output.style || ""] || {}}
         {@const layers = Array.isArray(style.layers) ? style.layers : clone(defaultLayers)}
         {@const hasDisabledLayers = !layers.includes("background") || layers.includes("!standalone") || !layers.includes("slide") || !layers.includes("overlays") || layers.includes("!effects")}
@@ -261,12 +282,20 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         {@const isMuted = $audioChannelsData[`channel_${output.id}`]?.isMuted}
         {@const isNetworkOutput = output.ndi || output.omt || output.webrtc || output.rtmp}
 
-        <div id={output.id} class="outputPreview output_button context #output_preview" class:drop-target={!fullscreen && dragOverOutputId === output.id} on:dragover={(e) => handleDragOver(e, output.id)} on:dragleave={(e) => handleDragLeave(e, output.id)} on:drop={(e) => handleDrop(e, output.id)} style={fullscreen ? (fullscreenId === output.id ? "display: contents;" : "opacity: 0;position: absolute;") : outs.length > 1 ? `width: ${100 / gridColumns}%;` : "display: contents;"}>
+        <div
+            id={output.id}
+            class="outputPreview output_button context #output_preview"
+            class:drop-target={!fullscreen && dragOverOutputId === output.id}
+            on:dragover={(e) => handleDragOver(e, output.id)}
+            on:dragleave={(e) => handleDragLeave(e, output.id)}
+            on:drop={(e) => handleDrop(e, output.id)}
+            style={fullscreen ? (fullscreenId === output.id ? "display: contents;" : "opacity: 0;position: absolute;") : isMainLarge ? (i ? `width: ${otherWidth};` : mainStyle) : outs.length > 1 ? `width: ${100 / gridColumns}%;` : "display: contents;"}
+        >
             {#if !fullscreen && allEnabledOuts.length > 1}
-                <OutputPreviewLabel {output} outs={allEnabledOuts} />
+                <OutputPreviewLabel {output} outs={allEnabledOuts} isSmall={isMainLarge && i > 0} />
             {/if}
 
-            <div class="previewContainer" style={outs.length > 1 && gridColumns > 1 && !fullscreen ? `border: 2px solid ${output?.color};border-top: 0;` : ""}>
+            <div class="previewContainer" style={outs.length > 1 && (gridColumns > 1 || isMainLarge) && !fullscreen ? `border: 2px solid ${output?.color};border-top: 0;` : ""}>
                 <PreviewOutput outputId={output.id} {disableTransitions} disabled={outs.length > 1 && !fullscreen && !output?.active} {fullscreen} />
 
                 <!-- BADGES (LIVE / REC) -->
@@ -363,6 +392,18 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
             </div>
         </div>
     {/each}
+
+    {#if hasMore}
+        <div class="more" style="width: {isMainLarge ? otherWidth : `${100 / gridColumns}%`};">
+            <MaterialButton variant="outlined" style="width: 100%;height: 100%;padding: 2px;font-size: 0.8em;" title={notShownOuts.map((a) => a.name).join(", ")} on:click={() => (showAll = !showAll)}>
+                {#if showAll}
+                    <T id="present.fewer_outputs" />
+                {:else}
+                    <span>+{notShownOuts.length} <T id="present.more_outputs" /></span>
+                {/if}
+            </MaterialButton>
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -389,6 +430,15 @@ aria-label={fullscreen ? "Exit fullscreen preview" : "Toggle fullscreen preview"
         width: 50% !important;
     }
     */
+
+    .multipleOutputs.isMainLarge {
+        justify-content: flex-start;
+        gap: 6px;
+    }
+    .more {
+        align-self: flex-end;
+        aspect-ratio: 16 / 9;
+    }
 
     .fullscreen {
         position: fixed;

@@ -194,6 +194,8 @@
         "show_again": "Show again",
         "locked": "Screen is locked",
         "more_controls": "More controls",
+        "more_outputs": "more",
+        "fewer_outputs": "Show less",
         "screen_is_older": "You made changes. The screen still shows the old version.",
         "update_screen": "Update screen",
         "update_screen_tip": "Show your changes on the screen",

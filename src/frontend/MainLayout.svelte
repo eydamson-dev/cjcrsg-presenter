@@ -50,6 +50,8 @@
         setTimeout(() => customActionActivation("show_opened"), 50)
         previousId = $activeShow?.id
     }
+
+    let rightHeight = 0
 </script>
 
 <div class="column">
@@ -100,8 +102,8 @@
         </div>
 
         <Resizeable id={isPresenting ? "rightPanelPresent" : "rightPanel"} defaultWidth={isPresenting ? 400 : DEFAULT_WIDTH} maxWidth={isPresenting ? 800 : DEFAULT_WIDTH * 2.2} let:width side="right">
-            <div class="right" class:row={!isPresenting && width > DEFAULT_WIDTH * 1.8}>
-                <Preview />
+            <div class="right" class:row={!isPresenting && width > DEFAULT_WIDTH * 1.8} bind:clientHeight={rightHeight}>
+                <Preview panelHeight={rightHeight} />
                 {#if isCombined}
                     {#if $detailsOpened}
                         <ShowTools />

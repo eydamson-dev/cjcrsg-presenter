@@ -30,6 +30,7 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
+    import { getMaxPictureHeight } from "../../present/pictureSize"
     import MultiOutputs from "./MultiOutputs.svelte"
     import SpotifyController from "./SpotifyController.svelte"
 
@@ -263,6 +264,11 @@
     startLiveState()
 
     $: isPresenting = $activePage === "show" && !$focusMode
+
+    // a large picture of the main screen, when there is room for it
+    export let panelHeight = 0
+    $: mainHeight = isPresenting ? getMaxPictureHeight(panelHeight) : 0
+    $: isLarge = mainHeight > 0
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
@@ -283,12 +289,12 @@
         <OnScreenBar bind:showMore />
     {/if}
 
-    <div class="screen">
+    <div class="screen" class:isLarge>
         {#if enablePreview}
             <div class="top">
                 <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs />
+                <MultiOutputs {mainHeight} isLimited={isPresenting} />
                 <div class="preview-meter">
                     <AudioMeter channelId="main" preview />
                 </div>
@@ -301,7 +307,9 @@
         {/if}
 
         {#if isPresenting}
-            <LiveButtons />
+            <div class="liveButtons">
+                <LiveButtons inOneRow={isLarge} />
+            </div>
         {/if}
     </div>
 
@@ -397,6 +405,33 @@
         flex: 1.15;
         min-width: 0;
         align-self: flex-start;
+    }
+    .combined .liveButtons {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+
+        /* in reach when all of the outputs are shown */
+        position: sticky;
+        top: 10px;
+        max-height: 160px;
+    }
+
+    .combined .screen.isLarge {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .combined .isLarge .top {
+        flex: none;
+        width: 100%;
+    }
+    /* always in reach, also when all of the outputs are shown */
+    .combined .isLarge .liveButtons {
+        flex: none;
+        top: auto;
+        bottom: 0;
+        z-index: 11;
+        background-color: var(--primary-darker);
     }
 
     .update {
