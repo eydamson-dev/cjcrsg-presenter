@@ -267,7 +267,10 @@
 
     // a large picture of the main screen, when there is room for it
     export let panelHeight = 0
-    $: mainHeight = isPresenting ? getMaxPictureHeight(panelHeight) : 0
+    /** The words or slides are beside the outputs, and not below them. */
+    export let isColumn = false
+    export let canSwitchLayout = false
+    $: mainHeight = isPresenting ? (isColumn ? panelHeight : getMaxPictureHeight(panelHeight)) : 0
     $: isLarge = mainHeight > 0
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
@@ -284,9 +287,9 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main" class:combined={isPresenting}>
+<div id="previewArea" class="main" class:combined={isPresenting} class:isColumn>
     {#if isPresenting}
-        <OnScreenBar bind:showMore />
+        <OnScreenBar bind:showMore {canSwitchLayout} />
     {/if}
 
     <div class="screen" class:isLarge>
@@ -294,7 +297,7 @@
             <div class="top">
                 <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs {mainHeight} isLimited={isPresenting} />
+                <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
                 <div class="preview-meter">
                     <AudioMeter channelId="main" preview />
                 </div>
@@ -394,6 +397,13 @@
         max-height: 70%;
         overflow: hidden auto;
         background-color: var(--primary-darker);
+    }
+
+    .main.combined.isColumn {
+        flex: 0 0 44%;
+        min-width: 0;
+        max-height: none;
+        border-inline-start: 1px solid var(--primary-lighter);
     }
 
     .combined .screen {

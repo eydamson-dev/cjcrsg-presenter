@@ -123,6 +123,13 @@ test("Launch electron app", async () => {
         await expect(liveRows.nth(1)).toContainText("On screen", { timeout: timeoutMs })
         await expect(liveRows.nth(1)).toContainText("test line 3", { timeout: timeoutMs })
 
+        // The words can have their own column, on the left of the outputs
+        const outputsLeft = async () => (await window.locator("#previewArea").boundingBox())?.x || 0
+        await window.locator("#switchLayout").click({ timeout: timeoutMs })
+        await expect.poll(async () => ((await liveRows.first().boundingBox())?.x || 0) < (await outputsLeft()), { timeout: timeoutMs }).toBe(true)
+        await window.locator("#switchLayout").click({ timeout: timeoutMs })
+        await expect.poll(async () => ((await liveRows.first().boundingBox())?.x || 0) >= (await outputsLeft()), { timeout: timeoutMs }).toBe(true)
+
         // Editing does not change the screen until it's updated
         await lyricsBox.fill((await lyricsBox.inputValue()).replace("test line 3", "changed line 3"), { timeout: timeoutMs })
         await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })

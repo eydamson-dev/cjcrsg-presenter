@@ -6,8 +6,13 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { openProjectItem } from "../show/project"
+    import { switchLayout } from "./presentLayout"
 
     export let showMore: boolean
+    export let canSwitchLayout = false
+
+    // only the icon when there is no room for the word
+    let width = 0
 
     $: outputId = getActiveOutputs($outputs, true, true, true)[0]
     $: out = $outputs[outputId]?.out
@@ -31,7 +36,7 @@
     }
 </script>
 
-<div class="bar" class:isCleared>
+<div class="bar" class:isCleared bind:clientWidth={width}>
     <span class="title"><T id={isCleared ? "present.nothing_on_screen" : "present.on_screen_now"} /></span>
 
     {#if !isCleared && otherShowId}
@@ -48,6 +53,13 @@
             <MaterialButton style="padding: 4px 8px;" title="preview._unlock [Ctrl+L]" on:click={() => outLocked.set(false)} white>
                 <Icon id="locked" size={0.9} white />
                 <T id="present.locked" />
+            </MaterialButton>
+        {/if}
+
+        {#if canSwitchLayout}
+            <MaterialButton id="switchLayout" class="switchLayout" style="padding: 3px 8px;gap: 5px;font-size: 0.85em;" title="present.switch_layout" on:click={switchLayout} white>
+                <Icon id="layout" size={0.9} white />
+                {#if width > 265}<T id="present.layout" />{/if}
             </MaterialButton>
         {/if}
 
@@ -76,9 +88,18 @@
         color: inherit !important;
     }
 
+    .bar :global(button.switchLayout) {
+        border: 1px solid rgb(255 255 255 / 0.4) !important;
+    }
+    .bar.isCleared :global(button.switchLayout) {
+        border-color: var(--primary-lighter) !important;
+    }
+
     .title {
         font-weight: bold;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .other {

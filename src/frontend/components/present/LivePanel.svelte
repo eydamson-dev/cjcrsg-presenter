@@ -31,6 +31,10 @@
     $: sizes = isSong ? SIZES.song : SIZES.slides
     $: size = Math.max(sizes.min, Math.min(sizes.max, Number($special[sizes.key]) || sizes.default))
 
+    // no room for the slider next to the text
+    let width = 0
+    $: isNarrow = width > 0 && width < 330
+
     function setSize(newSize: number) {
         newSize = Math.max(sizes.min, Math.min(sizes.max, newSize))
         if (newSize !== size) special.update((a) => ({ ...a, [sizes.key]: newSize }))
@@ -83,14 +87,16 @@
     $: slidesData = { showId, currentShow, layoutSlides, liveSlides, liveIndex, isLocked, size }
 </script>
 
-<div class="panel" role="none" on:wheel={wheel} on:mousedown={stopEditing}>
+<div class="panel" role="none" bind:clientWidth={width} on:wheel={wheel} on:mousedown={stopEditing}>
     <div class="header">
         <span class="title"><T id={isSong ? "present.click_words" : "present.click_slide"} /></span>
 
         {#if layoutSlides.length}
             <div class="size">
                 <button disabled={size <= sizes.min} aria-label="-" on:click={() => setSize(size - 1)}>−</button>
-                <input type="range" min={sizes.min} max={sizes.max} step="1" value={size} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
+                {#if !isNarrow}
+                    <input type="range" min={sizes.min} max={sizes.max} step="1" value={size} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
+                {/if}
                 <button disabled={size >= sizes.max} aria-label="+" on:click={() => setSize(size + 1)}>+</button>
             </div>
         {/if}

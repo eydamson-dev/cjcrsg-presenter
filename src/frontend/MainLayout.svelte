@@ -16,6 +16,7 @@
     import Top from "./components/main/Top.svelte"
     import Preview from "./components/output/preview/Preview.svelte"
     import LivePanel from "./components/present/LivePanel.svelte"
+    import { hasColumns } from "./components/present/presentLayout"
     import { isShownAtOnce } from "./components/present/showItem"
     import ShowItemPanel from "./components/present/ShowItemPanel.svelte"
     import { detailsOpened, presentScreen } from "./components/present/presentScreen"
@@ -52,13 +53,19 @@
     }
 
     let rightHeight = 0
+
+    // a picture or video only has one button, so it needs no second column
+    $: canSwitchLayout = isPresenting && isCombined
+    $: isColumns = canSwitchLayout && $hasColumns
+    const columnsWidth = Math.max(560, Math.min(800, Math.round(window.innerWidth * 0.44)))
+    $: rightPanel = isColumns ? { id: "rightPanelColumns", defaultWidth: columnsWidth, maxWidth: 1100 } : isPresenting ? { id: "rightPanelPresent", defaultWidth: 400, maxWidth: 800 } : { id: "rightPanel", defaultWidth: DEFAULT_WIDTH, maxWidth: DEFAULT_WIDTH * 2.2 }
 </script>
 
 <div class="column">
     {#if !$focusMode}
         <Top {isWindows} />
     {/if}
-    <div class="row" class:isPresenting>
+    <div class="row" class:isPresenting class:hasColumns={isColumns}>
         <Resizeable id="leftPanel">
             <div class="left">
                 {#if page === "show"}
@@ -101,9 +108,9 @@
             {/if}
         </div>
 
-        <Resizeable id={isPresenting ? "rightPanelPresent" : "rightPanel"} defaultWidth={isPresenting ? 400 : DEFAULT_WIDTH} maxWidth={isPresenting ? 800 : DEFAULT_WIDTH * 2.2} let:width side="right">
-            <div class="right" class:row={!isPresenting && width > DEFAULT_WIDTH * 1.8} bind:clientHeight={rightHeight}>
-                <Preview panelHeight={rightHeight} />
+        <Resizeable {...rightPanel} let:width side="right">
+            <div class="right" class:row={!isPresenting && width > DEFAULT_WIDTH * 1.8} class:isColumns bind:clientHeight={rightHeight}>
+                <Preview panelHeight={rightHeight} isColumn={isColumns} {canSwitchLayout} />
                 {#if isCombined}
                     {#if $detailsOpened}
                         <ShowTools />
@@ -191,13 +198,25 @@
         overflow: hidden;
     }
 
+    .row.isPresenting > :global(#rightPanelColumns) {
+        max-width: 50vw;
+    }
+
     /* leave enough room for the editor in a small window */
+    @media screen and (max-width: 1400px) {
+        .row.hasColumns > :global(#leftPanel) {
+            max-width: max(200px, 18vw) !important;
+        }
+    }
     @media screen and (max-width: 1150px) {
         .row.isPresenting > :global(#leftPanel) {
             max-width: 23vw;
         }
         .row.isPresenting > :global(#rightPanelPresent) {
             max-width: 33vw;
+        }
+        .row.isPresenting > :global(#rightPanelColumns) {
+            max-width: 46vw;
         }
     }
 
@@ -237,6 +256,16 @@
     }
     .right.row {
         flex-direction: row-reverse;
+    }
+
+    /* the words or slides, and then the outputs */
+    .right.isColumns {
+        flex-direction: row-reverse;
+    }
+    .right.isColumns > :global(:not(#previewArea)) {
+        flex: 1;
+        min-width: 0;
+        border-top: none;
     }
 
     .right :global(.border) {

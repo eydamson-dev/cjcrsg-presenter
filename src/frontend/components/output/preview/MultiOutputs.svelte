@@ -21,6 +21,7 @@
     export let mainHeight = 0
     /** Leave room for the words: some of the outputs are behind a button. */
     export let isLimited = false
+    export let othersInRow = 4
 
     let fullscreen = false
 
@@ -28,11 +29,11 @@
     $: outs = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => !a.hideFromPreview) : allEnabledOuts
     $: hiddenOuts = allEnabledOuts.length > 1 ? allEnabledOuts.filter((a) => a.hideFromPreview) : []
 
-    const OTHERS_IN_ROW = 4
+    const MAX_OTHERS = 4
     const MAX_SMALL = 4
     let showAll = false
     $: isMainLarge = mainHeight > 0 && !fullscreen
-    $: maxShown = isMainLarge ? OTHERS_IN_ROW + 1 : MAX_SMALL
+    $: maxShown = isMainLarge ? MAX_OTHERS + 1 : MAX_SMALL
     $: hasMore = isLimited && !fullscreen && outs.length > maxShown
     // the last place is for the "more" button
     $: shownOuts = hasMore && !showAll ? outs.slice(0, maxShown - 1) : outs
@@ -42,7 +43,8 @@
     $: mainWidth = (mainHeight * (mainResolution?.width || 1920)) / (mainResolution?.height || 1080)
     // the whole row, also when the picture is not as wide as the panel
     $: mainStyle = `width: min(100%, ${mainWidth}px);margin-inline: max(0px, calc((100% - ${mainWidth}px) / 2));`
-    const otherWidth = `calc(${100 / OTHERS_IN_ROW}% - 4.6px)`
+    // 6px between them
+    $: otherWidth = `calc(${100 / othersInRow}% - ${(6 * (othersInRow - 1)) / othersInRow + 0.1}px)`
 
     $: maxColumns = Math.max(1, outs.length)
     $: gridColumns = allEnabledOuts.length > 1 ? Math.min($special.outputPreviewGrid || 2, maxColumns) : 1
