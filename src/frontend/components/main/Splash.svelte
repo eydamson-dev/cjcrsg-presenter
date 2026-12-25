@@ -1,25 +1,16 @@
 <script lang="ts">
     import { onMount } from "svelte"
-    import { activePopup, activeProject, projects, projectView, quickSearchActive, showRecentlyUsedProjects, shows, special, version } from "../../stores"
-    import { history } from "../helpers/history"
+    import { activePopup, activeProfile, quickSearchActive, shows, special } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Link from "../inputs/Link.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import CreateService from "../service/CreateService.svelte"
+    import { canChangeServices, openService } from "../service/openService"
     import Center from "../system/Center.svelte"
     import { getVOTD } from "./votd"
 
-    function createProject() {
-        // if opened project is empty go to project list (to reduce confusion)
-        if ($projects[$activeProject || ""]?.shows?.length === 0) {
-            activeProject.set(null)
-            projectView.set(true)
-        }
-
-        history({ id: "UPDATE", location: { page: "show", id: "project" } })
-
-        showRecentlyUsedProjects.set(false)
-    }
+    $: canCreateService = [$activeProfile] && canChangeServices()
 
     let links: string[] = []
     function extractLinksAndCleanText(text: string) {
@@ -46,12 +37,24 @@
     })
 </script>
 
-<Center class="context #splash">
+<Center class="context #splash" style="justify-content: safe center;">
     <img class="logo" src="./import-logos/cjcrsg.webp" alt="CJCRSG logo" draggable={false} />
     <h1>CJCRSG Presenter</h1>
-    <p style="opacity: 0.7;">v{$version}</p>
+
+    {#if !$openService}
+        {#if canCreateService}
+            <CreateService />
+        {/if}
+    {:else if !$openService.isReadOnly}
+        <!-- the service on the left has no open item -->
+        <p class="next"><T id="start.add_items" /></p>
+        <MaterialButton variant="contained" icon="add" title="tooltip.show" style="margin-top: 14px;padding: 9px 18px;" on:click={() => activePopup.set("show")}>
+            <T id="new.show" />
+        </MaterialButton>
+    {/if}
+
     {#if $special.splashText}
-        <p style="padding-top: 30px">
+        <p style="padding-top: 18px">
             {@html extractLinksAndCleanText($special.splashText)}
             <span class="links" style="display: flex;flex-direction: column;align-items: center;">
                 {#each links as link}
@@ -64,49 +67,35 @@
         </p>
     {:else if Object.keys($shows).length < 20}
         <!-- shows up for new users (can be found in "About" menu) -->
-        <p style="padding-top: 30px">
+        <p style="padding-top: 18px">
             <Link url="https://freeshow.app/docs">
                 <T id="main.docs" />
                 <Icon id="launch" white />
             </Link>
         </p>
     {:else if votd}
-        <p class="votd" style="padding-top: 30px" data-title="Verse of the Day [votd.org]">
+        <p class="votd" style="padding-top: 18px" data-title="Verse of the Day [votd.org]">
             <Link url="https://votd.org/">
                 {votd}
             </Link>
         </p>
     {/if}
 
-    <span style="padding-top: 30px" class="buttons">
-        <MaterialButton icon="search" title="main.quick_search" on:click={() => quickSearchActive.set(true)}>
+    <span class="search">
+        <MaterialButton icon="search" title="main.quick_search" style="padding: 8px 12px;" on:click={() => quickSearchActive.set(true)}>
             <T id="main.quick_search" />
-        </MaterialButton>
-        <MaterialButton icon="project" title="tooltip.project" on:click={createProject}>
-            <T id="new.project" />
-        </MaterialButton>
-        <MaterialButton
-            icon="add"
-            title="tooltip.show"
-            on:click={(e) => {
-                if (e.detail.ctrl) {
-                    history({ id: "UPDATE", newData: { remember: { project: $activeProject } }, location: { page: "show", id: "show" } })
-                } else activePopup.set("show")
-            }}
-        >
-            <T id="new.show" />
         </MaterialButton>
     </span>
 </Center>
 
 <style>
     .logo {
-        height: 110px;
-        margin-bottom: 10px;
+        height: 64px;
+        margin-bottom: 8px;
     }
 
     h1 {
-        font-size: 3em;
+        font-size: 2em;
         overflow: initial;
         white-space: normal;
         text-align: center;
@@ -116,15 +105,14 @@
         overflow: initial;
     }
 
-    .buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
+    .next {
+        padding: 14px 10px 0;
+        max-width: 460px;
+        white-space: normal;
     }
 
-    .buttons :global(button) {
-        justify-content: start;
-        padding: 8px 12px;
+    .search {
+        padding-top: 8px;
     }
 
     .votd {
@@ -146,17 +134,7 @@
     }
     @media screen and (max-height: 500px) {
         h1 {
-            font-size: 2.5em;
-        }
-    }
-    @media screen and (max-height: 400px) {
-        h1 {
-            font-size: 2em;
-        }
-    }
-    @media screen and (max-width: 1100px) {
-        h1 {
-            font-size: 2em;
+            font-size: 1.6em;
         }
     }
 </style>

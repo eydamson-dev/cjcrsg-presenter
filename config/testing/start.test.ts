@@ -91,7 +91,10 @@ test("Launch electron app", async () => {
         if ((await skipGuide.count()) > 0) await skipGuide.click({ timeout: timeoutMs })
 
         // Create a new service, then a new song in it
-        await window.getByText("New service").first().click({ timeout: timeoutMs })
+        await expect(window.locator("#serviceName")).toHaveValue(/^Sunday service, /, { timeout: timeoutMs })
+        await window.locator("#serviceName").fill("Test Service", { timeout: timeoutMs })
+        await window.getByText("Create service", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator(".header .title, .header p").getByText("Test Service", { exact: true }).first()).toBeVisible({ timeout: timeoutMs })
         await window.getByText("New song or presentation").first().click({ timeout: timeoutMs })
         await window.locator(".popup").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
 
@@ -126,6 +129,12 @@ test("Launch electron app", async () => {
         await window.locator(".present [data-title='More options']").click({ timeout: timeoutMs })
         await window.getByText("Groups, metadata and media").click({ timeout: timeoutMs })
         await expect(window.locator("#group").getByText("Chorus").first()).toBeVisible({ timeout: timeoutMs })
+
+        // The plus button in the library adds the song to the service again
+        const serviceItems = window.locator("#projectArea").getByText("New Test Song")
+        await expect(serviceItems).toHaveCount(1, { timeout: timeoutMs })
+        await window.locator(".drawer .item", { hasText: "New Test Song" }).locator(".add button").click({ timeout: timeoutMs })
+        await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
 
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")

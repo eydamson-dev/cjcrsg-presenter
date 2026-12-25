@@ -171,6 +171,13 @@
         "test_pattern": "Test pattern",
         "live_prepare": "Hide output content (Black overlay)"
     },
+    "start": {
+        "service_name": "Service name",
+        "sunday_service": "Sunday service",
+        "create_service": "Create service",
+        "open_service": "or open one from the list on the left",
+        "add_items": "Press + next to a song or presentation in the library to add it to this service, or make a new one."
+    },
     "present": {
         "on_screen_now": "On screen now",
         "nothing_on_screen": "Nothing on screen",
@@ -1907,7 +1914,7 @@
         "start": "This is a short walkthrough of some basic features! (You can skip in the bottom right corner.)",
         "project_manage": "Manage all of your services in one place.",
         "project_create": "Create folders to keep it organized, and create new services.",
-        "project_list": "After opening a service you get a list of all the items here on the left side, drag & drop from the drawer to add more.",
+        "project_list": "After opening a service you get a list of all the items here on the left side. Press + next to an item in the library to add it, or drag & drop it from the drawer.",
         "drawer": "Find all of your songs, presentations, media, overlays, etc. in one place.",
         "drawer_search": "Search for content in the active drawer tab (songs, etc.). Use the shortcut CTRL/CMD+F for quicker access.",
         "drawer_shows": "Organize your songs and presentations in different categories. Drag & drop any selected item to move it.",
