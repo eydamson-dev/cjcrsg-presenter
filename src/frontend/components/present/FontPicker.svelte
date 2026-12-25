@@ -235,4 +235,10 @@
     .item.active :global(svg) {
         fill: currentColor;
     }
+
+    @media screen and (max-width: 1150px), (max-height: 720px) {
+        .label {
+            display: none;
+        }
+    }
 </style>

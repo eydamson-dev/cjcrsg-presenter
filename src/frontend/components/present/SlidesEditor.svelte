@@ -204,7 +204,12 @@
         <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => setSlideBackground(showId, ref, e.detail)} on:remove={() => removeSlideBackground(showId, refs, index)} on:color={(e) => setSlideColor(showId, ref.id, e.detail)} />
     {/if}
 
-    <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
+    <!-- an empty slide has no text to change -->
+    {#if textItems.length}
+        <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
+    {:else}
+        <div class="space" />
+    {/if}
 
     {#if overriddenBy && slide}
         <p class="note"><T id={overriddenBy} /></p>
@@ -222,6 +227,12 @@
     {#key $refreshEditSlide}
         {#if slide}
             <SlideEditor embedded />
+            {#if !items.length && !isLocked}
+                <div class="start">
+                    <p><T id="present.empty_slide" /></p>
+                    <MaterialButton variant="contained" icon="text" style="padding: 9px 18px;" on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
+                </div>
+            {/if}
         {:else}
             <Center faded><T id="empty.slides" /></Center>
         {/if}
@@ -252,6 +263,12 @@
         flex-wrap: wrap;
         gap: 6px;
         padding: 9px 14px 2px;
+    }
+
+    @media screen and (max-width: 1150px) {
+        .add :global(button svg) {
+            display: none;
+        }
     }
 
     .reference {
@@ -297,6 +314,30 @@
         min-height: 90px;
         padding: 12px 14px;
         overflow: hidden;
+    }
+
+    .space {
+        height: 9px;
+    }
+
+    .start {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+
+        color: white;
+        text-shadow: 0 1px 3px black;
+        pointer-events: none;
+    }
+    .start :global(button) {
+        text-shadow: none;
+        pointer-events: auto;
     }
 
     .conflict {

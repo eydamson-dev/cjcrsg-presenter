@@ -207,4 +207,20 @@
         border-bottom: none;
         opacity: 0.7;
     }
+
+    @media screen and (max-width: 1150px), (max-height: 720px) {
+        .controls {
+            gap: 6px;
+        }
+        .controls.second {
+            padding-bottom: 8px;
+        }
+        .label,
+        .name {
+            display: none;
+        }
+        .color {
+            width: auto;
+        }
+    }
 </style>

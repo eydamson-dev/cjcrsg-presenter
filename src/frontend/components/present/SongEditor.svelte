@@ -209,8 +209,6 @@
 
 <ItemHeader {showId} isSong disabled={isLocked} {save}>
     {#if !isEmpty}
-        <MaterialButton variant="outlined" icon="search" title="actions.find_replace [Ctrl+F]" style="padding: 7px 11px;" disabled={isLocked} on:click={find}><T id="present.find" /></MaterialButton>
-        <MaterialButton variant="outlined" icon="autofill" title="present.clean_up_tip" style="padding: 7px 11px;" disabled={isLocked} on:click={cleanUp}><T id="present.clean_up" /></MaterialButton>
         <MaterialButton variant="outlined" icon="image" isActive={backgroundOpened} style="padding: 7px 11px;" disabled={isLocked} on:click={() => (backgroundOpened = !backgroundOpened)}><T id="present.background" /></MaterialButton>
     {/if}
 </ItemHeader>
@@ -252,13 +250,17 @@
                 </div>
             {:else}
                 <span><T id="present.type_freely" /></span>
-                <button
-                    type="button"
-                    on:click={() => {
-                        save()
-                        orderOpened = true
-                    }}><T id="present.change_order" /></button
-                >
+                <div class="links">
+                    <button type="button" data-title={translateText("actions.find_replace [Ctrl+F]")} on:click={find}><T id="present.find" /></button>
+                    <button type="button" data-title={translateText("present.clean_up_tip")} on:click={cleanUp}><T id="present.clean_up" /></button>
+                    <button
+                        type="button"
+                        on:click={() => {
+                            save()
+                            orderOpened = true
+                        }}><T id="present.change_order" /></button
+                    >
+                </div>
             {/if}
         </div>
 
@@ -303,7 +305,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 14px;
+        flex-wrap: wrap;
+        gap: 4px 14px;
         margin-bottom: 7px;
         font-size: 0.85em;
     }
