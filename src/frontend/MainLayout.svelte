@@ -2,6 +2,7 @@
     import AiFloating from "./ai/components/floating/AiFloating.svelte"
     import { customActionActivation } from "./components/actions/actions"
     import DrawTabs from "./components/draw/DrawTabs.svelte"
+    import EditorHeader from "./components/edit/EditorHeader.svelte"
     import Navigation from "./components/edit/Navigation.svelte"
     import LazyLoad from "./components/helpers/LazyLoad.svelte"
     import ChatWidget from "./components/chat/ChatWidget.svelte"
@@ -63,7 +64,7 @@
             </div>
         </Resizeable>
 
-        <div class="center">
+        <div class="center" class:hasHeader={page === "edit" && !$focusMode}>
             {#if page === "show"}
                 {#if $focusMode}
                     <LazyLoad component={() => import("./components/show/focus/FocusMode.svelte")} show={$focusMode} />
@@ -71,6 +72,9 @@
                     <Show />
                 {/if}
             {:else if page === "edit"}
+                {#if !$focusMode}
+                    <EditorHeader />
+                {/if}
                 <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
             {:else if page === "draw"}
                 <LazyLoad component={() => import("./components/draw/Slide.svelte")} show={page === "draw"} />
@@ -171,6 +175,14 @@
         overflow: auto;
 
         scroll-behavior: smooth;
+    }
+    .center.hasHeader {
+        display: flex;
+        flex-direction: column;
+    }
+    .center.hasHeader > :global(.editor) {
+        flex: 1;
+        min-height: 0;
     }
 
     .left,

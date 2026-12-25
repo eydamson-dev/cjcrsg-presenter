@@ -25,6 +25,8 @@ be merged.
 2. Edit and present on one screen: [6](6-song-edit-and-present.png), [7](7-slide-size.png),
    [8](8-presentation-edit-and-present.png), [9](9-font-and-color.png)
 3. The plus button in the library and the start screen: [1](1-start-screen.png), [2](2-service-and-library.png)
+4. No Edit tab. Songs and presentations are edited on the Present page. Overlays, templates, scenes, effects, media,
+   audio and cameras keep their editor: it opens with Edit on the item, and "Go back" returns to the page before.
 
 ## Rules for the edit and present screen
 

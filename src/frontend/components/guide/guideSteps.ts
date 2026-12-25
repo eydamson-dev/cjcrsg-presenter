@@ -163,10 +163,11 @@ export const guideSteps = [
     // editing
     {
         title: "guide_title.editing",
-        description: "guide_description.edit",
-        query: ".row",
+        description: "guide_description.edit_items",
+        query: ".drawer",
         pre: () => {
-            activePage.set("edit")
+            activeDrawerTab.set("overlays")
+            openDrawer()
         }
     },
     // done

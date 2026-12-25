@@ -136,6 +136,15 @@ test("Launch electron app", async () => {
         await window.locator(".drawer .item", { hasText: "New Test Song" }).locator(".add button").click({ timeout: timeoutMs })
         await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
 
+        // There is no Edit tab, an overlay opens its editor from the menu, and "Go back" closes it
+        await expect(window.locator(".top").getByText("Edit", { exact: true })).toHaveCount(0)
+        await window.locator("#overlays").click({ timeout: timeoutMs })
+        await window.locator(".drawer .context[class*='#overlay_card']").first().click({ button: "right", timeout: timeoutMs })
+        await window.locator(".contextMenu").getByText("Edit", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator(".center .editor")).toBeVisible({ timeout: timeoutMs })
+        await window.locator("#closeEditor").click({ timeout: timeoutMs })
+        await expect(window.locator(".center .editor")).toHaveCount(0, { timeout: timeoutMs })
+
         // Manual save via keyboard shortcut (Ctrl+S) — robust across menu changes; the app also auto-saves
         await window.keyboard.press("Escape")
         await window.keyboard.press("Control+s")

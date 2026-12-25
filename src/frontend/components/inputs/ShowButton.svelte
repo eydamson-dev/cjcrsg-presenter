@@ -103,7 +103,12 @@
     let editActive = false
     function click(e: ClickEvent) {
         const { ctrl, shift, target } = e.detail
-        if (editActive || ctrl || shift || isActive || target.closest("input")) return
+        if (editActive || ctrl || shift || target.closest("input")) return
+
+        // songs and presentations are edited on the Present page
+        if ($activePage === "edit" && type === "show") activePage.set("show")
+
+        if (isActive) return
 
         // set active show
         let pos = index

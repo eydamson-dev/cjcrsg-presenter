@@ -48,7 +48,7 @@
 </div>
 
 {#if existing.length}
-    <p><T id="start.open_service" /></p>
+    <p class="openService"><T id="start.open_service" /></p>
 {/if}
 
 <style>
@@ -63,7 +63,7 @@
         text-align: start;
     }
 
-    p {
+    .openService {
         overflow: initial;
         white-space: normal;
         margin-top: 14px;

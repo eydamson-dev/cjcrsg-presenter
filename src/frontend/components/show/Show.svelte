@@ -14,6 +14,7 @@
     import Resizeable from "../system/Resizeable.svelte"
     import Timeline from "../timeline/Timeline.svelte"
     import AudioPreview from "./AudioPreview.svelte"
+    import EditItemBar from "./EditItemBar.svelte"
     import EffectPreview from "./effect/EffectPreview.svelte"
     import FolderShow from "./folder/FolderShow.svelte"
     import MediaPreview from "./media/MediaPreview.svelte"
@@ -63,6 +64,10 @@
 </script>
 
 <div class="double">
+    {#if show}
+        <EditItemBar {show} />
+    {/if}
+
     <div id="showArea" class="main" class:highlight={$templateApplied}>
         {#if show}
             {#if show.type === "video" || show.type === "image" || show.type === "player"}

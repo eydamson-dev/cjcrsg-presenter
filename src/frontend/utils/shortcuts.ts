@@ -33,7 +33,7 @@ import { send } from "./request"
 import { save } from "./save"
 import { isTypingTarget } from "./shortcutsHelper"
 
-const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
+const menus: TopViews[] = ["show", "stage", "draw", "settings"]
 
 const ctrlKeys = {
     a: () => selectAll(),
@@ -260,11 +260,6 @@ export function keydown(e: KeyboardEvent) {
     const menu = menus[Number(e.key) - 1]
     if (document.activeElement === document.body && !get(special).numberKeys && menu) {
         activePage.set(menu)
-
-        // open edit
-        if (menu === "edit" && !get(activeEdit)?.id) {
-            activeEdit.set({ slide: 0, items: [], showId: get(activeShow)?.id })
-        }
     }
 
     if (keys[e.key]) {

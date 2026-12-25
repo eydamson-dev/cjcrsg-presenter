@@ -477,16 +477,14 @@ const triggerActions = {
         // if (type === "image" || type === "video") activeEdit.set({ id, type: "media", items: [] })
         if (get(activeEdit).id) activeEdit.set({ type: "show", slide: 0, items: [], showId: get(activeShow)?.id })
 
-        if (get(activePage) === "edit") refreshEditSlide.set(true)
-        else {
-            activePage.set("show")
+        // songs and presentations are edited on the Present page
+        activePage.set("show")
 
-            // add to project
-            if (control) {
-                const newIndex = (currentIndex ?? get(projects)[get(activeProject) || ""]?.shows?.length - 1) + 1
-                history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id } }, oldData: { id: get(activeProject) }, location: { page: "show", id: "project_ref" } })
-                activeShow.set({ ...newShow, index: newIndex })
-            }
+        // add to project
+        if (control) {
+            const newIndex = (currentIndex ?? get(projects)[get(activeProject) || ""]?.shows?.length - 1) + 1
+            history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id } }, oldData: { id: get(activeProject) }, location: { page: "show", id: "project_ref" } })
+            activeShow.set({ ...newShow, index: newIndex })
         }
     },
     bible: (_id: string, data: any) => {
