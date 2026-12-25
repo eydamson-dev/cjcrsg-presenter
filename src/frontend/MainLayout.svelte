@@ -1,10 +1,15 @@
 <script lang="ts">
     import AiFloating from "./ai/components/floating/AiFloating.svelte"
+    import { onDestroy } from "svelte"
     import { customActionActivation } from "./components/actions/actions"
     import DrawTabs from "./components/draw/DrawTabs.svelte"
+    import { allToolsOpened, hasSimpleTools } from "./components/edit/editorPage"
     import EditorHeader from "./components/edit/EditorHeader.svelte"
+    import ItemTextBar from "./components/edit/ItemTextBar.svelte"
     import Navigation from "./components/edit/Navigation.svelte"
     import LazyLoad from "./components/helpers/LazyLoad.svelte"
+    import T from "./components/helpers/T.svelte"
+    import MaterialButton from "./components/inputs/MaterialButton.svelte"
     import ChatWidget from "./components/chat/ChatWidget.svelte"
     import ProfileChangerMenu from "./components/main/ProfileChangerMenu.svelte"
     import Tipbar from "./components/main/Tipbar.svelte"
@@ -13,6 +18,7 @@
     import LivePanel from "./components/present/LivePanel.svelte"
     import { detailsOpened, presentScreen } from "./components/present/presentScreen"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
+    import { startDrawerSpace } from "./components/service/drawerSpace"
     import Projects from "./components/show/Projects.svelte"
     import Show from "./components/show/Show.svelte"
     import ShowTools from "./components/show/ShowTools.svelte"
@@ -23,6 +29,9 @@
     import { DEFAULT_WIDTH } from "./utils/common"
 
     $: page = $activePage
+    onDestroy(startDrawerSpace())
+    // the same panel for everything on the Present page, so it does not move when another item is opened
+    $: isPresenting = page === "show" && !$focusMode
     // edit in the middle, and present on the right
     $: isCombined = $presentScreen !== "none"
     $: if (isCombined && ["groups", "metadata", "media"].includes($openToolsTab)) detailsOpened.set(true)
@@ -45,7 +54,7 @@
     {#if !$focusMode}
         <Top {isWindows} />
     {/if}
-    <div class="row">
+    <div class="row" class:isPresenting>
         <Resizeable id="leftPanel">
             <div class="left">
                 {#if page === "show"}
@@ -74,6 +83,9 @@
             {:else if page === "edit"}
                 {#if !$focusMode}
                     <EditorHeader />
+                    {#if $hasSimpleTools}
+                        <ItemTextBar />
+                    {/if}
                 {/if}
                 <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
             {:else if page === "draw"}
@@ -85,8 +97,8 @@
             {/if}
         </div>
 
-        <Resizeable id={isCombined ? "rightPanelPresent" : "rightPanel"} defaultWidth={isCombined ? 400 : DEFAULT_WIDTH} maxWidth={isCombined ? 800 : DEFAULT_WIDTH * 2.2} let:width side="right">
-            <div class="right" class:row={!isCombined && width > DEFAULT_WIDTH * 1.8}>
+        <Resizeable id={isPresenting ? "rightPanelPresent" : "rightPanel"} defaultWidth={isPresenting ? 400 : DEFAULT_WIDTH} maxWidth={isPresenting ? 800 : DEFAULT_WIDTH * 2.2} let:width side="right">
+            <div class="right" class:row={!isPresenting && width > DEFAULT_WIDTH * 1.8}>
                 <Preview />
                 {#if isCombined}
                     {#if $detailsOpened}
@@ -110,6 +122,12 @@
                     {:else if $activeEdit.type === "overlay" || $activeEdit.type === "template" || $showsCache[$activeShow?.id || ""]}
                         {#if $focusMode || (($activeEdit.type || "show") === "show" && $editMode !== "default")}
                             <!-- show nothing -->
+                        {:else if $hasSimpleTools && !$allToolsOpened}
+                            <div class="allTools">
+                                <MaterialButton id="allTools" variant="outlined" icon="options" on:click={() => allToolsOpened.set(true)}>
+                                    <T id="present.all_tools" />
+                                </MaterialButton>
+                            </div>
                         {:else}
                             <LazyLoad component={() => import("./components/edit/EditTools.svelte")} show={!$focusMode} />
                         {/if}
@@ -167,6 +185,16 @@
         overflow: hidden;
     }
 
+    /* leave enough room for the editor in a small window */
+    @media screen and (max-width: 1150px) {
+        .row.isPresenting > :global(#leftPanel) {
+            max-width: 23vw;
+        }
+        .row.isPresenting > :global(#rightPanelPresent) {
+            max-width: 33vw;
+        }
+    }
+
     .center {
         position: relative;
 
@@ -183,6 +211,12 @@
     .center.hasHeader > :global(.editor) {
         flex: 1;
         min-height: 0;
+    }
+
+    .allTools {
+        display: flex;
+        flex-direction: column;
+        padding: 10px;
     }
 
     .left,
