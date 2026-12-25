@@ -64,7 +64,8 @@ npm run build && npm run test:playwright
 
 - The last one starts the real app and goes through a song. Extend `config/testing/start.test.ts` when the main steps change.
 - Known failures, also in FreeShow: about 200 `svelte-check` errors, 6 RTMP tests and 1 sync test in `src/electron`.
-  `zip.test.ts` fails now and then. Compare the count with `main` and do not add to it.
+  `zip.test.ts` fails now and then. About 47 files from FreeShow are not formatted: leave them, and format only the files
+  you change. Compare the counts with `main` and do not add to them.
 - `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
 - `npm start` runs the app for development. It stops whatever is using port 3000.
 - Do not test with the real data in `Documents/CJCRSG Presenter`. Use a copy, with its own `--user-data-dir`.
