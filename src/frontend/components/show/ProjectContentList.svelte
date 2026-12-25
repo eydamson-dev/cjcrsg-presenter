@@ -442,9 +442,17 @@
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
             <!-- createShow -->
-            <MaterialButton variant="outlined" icon="slide" title="tooltip.show" on:click={() => openSearch("shows")}>
+            <MaterialButton variant="outlined" icon="add" title="tooltip.show" on:click={() => activePopup.set("show")}>
                 <div class="label">
-                    <p><T id="formats.show" /></p>
+                    <p><T id="new.show" /></p>
+                </div>
+            </MaterialButton>
+
+            <div class="group-spacer" />
+
+            <MaterialButton variant="outlined" icon="shows" title="tabs.shows_info" on:click={() => openSearch("shows")} white>
+                <div class="label">
+                    <p><T id="start.from_library" /></p>
                     <!-- <p class="description" data-title={translateText("tabs.shows_info")}><T id="tabs.shows_info" /></p> -->
                 </div>
 
@@ -513,10 +521,10 @@
         </div>
     {/if}
 
-    <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-        <!-- {addMenuOpen ? 'border-color: white;' : ''} -->
-        <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="width: 50px;height: 50px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen ? null : addSection())}>
-            <Icon id="add" size={1.5} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
+    <FloatingInputs gradient>
+        <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="height: 40px;" on:click={() => (addMenuOpen = !addMenuOpen)}>
+            <Icon id="add" size={1.2} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
+            <T id={addMenuOpen ? "actions.close" : "start.add_to_service"} />
         </MaterialButton>
     </FloatingInputs>
 {/if}

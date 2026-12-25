@@ -23,6 +23,7 @@
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getVisibleTabs } from "../service/drawerTabs"
     import Resizeable from "../system/Resizeable.svelte"
     import Info from "./info/Info.svelte"
 
@@ -107,6 +108,9 @@
         drawer.set({ height: minHeight, stored: height })
         drawerOpenedInEdit.set(false)
     }
+
+    // the button is gone as soon as it's closed, and then the bar behind it would open it again with the same click
+    const closeAfterClick = () => setTimeout(closeDrawer)
 
     function mouseup(e: any) {
         if (!e.target.closest("input") && !e.target.closest(".contextMenu") && !searchValue.length) searchActive = false
@@ -235,6 +239,11 @@
 
     $: tabs = keysToID(drawerTabs)
 
+    // the tabs that are not used every week are behind "More"
+    let showAllTabs = false
+    $: allowedTabs = tabs.filter((tab) => $drawerTabsData[tab.id]?.enabled !== false && getAccess(tab.id).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab.id)))
+    $: visibleTabs = getVisibleTabs(allowedTabs, activeTab, showAllTabs || $focusMode)
+
     let searchActive = false
     $: if (searchActive) {
         setTimeout(() => {
@@ -270,7 +279,7 @@
         tabindex="0" -->
         <span class="tabs">
             {#each tabs as tab, i}
-                {#if $drawerTabsData[tab.id]?.enabled !== false && getAccess(tab.id).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab.id))}
+                {#if visibleTabs.includes(tab)}
                     <!-- overflow: unset; -->
                     <MaterialButton id={tab.id} style="border-radius: 0;border-bottom: 2px solid var(--primary);padding: 0.2em 0.8em;" class="context #drawer_top" title="<b>{tab.name.split('.')[0]}.{tab.name.split('.')[1]}</b>{tab.title ? `\n${tab.title}` : ''} [Ctrl+{i + 1}]" isActive={activeTab === tab.id} on:click={() => openDrawerTab(tab)} on:dblclick={closeDrawer}>
                         <Icon id={tab.icon} size={1.3} white={activeTab === tab.id} />
@@ -280,7 +289,22 @@
                     </MaterialButton>
                 {/if}
             {/each}
+            {#if !$focusMode && (showAllTabs || visibleTabs.length < allowedTabs.length)}
+                <span class="moreTabs" role="none" on:click|stopPropagation>
+                    <MaterialButton id="moreTabs" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title={showAllTabs ? "drawer.fewer_tabs" : "drawer.more_tabs"} on:click={() => (showAllTabs = !showAllTabs)}>
+                        <T id={showAllTabs ? "drawer.fewer" : "drawer.more"} />
+                    </MaterialButton>
+                </span>
+            {/if}
         </span>
+
+        {#if height > minHeight && $activePage === "show" && !$focusMode}
+            <span class="closeDrawer" role="none" on:click|stopPropagation>
+                <MaterialButton id="closeDrawer" icon="expand" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title="drawer.close_tip [Ctrl+D]" on:click={closeAfterClick}>
+                    <T id="actions.close" />
+                </MaterialButton>
+            </span>
+        {/if}
 
         <input bind:this={searchElem} class:hidden={!searchActive && !searchValue.length} class="search edit drawer_search" type="text" placeholder={translateText("main.search...", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
         {#if !searchActive && !searchValue.length}
@@ -364,6 +388,16 @@
         display: flex;
         overflow-x: auto;
         overflow-y: hidden;
+    }
+
+    .moreTabs,
+    .closeDrawer {
+        display: flex;
+        flex-shrink: 0;
+        height: 100%;
+    }
+    .closeDrawer {
+        margin-inline-start: auto;
     }
 
     .search {

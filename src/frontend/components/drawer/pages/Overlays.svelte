@@ -17,6 +17,8 @@
     import Zoomed from "../../slide/Zoomed.svelte"
     import Center from "../../system/Center.svelte"
     import DropArea from "../../system/DropArea.svelte"
+    import AddToService from "../../service/AddToService.svelte"
+    import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
     import Effects from "../effects/Effects.svelte"
@@ -177,6 +179,10 @@
                                     </Zoomed>
                                 {/if}
                             </Card>
+
+                            {#if $canAddToService}
+                                <AddToService item={{ id: overlay.id, name: overlay.name || "", type: "overlay" }} isCard />
+                            {/if}
                         </SelectElem>
                     {/each}
                 </div>

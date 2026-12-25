@@ -20,6 +20,7 @@
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import Media from "../../output/layers/Media.svelte"
+    import { canAddToService } from "../../service/openService"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { createScriptureShow, getActiveScripturesContent, getMergedAttribution, getScriptureSlidesNew, textKeys, useOldScriptureSystem } from "../bible/scripture"
@@ -210,6 +211,12 @@
 
     <!-- settings -->
     <div class="settings border">
+        {#if $canAddToService}
+            <MaterialButton variant="contained" icon="add" title="new.show_convert [Ctrl+N]" style="flex-shrink: 0;margin-bottom: 10px;" on:click={createScriptureShow}>
+                <T id="context.addToProject" />
+            </MaterialButton>
+        {/if}
+
         {#if optionsOpen}
             <!-- Verse numbers -->
             <MaterialToggleSwitch label="scripture.verse_numbers" style="width: 100%;" checked={$scriptureSettings.verseNumbers} on:change={(e) => update("verseNumbers", e.detail)} />
@@ -280,9 +287,11 @@
             {/if}
 
             <!-- info={selectedVerses[0]?.length > 1 ? `${Math.ceil(selectedVerses[0].length / $scriptureSettings.versesPerSlide)}` : ""} -->
-            <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={createScriptureShow}>
-                <T id="new.show_convert" />
-            </MaterialButton>
+            {#if !$canAddToService}
+                <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={createScriptureShow}>
+                    <T id="new.show_convert" />
+                </MaterialButton>
+            {/if}
         {/if}
     </div>
 </div>
