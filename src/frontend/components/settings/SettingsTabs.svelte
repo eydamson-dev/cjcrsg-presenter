@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { SettingsTabs } from "../../../types/Tabs"
     import { activePage, activeProfile, focusMode, profiles, settingsTab } from "../../stores"
-    import { settingsTabs } from "../../values/tabs"
+    import { mainSettingsTabs, settingsTabs } from "../../values/tabs"
     import { clone } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -48,7 +48,10 @@
 {/if}
 
 <div class="main">
-    {#each activeTabs as tab}
+    {#each activeTabs as tab, i}
+        {#if !mainSettingsTabs.includes(tab) && (i === 0 || mainSettingsTabs.includes(activeTabs[i - 1]))}
+            <p class="group"><T id="settings.advanced" /></p>
+        {/if}
         <Button id="button" on:click={() => settingsTab.set(tab)} active={$settingsTab === tab} bold={false}>
             <Icon id={tab} right white={$settingsTab === tab} />
             <p style="margin: 5px;"><T id="settings.{tab}" /></p>
@@ -67,6 +70,14 @@
     .main :global(#button) {
         padding: 0.3em 0.8em;
         width: 100%;
+    }
+
+    .group {
+        flex-shrink: 0;
+        padding: 14px 14px 5px;
+
+        font-size: 0.8em;
+        opacity: 0.7;
     }
 
     .main :global(button:nth-child(even)) {
