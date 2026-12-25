@@ -18,7 +18,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import ShowButton from "../../inputs/ShowButton.svelte"
     import AddToService from "../../service/AddToService.svelte"
-    import { openService } from "../../service/openService"
+    import { canAddToService } from "../../service/openService"
     import Autoscroll from "../../system/Autoscroll.svelte"
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
@@ -232,8 +232,6 @@
         })
     }
 
-    $: canAddToService = !!$openService && !$openService.isReadOnly
-
     let activeIsSearch = true
     onMount(() => {
         const searchInput = document.querySelector(".drawer")?.querySelector(".search")
@@ -246,7 +244,7 @@
 
 <Autoscroll style="overflow-y: auto;flex: 1;">
     <!-- bind:this={listElem} -->
-    <div class="column {readOnly ? '' : 'context #drawer_show'}" class:canAddToService on:mouseup={() => focusedArea.set("show_drawer")}>
+    <div class="column {readOnly ? '' : 'context #drawer_show'}" class:canAddToService={$canAddToService} on:mouseup={() => focusedArea.set("show_drawer")}>
         {#if createFromSearch && isSearching && activeIsSearch}
             <div class="warning">
                 <!-- role="none" on:click={createNew} -->
@@ -279,8 +277,8 @@
                             <div class="item">
                                 <ShowButton id={show.id} {show} icon data={dateToString(show.timestamps?.[sortType.replace("_old", "")] || show.timestamps?.modified || show.timestamps?.created || "", true)} class="#drawer_show_button" match={show.match || null} searchValue={query} isFirst={firstMatch?.id === show.id && activeIsSearch} />
 
-                                {#if canAddToService}
-                                    <AddToService showId={show.id} />
+                                {#if $canAddToService}
+                                    <AddToService item={{ id: show.id }} />
                                 {/if}
                             </div>
                         {/if}

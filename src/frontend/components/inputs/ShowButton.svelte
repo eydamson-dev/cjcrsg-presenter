@@ -1,20 +1,21 @@
 <script lang="ts">
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, styles, textCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, textCache } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
     import { history, historyAwait } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
-    import { encodeFilePath, getExtension, getFileName, getMedia, getMediaLayerType, getMediaStyle, getMediaType, getVideoDuration, mediaSize, removeExtension } from "../helpers/media"
+    import { encodeFilePath, getExtension, getFileName, getMedia, getMediaStyle, getMediaType, getVideoDuration, mediaSize, removeExtension } from "../helpers/media"
     import { findMatchingOut, getActiveOutputs, setOutput } from "../helpers/output"
     import { loadShows } from "../helpers/setShow"
     import { checkName, getLayoutRef } from "../helpers/show"
     import { playPdf, swichProjectItem, updateOut } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
-    import { clearSlide } from "../output/clear"
+    import { showMedia } from "../present/showItem"
+    import { makeRoomForItem } from "../service/drawerSpace"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
@@ -146,6 +147,7 @@
         }
 
         activeShow.set(newShow)
+        if (isProject) makeRoomForItem()
 
         if (type === "image" || type === "video") activeEdit.set({ id, type: "media", items: [] })
         else if ($activeEdit.id) activeEdit.set({ type: "show", slide: 0, items: [], showId: $activeShow?.id })
@@ -170,23 +172,7 @@
 
             setOutput("slide", { id, layout: $showsCache[id].settings.activeLayout, index: firstEnabledIndex })
         } else if (type === "image" || type === "video") {
-            const located = await getMedia(id)
-            if (!located) return
-
-            const outputStyle = $styles[currentOutput.style || ""]
-            const mediaData = $media[located.path] || $media[id] || located.data || {}
-            const mediaStyle = getMediaStyle(mediaData, outputStyle)
-
-            const videoType = getMediaLayerType(located.path, mediaStyle)
-            const shouldLoop = typeof show.loop === "boolean" ? show.loop : videoType === "background"
-            const shouldBeMuted = typeof show.muted === "boolean" ? show.muted : videoType === "background"
-
-            const isStandalone = videoType === "foreground" || (videoType !== "background" && (type === "image" || !shouldLoop))
-            if (isStandalone) clearSlide(true)
-
-            const out = { path: located.path, muted: shouldBeMuted, loop: shouldLoop, startAt: 0, type, ...mediaStyle, fit: mediaData.fit || "", isStandalone }
-
-            setOutput("background", out)
+            await showMedia({ ...show, id, type })
         } else if (type === "pdf") {
             await playPdf({ id, type: "pdf", name: show.name }, false, false, 0)
         } else if (type === "audio") AudioPlayer.start(id, { name: show.name })

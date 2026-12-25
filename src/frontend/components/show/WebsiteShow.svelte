@@ -9,7 +9,7 @@
     import Icon from "../helpers/Icon.svelte"
     import { findMatchingOut, getResolution } from "../helpers/output"
     import T from "../helpers/T.svelte"
-    import { getWebsiteDomain, normalizeWebsiteUrl } from "../helpers/websiteControls"
+    import { getWebsiteDomain, normalizeWebsiteUrl } from "../helpers/websiteUrl"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialZoom from "../inputs/MaterialZoom.svelte"

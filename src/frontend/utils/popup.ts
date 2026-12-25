@@ -31,6 +31,7 @@ import ColorGradient from "../components/main/popups/ColorGradient.svelte"
 import Conditions from "../components/main/popups/Conditions.svelte"
 import Confirm from "../components/main/popups/Confirm.svelte"
 import Connect from "../components/main/popups/Connect.svelte"
+import AddLink from "../components/main/popups/AddLink.svelte"
 import CreateCollection from "../components/main/popups/CreateCollection.svelte"
 import CreatePlayer from "../components/main/popups/CreatePlayer.svelte"
 import CreateShow from "../components/main/popups/createShow/CreateShow.svelte"
@@ -123,6 +124,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     choose_chord: ChooseChord,
     choose_media_input: ChooseMediaInput,
     create_online: CreatePlayer,
+    add_link: AddLink,
     rename: Rename,
     color: Color,
     color_gradient: ColorGradient,

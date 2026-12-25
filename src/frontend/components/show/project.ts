@@ -6,6 +6,7 @@ import { activeEdit, activeProject, activeShow, projects, projectView, saved, sh
 import { generateScriptureShowFromReference } from "../drawer/bible/scripture"
 import { keysToID, sortByTimeNew } from "../helpers/array"
 import { history } from "../helpers/history"
+import { makeRoomForItem } from "../service/drawerSpace"
 
 export function openProject(id: string, openFirstItem: boolean = true) {
     projectView.set(false)
@@ -18,7 +19,11 @@ export function openProject(id: string, openFirstItem: boolean = true) {
     markProjectAsUsed(id)
 
     const showAlreadyInProject = get(projects)[id]?.shows?.some((a) => a.id === get(activeShow)?.id)
-    if (openFirstItem && !showAlreadyInProject) openProjectItem(id)
+    if (openFirstItem && !showAlreadyInProject) {
+        openProjectItem(id)
+        // an empty service opens the library instead
+        if (get(projects)[id]?.shows?.length) makeRoomForItem()
+    }
 }
 
 function markProjectAsUsed(id: string) {

@@ -1,6 +1,7 @@
 import { get, writable } from "svelte/store"
+import type { Output } from "../../../types/Output"
 import type { LayoutRef, Show } from "../../../types/Show"
-import { outLocked, outputs, showsCache } from "../../stores"
+import { outLocked, outputs, overlays, showsCache } from "../../stores"
 import { slideHasAction } from "../actions/actions"
 import { getSlideText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
@@ -25,7 +26,10 @@ interface Shown {
 
 const shown: { [outputId: string]: Shown } = {}
 
-/** The outputs that show a slide that has been edited since. */
+// an output draws its overlays again when another one is added or removed, or when it's refreshed
+const shownOverlays: { [outputId: string]: { key: string; content: string } } = {}
+
+/** The outputs that show a slide or an overlay that has been edited since. */
 export const editedOutputs = writable<string[]>([])
 
 let started = false
@@ -36,6 +40,7 @@ export function startLiveState() {
 
     outputs.subscribe(scheduleUpdate)
     showsCache.subscribe(scheduleUpdate)
+    overlays.subscribe(scheduleUpdate)
 }
 
 let scheduled = false
@@ -54,6 +59,8 @@ function updateLiveState() {
     const moved: { [outputId: string]: number } = {}
 
     Object.entries(get(outputs)).forEach(([outputId, output]) => {
+        if (hasEditedOverlays(outputId, output)) edited.push(outputId)
+
         const slide = output.out?.slide
         const show = slide?.layout && !slide.type ? get(showsCache)[slide.id] : null
         const ref = show ? getRef(slide!.id, slide!.layout!) : []
@@ -79,7 +86,9 @@ function updateLiveState() {
 
         current.index = newIndex
         current.rows = rows
-        if (getContent(show, ref, newIndex) !== current.content || getBackground(show, ref, newIndex) !== current.background) edited.push(outputId)
+        if (getContent(show, ref, newIndex) !== current.content || getBackground(show, ref, newIndex) !== current.background) {
+            if (!edited.includes(outputId)) edited.push(outputId)
+        }
     })
 
     if (Object.keys(moved).length) {
@@ -93,6 +102,20 @@ function updateLiveState() {
     }
 
     if (edited.join() !== get(editedOutputs).join()) editedOutputs.set(edited)
+}
+
+function hasEditedOverlays(outputId: string, { out, stageOutput }: Output) {
+    const ids = [...new Set([...(out?.scene?.overlays || []), ...(out?.overlays || [])])]
+    if (!ids.length || stageOutput) {
+        delete shownOverlays[outputId]
+        return false
+    }
+
+    const key = JSON.stringify([ids, out?.refresh || 0])
+    const content = JSON.stringify(ids.map((id) => get(overlays)[id]?.items?.map((item) => ({ ...item, autoFontSize: undefined }))))
+    if (shownOverlays[outputId]?.key !== key) shownOverlays[outputId] = { key, content }
+
+    return shownOverlays[outputId].content !== content
 }
 
 const getRef = (showId: string, layoutId: string): LayoutRef[] => _show(showId).layouts([layoutId]).ref()[0] || []
@@ -121,15 +144,17 @@ function getBackground(show: Show, ref: LayoutRef[], index: number) {
     return media?.path || media?.id || ""
 }
 
-/** Puts the edited version of the slide on screen. */
+/** Puts the edited version of the slide and overlays on screen. */
 export function updateScreen() {
     if (get(outLocked)) return
 
     const active = getAllActiveOutputs().map(({ id }) => id)
-    const outputIds = get(editedOutputs).filter((id) => active.includes(id) && shown[id])
+    const outputIds = get(editedOutputs).filter((id) => active.includes(id))
     if (!outputIds.length) return
 
     outputIds.forEach((outputId) => {
+        if (!shown[outputId]) return
+
         const { showId, layoutId, index, background } = shown[outputId]
         const ref = getRef(showId, layoutId)
         const newBackground = getBackground(get(showsCache)[showId], ref, index)

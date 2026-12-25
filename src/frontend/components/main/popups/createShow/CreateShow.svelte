@@ -3,6 +3,7 @@
     import { activePopup, quickTextCache } from "../../../../stores"
     import { translateText } from "../../../../utils/language"
     import T from "../../../helpers/T.svelte"
+    import { makeRoomForItem } from "../../../service/drawerSpace"
     import MaterialMultiChoice from "../../../inputs/MaterialMultiChoice.svelte"
     import { createPresentation, createSong } from "./newItem"
 
@@ -24,6 +25,7 @@
         if (id === "song") createSong(name)
         else createPresentation(name)
 
+        makeRoomForItem()
         activePopup.set(null)
     }
 

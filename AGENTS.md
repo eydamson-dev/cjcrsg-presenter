@@ -1,0 +1,80 @@
+# CJCRSG Presenter: guide for AI coding tools
+
+A church presentation app (Electron, Svelte 3, TypeScript, Vite), forked from [FreeShow](https://github.com/ChurchApps/FreeShow).
+The users are church volunteers who are not technical: fewer steps and plain words win over more options.
+
+Keep this file to about one page. It is read in every session. Change it when something below stops being true.
+
+## Words
+
+| On the screen | In the code |
+| --- | --- |
+| Service | `project` |
+| Song or presentation | `show` |
+| Present page | `activePage` is `"show"` |
+| Library (bottom tab) | the `shows` drawer tab |
+
+Keep the code names and the `.show` files as they are, so updates from FreeShow can still be merged. Text is in
+`public/lang/`: add or change it in `en.json`, `en_GB.json` and `en_ZM.json`. The other languages keep FreeShow's words.
+
+## Where things are
+
+Paths are in `src/frontend/` unless they start with `src/`. `components/` is short for `src/frontend/components/`.
+
+| Looking for | Start at |
+| --- | --- |
+| Which panels a page has, left, middle and right | `MainLayout.svelte` |
+| Present page: song and slide editors, list of words on the right | `components/present/` |
+| "On screen now" bar, "Layout" button | `components/present/OnScreenBar.svelte`, `presentLayout.ts` |
+| Pictures of the outputs | `components/output/preview/` |
+| What an output really shows | `components/output/Output.svelte`, `components/output/layers/` |
+| Put a slide on the screen, clear it | `components/present/playSlide.ts`, `components/helpers/output.ts`, `components/output/clear.ts` |
+| Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
+| Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
+| Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
+| Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |
+| Right-click menus | `components/context/` |
+| Buttons and fields to reuse | `components/inputs/Material*.svelte` |
+| Icons | `values/icons.ts`, `values/customIcons.ts` |
+| Settings pages | `components/settings/tabs/` |
+| All app state | `stores.ts` (small per-user choices go in `special`) |
+| Saving, undo | `utils/save.ts`, `components/helpers/history.ts` |
+| Import from other programs | `converters/` |
+| Calls between the window and Electron | `src/types/IPC/`, `IPC/main.ts`, `src/electron/IPC/` |
+| Output windows, NDI, streaming | `src/electron/output/`, `src/electron/ndi/`, `src/electron/streaming/` |
+| OBS, stage and remote | `utils/obsTalk.ts`, `utils/stageTalk.ts`, `utils/remoteTalk.ts`, `src/server/` |
+
+## Rules from the owner
+
+- Editing never changes what is on the screen. Only the right side, or "Update screen", does.
+- Keep the integrations with other programs and equipment. The church uses OBS, NDI and more.
+- The service list never folds away. Outputs are shown as pictures.
+- The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before
+  changing the Present page, the library or the service list.
+- No usage statistics. Do not bring back `utils/analytics.ts` when merging from FreeShow.
+
+## Checks
+
+```bash
+npx vitest run --config config/testing/vitest.config.ts src/frontend
+npx svelte-check
+npx prettier --config config/formatting/.prettierrc.yaml --check src scripts
+npm run build && npm run test:playwright
+```
+
+- The last one starts the real app and goes through a song. Extend `config/testing/start.test.ts` when the main steps change.
+- Known failures, also in FreeShow: about 200 `svelte-check` errors, 6 RTMP tests and 1 sync test in `src/electron`.
+  `zip.test.ts` fails now and then. About 47 files from FreeShow are not formatted: leave them, and format only the files
+  you change. Compare the counts with `main` and do not add to them.
+- `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
+- `npm start` runs the app for development. It stops whatever is using port 3000.
+- Do not test with the real data in `Documents/CJCRSG Presenter`. Use a copy, with its own `--user-data-dir`.
+
+## Traps in the code
+
+- `$: a = $store.x`, followed by a `$:` that changes that store, leaves `a` old. Return the value from the function that
+  changes the store.
+- A closing `transition:` keeps the old screen alive next to the new one.
+- In new components, style class names and not bare tags like `p {}`.
+- `translateText()` without `$dictionary` runs once and does not follow a change of language.
+- Two windows load the same page. The main one has `.top`; the other is an output.

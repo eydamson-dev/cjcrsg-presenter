@@ -82,4 +82,14 @@
     button :global(svg) {
         fill: currentColor;
     }
+
+    /* the icons say enough when there is little room */
+    @media screen and (max-width: 1150px), (max-height: 720px) {
+        .label {
+            display: none;
+        }
+        .buttons {
+            height: 30px;
+        }
+    }
 </style>

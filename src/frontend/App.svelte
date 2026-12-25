@@ -19,7 +19,7 @@
     import TooltipManager from "./components/main/TooltipManager.svelte"
     import QuickSearch from "./components/quicksearch/QuickSearch.svelte"
     import Center from "./components/system/Center.svelte"
-    import { activeProfile, activeTimers, closeAd, currentWindow, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
+    import { activeProfile, activeTimers, closeAd, currentWindow, dictionary, disabledServers, events, language, loaded, localeDirection, os, outputDisplay, outputs, profiles, theme, themes, timers } from "./stores"
     import { focusArea, logerror, mainClick, toggleRemoteStream } from "./utils/common"
     import { keydown } from "./utils/shortcuts"
     import { startup } from "./utils/startup"
@@ -55,6 +55,9 @@
     $: secondaryContrast = `--secondary-text: ${contrastColor === "#000000" ? "#131313" : "#f0f0ff"};`
     $: globalStyle = `${isWindows ? "height: calc(100% - 25px);" : ""}${secondaryContrast}${blending}`
 
+    // some labels are only written once, so wait for the words of the language
+    $: hasWords = Object.keys($dictionary).length > 0
+
     let ready = false
     $: if ($loaded) hasLoaded()
     function hasLoaded() {
@@ -83,7 +86,7 @@
             <MainOutput />
         {:else if $currentWindow === "media"}
             <MediaSource />
-        {:else if $loaded}
+        {:else if $loaded && hasWords}
             <Popup />
             <QuickSearch />
             <Toast />

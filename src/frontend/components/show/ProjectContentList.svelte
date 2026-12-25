@@ -25,6 +25,7 @@
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
+    import { addFilesToService } from "../service/addFiles"
     import { clipboardToProject, isProjectLinked } from "./project"
 
     export let tree: Tree[]
@@ -442,9 +443,17 @@
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
             <!-- createShow -->
-            <MaterialButton variant="outlined" icon="slide" title="tooltip.show" on:click={() => openSearch("shows")}>
+            <MaterialButton variant="outlined" icon="add" title="tooltip.show" on:click={() => activePopup.set("show")}>
                 <div class="label">
-                    <p><T id="formats.show" /></p>
+                    <p><T id="new.show" /></p>
+                </div>
+            </MaterialButton>
+
+            <div class="group-spacer" />
+
+            <MaterialButton variant="outlined" icon="shows" title="tabs.shows_info" on:click={() => openSearch("shows")} white>
+                <div class="label">
+                    <p><T id="start.from_library" /></p>
                     <!-- <p class="description" data-title={translateText("tabs.shows_info")}><T id="tabs.shows_info" /></p> -->
                 </div>
 
@@ -473,15 +482,15 @@
                 </MaterialButton>
             {/if}
 
-            <!-- WIP popup -->
-            <!-- images/videos, (audio), YouTube, webpages? -->
-            <MaterialButton variant="outlined" icon="image" title="guide_description.media" on:click={() => openSearch("media")} white>
+            <MaterialButton variant="outlined" icon="image" title="start.add_files_tip" on:click={addFilesToService} white>
                 <div class="label">
-                    <p><T id="items.media" /></p>
+                    <p><T id="start.add_files" /></p>
                 </div>
+            </MaterialButton>
 
-                <div class="actionType">
-                    <Icon id="search" size={0.7} white />
+            <MaterialButton variant="outlined" icon="youtube" title="start.link_tip" on:click={() => activePopup.set("add_link")} white>
+                <div class="label">
+                    <p><T id="start.add_link" /></p>
                 </div>
             </MaterialButton>
 
@@ -513,10 +522,10 @@
         </div>
     {/if}
 
-    <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-        <!-- {addMenuOpen ? 'border-color: white;' : ''} -->
-        <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="width: 50px;height: 50px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen ? null : addSection())}>
-            <Icon id="add" size={1.5} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
+    <FloatingInputs gradient>
+        <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="height: 40px;" on:click={() => (addMenuOpen = !addMenuOpen)}>
+            <Icon id="add" size={1.2} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
+            <T id={addMenuOpen ? "actions.close" : "start.add_to_service"} />
         </MaterialButton>
     </FloatingInputs>
 {/if}

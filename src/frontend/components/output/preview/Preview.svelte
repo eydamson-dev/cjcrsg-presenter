@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { actions, activeEdit, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
+    import { actions, activeEdit, activePage, activePopup, activeShow, activeTimers, contextActive, focusMode, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special, theme, themes } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -9,6 +9,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { getActiveOutputs, getFirstOutputIdWithBackground, isOutCleared, outputSlideHasContent, setOutput } from "../../helpers/output"
+    import { getExtension, getMediaType } from "../../helpers/media"
     import { getLayoutRef } from "../../helpers/show"
     import { getFewestOutputLines, getItemWithMostLines, playNextGroup, playPreviousGroup, updateOut } from "../../helpers/showActions"
     import { _show } from "../../helpers/shows"
@@ -18,6 +19,7 @@
     import LiveButtons from "../../present/LiveButtons.svelte"
     import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
     import OnScreenBar from "../../present/OnScreenBar.svelte"
+    import OnScreenItems from "../../present/OnScreenItems.svelte"
     import { presentScreen } from "../../present/presentScreen"
     import ShowActions from "../ShowActions.svelte"
     import Audio from "../tools/Audio.svelte"
@@ -28,6 +30,7 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
+    import { getMaxPictureHeight } from "../../present/pictureSize"
     import MultiOutputs from "./MultiOutputs.svelte"
     import SpotifyController from "./SpotifyController.svelte"
 
@@ -260,27 +263,41 @@
 
     startLiveState()
 
-    $: isCombined = $presentScreen !== "none"
+    $: isPresenting = $activePage === "show" && !$focusMode
+
+    // a large picture of the main screen, when there is room for it
+    export let panelHeight = 0
+    /** The words or slides are beside the outputs, and not below them. */
+    export let isColumn = false
+    export let canSwitchLayout = false
+    $: mainHeight = isPresenting ? (isColumn ? panelHeight : getMaxPictureHeight(panelHeight)) : 0
+    $: isLarge = mainHeight > 0
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
-    // audio, timers, overlays and videos have their own controls
-    $: showClearButtons = $activePage === "show" && (!isCombined || showMore || (!!updatedActiveClear && updatedActiveClear !== "slide"))
+    $: showClearButtons = $activePage === "show" && (!isPresenting || showMore)
+
+    // sound, timers and videos can be paused and moved, everything else is only taken off by its name
+    $: bgOut = currentBgOutput?.out?.background
+    $: hasVideo = !!bgOut && ["video", "player"].includes(bgOut.type || getMediaType(getExtension(bgOut.path || "")))
+    $: hasAudio = Object.keys($playingAudio).length > 0 || !!$playingMetronome
+    $: hasTimer = !!timer?.timer || $activeTimers.length > 0
+    $: showControls = isPresenting && !showMore && (hasVideo || hasAudio || hasTimer)
 </script>
 
 <svelte:window on:keydown={keydown} />
 
-<div id="previewArea" class="main" class:combined={isCombined}>
-    {#if isCombined}
-        <OnScreenBar bind:showMore />
+<div id="previewArea" class="main" class:combined={isPresenting} class:isColumn>
+    {#if isPresenting}
+        <OnScreenBar bind:showMore {canSwitchLayout} />
     {/if}
 
-    <div class="screen">
+    <div class="screen" class:isLarge>
         {#if enablePreview}
             <div class="top">
                 <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs />
+                <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
                 <div class="preview-meter">
                     <AudioMeter channelId="main" preview />
                 </div>
@@ -292,12 +309,14 @@
             </Button>
         {/if}
 
-        {#if isCombined}
-            <LiveButtons />
+        {#if isPresenting}
+            <div class="liveButtons">
+                <LiveButtons inOneRow={isLarge} />
+            </div>
         {/if}
     </div>
 
-    {#if isCombined && isEdited}
+    {#if isPresenting && isEdited}
         <div class="update">
             <p><T id="present.screen_is_older" /></p>
             <MaterialButton variant="contained" style="padding: 6px 12px;flex-shrink: 0;" title="present.update_screen_tip [Ctrl+R]" disabled={$outLocked} on:click={updateScreen}>
@@ -306,9 +325,29 @@
         </div>
     {/if}
 
-    {#if enablePreview && (!isCombined || showMore)}
+    {#if enablePreview && (!isPresenting || showMore)}
         <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
             <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
+        </div>
+    {/if}
+
+    {#if isPresenting && !showMore}
+        <OnScreenItems />
+    {/if}
+
+    {#if showControls}
+        <div class="section">
+            {#if hasVideo}
+                <MediaControls currentOutput={currentBgOutput} outputId={backgroundOutputId} />
+            {/if}
+            {#if hasAudio}
+                <Audio />
+            {/if}
+            {#if timer?.timer}
+                <NextTimer {currentOutput} {timer} />
+            {:else if $activeTimers.length}
+                <TimerControls />
+            {/if}
         </div>
     {/if}
 
@@ -360,6 +399,13 @@
         background-color: var(--primary-darker);
     }
 
+    .main.combined.isColumn {
+        flex: 0 0 44%;
+        min-width: 0;
+        max-height: none;
+        border-inline-start: 1px solid var(--primary-lighter);
+    }
+
     .combined .screen {
         display: flex;
         gap: 10px;
@@ -369,6 +415,33 @@
         flex: 1.15;
         min-width: 0;
         align-self: flex-start;
+    }
+    .combined .liveButtons {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+
+        /* in reach when all of the outputs are shown */
+        position: sticky;
+        top: 10px;
+        max-height: 160px;
+    }
+
+    .combined .screen.isLarge {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .combined .isLarge .top {
+        flex: none;
+        width: 100%;
+    }
+    /* always in reach, also when all of the outputs are shown */
+    .combined .isLarge .liveButtons {
+        flex: none;
+        top: auto;
+        bottom: 0;
+        z-index: 11;
+        background-color: var(--primary-darker);
     }
 
     .update {

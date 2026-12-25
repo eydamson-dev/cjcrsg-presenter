@@ -13,7 +13,6 @@
     export let layoutSlides: SlideData[]
     export let liveSlides: (LiveSlide | undefined)[]
     export let liveIndex: number
-    export let nextIndex: number
     export let isLocked = false
     export let size = 2
 
@@ -34,11 +33,10 @@
     {#each layoutSlides as layoutSlide, index}
         {@const slide = currentShow.slides?.[layoutSlide.id]}
         {@const isLive = index === liveIndex}
-        {@const isNext = index === nextIndex && !isLive}
         {@const live = liveSlides[index]}
 
         {#if slide}
-            <div class="thumbnail" class:isLive class:isNext class:disabled={layoutSlide.disabled} style="width: calc({100 / columns}% - {(8 * (columns - 1)) / columns}px);" data-live-index={index}>
+            <div class="thumbnail" class:isLive class:disabled={layoutSlide.disabled} style="width: calc({100 / columns}% - {(8 * (columns - 1)) / columns}px);" data-live-index={index}>
                 <Slide {showId} {slide} show={currentShow} {layoutSlides} {layoutSlide} {index} color={layoutSlide.color || null} output={live ? { ...live, color: "" } : null} active={isLive} endIndex={endIndex < 0 ? null : endIndex} columns={1} icons noQuickEdit centerPreview on:click={(event) => dispatch("play", { event, index })} />
 
                 <button class="label" title={getName(layoutSlide.id, index)} tabindex="-1" on:click={(event) => dispatch("play", { event, index })}>
@@ -48,8 +46,6 @@
                         {#if isLive}
                             <T id="present.on_screen" />
                             {#if live && live.maxLines > 1}{live.line + 1}/{live.maxLines}{/if}
-                        {:else if isNext}
-                            <T id="media.next" />
                         {/if}
                     </span>
                 </button>
@@ -77,9 +73,6 @@
     }
     .thumbnail:hover {
         --border: var(--primary-lighter);
-    }
-    .thumbnail.isNext {
-        --border: var(--secondary);
     }
     .thumbnail.isLive {
         --border: var(--live);

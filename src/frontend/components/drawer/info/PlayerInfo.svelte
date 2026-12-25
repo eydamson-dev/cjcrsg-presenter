@@ -15,7 +15,7 @@
 
     export let optionsOpen: boolean
 
-    $: active = $drawerTabsData.media?.openedSubSubTab?.online || "website"
+    $: active = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
 
     $: info = [
         { label: "info.likes", value: $photoApiCredits.likes },

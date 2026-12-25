@@ -7,12 +7,14 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { clearAll, restoreOutput } from "../output/clear"
 
+    export let inOneRow = false
+
     $: outputIds = getActiveOutputs($outputs, true, true, true)
 
     $: hasNextItem = ($activeShow?.index ?? -1) + 1 < ($projects[$activeProject || ""]?.shows?.length || 0)
     $: canGoNext = [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
     // without any slide on screen, "Back" would show the last one
-    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || $outputSlideCache[id]?.id === $activeShow?.id)
+    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
 
     $: isCleared = isOutCleared(null, $outputs) && !Object.values($playingAudio).some((a) => !a.isMic) && !$playingMetronome
     $: if (!isCleared) outputCache.set(null)
@@ -29,8 +31,8 @@
     onDestroy(() => restoreTimeout && clearTimeout(restoreTimeout))
 </script>
 
-<div class="buttons">
-    <MaterialButton variant="contained" style="flex: 1;min-height: 56px;font-size: 1.15em;font-weight: bold;" title="preview._next_slide [Arrow Right]" disabled={$outLocked || !canGoNext} on:click={() => OutputHelper.advanceOutputs("next")}>
+<div class="buttons" class:inOneRow>
+    <MaterialButton variant="contained" style="flex: 1;min-height: {inOneRow ? 46 : 56}px;font-size: 1.15em;font-weight: bold;" title="preview._next_slide [Arrow Right]" disabled={$outLocked || !canGoNext} on:click={() => OutputHelper.advanceOutputs("next")}>
         <span><T id="media.next" /> ›</span>
     </MaterialButton>
 
@@ -64,5 +66,17 @@
     .row {
         display: flex;
         gap: 6px;
+    }
+
+    /* Back, Next, Clear */
+    .inOneRow {
+        display: grid;
+        grid-template-columns: 1fr 1.7fr 1fr;
+    }
+    .inOneRow .row {
+        display: contents;
+    }
+    .inOneRow .row > :global(:first-child) {
+        order: -1;
     }
 </style>

@@ -2,7 +2,6 @@
     import { activeEdit, activeShow, cachedShowsData, outputs, outputSlideCache, showsCache, special } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import { getActiveOutputs } from "../helpers/output"
-    import { OutputHelper } from "../helpers/OutputHelper"
     import { getCachedShow } from "../helpers/show"
     import T from "../helpers/T.svelte"
     import DropArea from "../system/DropArea.svelte"
@@ -23,12 +22,6 @@
     $: liveSlides = getLiveSlides(outputIds, { outputs: $outputs, cleared: $outputSlideCache }, { showId, layoutId })
     $: liveIndex = liveSlides.findIndex((a) => a && !a.cached)
 
-    $: nextIndex = [layoutSlides, $outputSlideCache] && getNextIndex(getActiveOutputs($outputs, true, true, true)[0], showId, layoutId)
-    function getNextIndex(outputId: string, currentShowId: string, currentLayoutId: string) {
-        const upcoming = OutputHelper.getUpcoming(outputId)
-        return upcoming?.id === currentShowId && upcoming.layout === currentLayoutId ? (upcoming.index ?? -1) : -1
-    }
-
     // SIZE
 
     const SIZES = {
@@ -37,6 +30,10 @@
     }
     $: sizes = isSong ? SIZES.song : SIZES.slides
     $: size = Math.max(sizes.min, Math.min(sizes.max, Number($special[sizes.key]) || sizes.default))
+
+    // no room for the slider next to the text
+    let width = 0
+    $: isNarrow = width > 0 && width < 330
 
     function setSize(newSize: number) {
         newSize = Math.max(sizes.min, Math.min(sizes.max, newSize))
@@ -87,17 +84,19 @@
     const profile = getAccess("shows")
     $: isLocked = currentShow?.locked || profile.global === "read" || profile[currentShow?.category || ""] === "read"
 
-    $: slidesData = { showId, currentShow, layoutSlides, liveSlides, liveIndex, nextIndex, isLocked, size }
+    $: slidesData = { showId, currentShow, layoutSlides, liveSlides, liveIndex, isLocked, size }
 </script>
 
-<div class="panel" role="none" on:wheel={wheel} on:mousedown={stopEditing}>
+<div class="panel" role="none" bind:clientWidth={width} on:wheel={wheel} on:mousedown={stopEditing}>
     <div class="header">
         <span class="title"><T id={isSong ? "present.click_words" : "present.click_slide"} /></span>
 
         {#if layoutSlides.length}
             <div class="size">
                 <button disabled={size <= sizes.min} aria-label="-" on:click={() => setSize(size - 1)}>−</button>
-                <input type="range" min={sizes.min} max={sizes.max} step="1" value={size} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
+                {#if !isNarrow}
+                    <input type="range" min={sizes.min} max={sizes.max} step="1" value={size} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
+                {/if}
                 <button disabled={size >= sizes.max} aria-label="+" on:click={() => setSize(size + 1)}>+</button>
             </div>
         {/if}

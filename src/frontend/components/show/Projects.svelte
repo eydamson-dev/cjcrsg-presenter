@@ -4,7 +4,7 @@
     import { Main } from "../../../types/IPC/Main"
     import type { Project, Tree } from "../../../types/Projects"
     import { sendMain } from "../../IPC/main"
-    import { activePopup, activeProject, activeRename, contentProviderData, dictionary, drawer, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, projects, projectTemplates, projectView, providerConnections, showRecentlyUsedProjects, sorted, special } from "../../stores"
+    import { activePopup, activeProject, activeRename, activeShow, contentProviderData, dictionary, drawer, editingProjectTemplate, focusMode, folders, openedFolders, pcoPlansWithUpdates, projects, projectTemplates, projectView, providerConnections, showRecentlyUsedProjects, sorted, special } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { exportProject } from "../export/project"
@@ -12,7 +12,7 @@
     import { clone, keysToID, removeDuplicateValues, sortByName } from "../helpers/array"
     import { duplicateShow } from "../helpers/clipboard"
     import { history } from "../helpers/history"
-    import { getDefaultProjectName, getProjectName, projectReplacers } from "../helpers/historyHelpers"
+    import { getProjectName, projectReplacers } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
     import { checkInput } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
@@ -98,7 +98,13 @@
     function createProject(folder = false) {
         let parent = interactedFolder || ($folders[currentProject?.parent || ""] ? currentProject?.parent || "/" : "/")
         if (profile[parent] === "none" || tree.find((a) => a.id === parent)?.readOnly) parent = "/"
-        history({ id: "UPDATE", newData: { replace: { parent } }, location: { page: "show", id: `project${folder ? "_folder" : ""}` } })
+        // it gets a name, so open it right away to add items
+        if (!folder) {
+            projectView.set(false)
+            activeShow.set(null)
+        }
+
+        history({ id: "UPDATE", newData: { replace: { parent, ...(folder ? {} : { name: getProjectName(parent) }) } }, location: { page: "show", id: `project${folder ? "_folder" : ""}` } })
     }
 
     function createProjectTemplate() {
@@ -303,16 +309,16 @@
 
     // options
 
-    function updateSpecial(value: any, key: string, allowEmpty = false) {
+    function updateSpecial(value: any, key: string) {
         special.update((a) => {
-            if (!allowEmpty && !value) delete a[key]
+            if (!value) delete a[key]
             else a[key] = value
 
             return a
         })
     }
 
-    $: projectName = $special.default_project_name ?? getDefaultProjectName()
+    $: projectName = $special.default_project_name || ""
 
     let projectReplacerTitle = getReplacerTitle()
     function getReplacerTitle() {
@@ -383,14 +389,14 @@
                     {#if recentlyUsedList.length}
                         <p style="margin-left: 42px;font-style: italic;opacity: 0.7;font-size: 1.08em;"><T id="info.recently_used" /></p>
                     {:else}
-                        <p style="max-width: 80%;font-size: 1.08em;display: flex;align-items: center;gap: 8px;">
+                        <p class="serviceName">
                             {#if currentProjectPcoFolderId}
                                 {@const hasUpdates = $pcoPlansWithUpdates.includes($activeProject || "")}
                                 <Icon id={hasUpdates ? "cloud_download" : "cloud"} title={hasUpdates ? "Changes available" : "Planning Center"} size={0.9} white />
                             {/if}
 
                             {#if currentProject?.name}
-                                {currentProject.name}
+                                <span class="text">{currentProject.name}</span>
                             {:else}
                                 <span style="opacity: 0.5;font-style: italic;"><T id="main.unnamed" /></span>
                             {/if}
@@ -528,7 +534,7 @@
         <ProjectContentList tree={[]} on:scrollElem={(e) => (contentScrollElem = e.detail)} isTemplate />
     {:else if !projectActive && showProjectsOptions}
         <div class="options">
-            <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} defaultValue={getDefaultProjectName()} on:change={(e) => updateSpecial(e.detail, "default_project_name", true)} />
+            <MaterialTextInput label="settings.default_project_name<span style='opacity: 0.5;padding-left: 8px;font-size: 0.8em;color: var(--text);'>{getProjectName('', $special)}</span>" title={projectReplacerTitle} value={projectName} placeholder={getProjectName("", $special)} defaultValue="" on:change={(e) => updateSpecial(e.detail, "default_project_name")} />
             <MaterialToggleSwitch label="settings.startup_projects_list" checked={$special.startupProjectsList} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "startupProjectsList")} />
         </div>
     {:else if !projectActive}
@@ -549,10 +555,6 @@
 
             {#if addMenuOpen}
                 <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-                    <MaterialButton variant="outlined" icon="project" title="<b>new.project</b><br>tooltip.project" on:click={() => createProject()}>
-                        <T id="formats.project" />
-                    </MaterialButton>
-
                     <MaterialButton variant="outlined" icon="folder" title="new.folder" on:click={() => createProject(true)} white>
                         <T id="media.folder_type" />
                     </MaterialButton>
@@ -580,10 +582,13 @@
                 </div>
             {/if}
 
-            <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-                <MaterialButton class="addButton" title={addMenuOpen ? "actions.close" : "context.addToProject"} style="width: 50px;height: 50px;" on:click={() => (addMenuOpen = !addMenuOpen)} on:dblclick={() => (addMenuOpen ? null : createProject())}>
-                    <Icon id="add" size={1.5} style={addMenuOpen ? "transform: rotate(135deg);" : ""} white />
+            <!-- one press for what is needed every week -->
+            <FloatingInputs gradient>
+                <MaterialButton id="newService" icon="add" title="tooltip.project" style="height: 40px;" on:click={() => createProject()}>
+                    <T id="new.project" />
                 </MaterialButton>
+                <div class="divider" />
+                <MaterialButton class="addButton" icon={addMenuOpen ? "close" : "more"} title={addMenuOpen ? "actions.close" : "create_show.more_options"} style="height: 40px;padding: 0 10px;" on:click={() => (addMenuOpen = !addMenuOpen)} white />
             </FloatingInputs>
         </div>
 
@@ -647,7 +652,7 @@
         border-bottom-left-radius: 10px;
         border-bottom-right-radius: 10px;
 
-        background-color: rgb(0 0 10 / 0.3);
+        background-color: var(--primary-darkest);
 
         z-index: 200;
         transition: box-shadow 0.2s ease;
@@ -665,6 +670,27 @@
     /* allow scroll up to work while dragging */
     .tabs .header.passThrough {
         pointer-events: none;
+    }
+
+    /* between the back and menu buttons */
+    .serviceName {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: calc(100% - 50px);
+        font-size: 1.08em;
+    }
+    @media screen and (max-width: 1150px) {
+        /* the date at the end should fit */
+        .serviceName {
+            max-width: calc(100% - 36px);
+            font-size: 0.88em;
+        }
+    }
+    .serviceName .text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .header .left,

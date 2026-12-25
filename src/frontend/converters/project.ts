@@ -150,9 +150,7 @@ export function addToProject(type: ShowType | null, filePaths: string[]) {
 
     const newProjectItems = filePaths.map((filePath) => {
         const name: string = getFileName(filePath)
-        if (!type) type = getMediaType(getExtension(filePath))
-
-        return { name: removeExtension(name), id: filePath, type }
+        return { name: removeExtension(name), id: filePath, type: type || getMediaType(getExtension(filePath)) }
     })
 
     const project = { key: "shows", data: [...projectShows, ...newProjectItems] }

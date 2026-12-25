@@ -8,6 +8,7 @@
     import T from "../helpers/T.svelte"
     import SelectElem from "../system/SelectElem.svelte"
     import { getSlideLines } from "./slideLines"
+    import { getShortNames } from "./partNames"
     import type { LiveSlide } from "./liveSlides"
 
     export let showId: string
@@ -15,7 +16,6 @@
     export let layoutSlides: SlideData[]
     export let liveSlides: (LiveSlide | undefined)[]
     export let liveIndex: number
-    export let nextIndex: number
     export let isLocked = false
     export let size = 2
 
@@ -56,6 +56,8 @@
         return { name: name === "." || name === "—" ? "" : name, color: group?.color || slide.color || data.color || "", rows: [] }
     }
 
+    $: shortNames = getShortNames(parts.map((part) => part.name))
+
     $: shiftRange = layoutSlides.map((_, index) => ({ index, showId }))
 
     const FONT_SIZES = [0.8, 0.92, 1.1, 1.35, 1.7]
@@ -64,14 +66,12 @@
 <div class="lyrics" style="font-size: {FONT_SIZES[size - 1]}em;">
     {#each parts as part}
         <div class="part" style="--color: {part.color || 'var(--primary-lighter)'};">
-            <p class="name" title={part.name}>{part.name}</p>
-
             <div class="rows">
-                {#each part.rows as { index, slide, data, words }}
+                {#each part.rows as { index, slide, data, words }, i}
                     {@const isLive = index === liveIndex}
                     {@const live = liveSlides[index]}
 
-                    <div class="row context #{isLocked || isSlideLocked(showId, data.id, currentShow) ? 'default' : slide.group === null ? 'slideChild' : 'slide'}" class:isLive class:isNext={index === nextIndex && !isLive} class:disabled={data.disabled} data-live-index={index} role="none" on:click={(event) => dispatch("play", { event, index })}>
+                    <div class="row context #{isLocked || isSlideLocked(showId, data.id, currentShow) ? 'default' : slide.group === null ? 'slideChild' : 'slide'}" class:isLive class:disabled={data.disabled} data-live-index={index} role="none" on:click={(event) => dispatch("play", { event, index })}>
                         <SelectElem id="slide" data={{ index, showId }} draggable={!isLocked} {shiftRange} selectable={!isLocked} trigger="column">
                             <div class="content">
                                 <div class="words">
@@ -86,8 +86,9 @@
                                         <T id="present.on_screen" />
                                         {#if live && live.maxLines > 1}{live.line + 1}/{live.maxLines}{/if}
                                     </span>
-                                {:else if index === nextIndex}
-                                    <span class="state"><T id="media.next" /></span>
+                                {/if}
+                                {#if i === 0 && part.name}
+                                    <span class="name" data-title={part.name}>{shortNames[part.name]}</span>
                                 {/if}
                             </div>
                         </SelectElem>
@@ -108,16 +109,18 @@
 
     .part {
         display: flex;
+        padding-inline-start: 6px;
         border-inline-start: 4px solid var(--color);
     }
 
     .name {
-        width: 6em;
         flex-shrink: 0;
-        padding: 6px 6px 0 9px;
+        padding: 1px 6px;
 
-        font-size: 0.9em;
-        font-weight: 600;
+        font-size: max(0.7rem, 0.75em);
+        font-weight: bold;
+        border: 1px solid var(--color);
+        border-radius: 4px;
         /* readable in both the dark and the light theme */
         color: color-mix(in srgb, var(--color) 60%, var(--text));
     }
@@ -138,10 +141,6 @@
         cursor: pointer;
     }
     .row:hover {
-        background-color: var(--primary-darkest);
-    }
-    .row.isNext {
-        box-shadow: inset 0 0 0 2px var(--secondary);
         background-color: var(--primary-darkest);
     }
     .row.isLive {
@@ -174,6 +173,10 @@
     }
     .isLive .words {
         font-weight: 600;
+    }
+    .isLive .name {
+        color: white;
+        border-color: white;
     }
     .noWords {
         opacity: 0.5;

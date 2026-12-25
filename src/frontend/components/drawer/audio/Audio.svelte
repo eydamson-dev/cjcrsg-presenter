@@ -8,6 +8,7 @@
     import { addProjectItem } from "../../../converters/project"
     import { activePlaylist, activePopup, activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media, outLocked, selectAllAudio, selected } from "../../../stores"
     import { translateText } from "../../../utils/language"
+    import { getAccess } from "../../../utils/profile"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
@@ -18,6 +19,8 @@
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
+    import { addDrawerTabFolder } from "../../service/addFiles"
+    import EmptyDrawer from "../EmptyDrawer.svelte"
     import Center from "../../system/Center.svelte"
     import DropArea from "../../system/DropArea.svelte"
     import AudioStreams from "../live/AudioStreams.svelte"
@@ -380,6 +383,8 @@
                     {/each}
                 {/key}
             {/key}
+        {:else if active === "all" && !searchValue}
+            <EmptyDrawer title="audio.empty" tip="audio.empty_tip" button="new.system_folder" disabled={getAccess("audio").global === "read"} on:click={() => addDrawerTabFolder("audio")} />
         {:else}
             <Center style="opacity: 0.2;">
                 <Icon id="noAudio" size={5} white />

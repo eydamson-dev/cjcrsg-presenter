@@ -36,7 +36,7 @@ export const guideSteps = [
     {
         title: "guide_title.projects",
         description: "guide_description.project_create",
-        query: "#projectsArea .addButton",
+        query: "#newService",
         pre: () => {
             activeProject.set(null)
             projectView.set(true)

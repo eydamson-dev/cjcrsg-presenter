@@ -6,7 +6,8 @@
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
     import Button from "../../inputs/Button.svelte"
-
+    import AddToService from "../../service/AddToService.svelte"
+    import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
 
     export let path: string
@@ -18,6 +19,9 @@
 
     $: audioKey = playlist && index > -1 ? AudioPlayer.getKey(path, index) : path
     $: outline = !!$playingAudio[audioKey] && (!$activePlaylist || $activePlaylist?.index === index)
+
+    // the songs of a playlist belong to the playlist
+    $: canAdd = $canAddToService && !playlist
 </script>
 
 <SelectElem id="audio" data={{ path, name, index }} {fileOver} borders={playlist ? "edges" : "all"} trigger={playlist ? "column" : null} draggable>
@@ -48,7 +52,7 @@
             {/await}
             <p>{name.slice(0, name.lastIndexOf("."))}</p>
         </span>
-        <span style="opacity: 0.8;">
+        <span style="opacity: 0.8;{canAdd ? 'padding-inline-end: 34px;' : ''}">
             {#await AudioPlayer.getDuration(path)}
                 <p>00:00</p>
             {:then duration}
@@ -56,6 +60,10 @@
             {/await}
         </span>
     </Button>
+
+    {#if canAdd}
+        <AddToService item={{ id: path, name, type: "audio" }} />
+    {/if}
 </SelectElem>
 
 <style>

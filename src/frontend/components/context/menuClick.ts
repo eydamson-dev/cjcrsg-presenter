@@ -1317,7 +1317,7 @@ const clickActions = {
             activePage.set("edit")
         } else if (obj.sel.id === "player") {
             const id = obj.sel.data[0]
-            const onlineTab = get(drawerTabsData).media?.openedSubSubTab?.online || "website"
+            const onlineTab = get(drawerTabsData).media?.openedSubSubTab?.online || "youtube"
             popupData.set({ active: onlineTab, id })
             activePopup.set("create_online")
         } else if (obj.sel.id === "audio") {

@@ -35,7 +35,7 @@
         setTimeout(() => {
             width = $resized[id] ?? defaultWidth
             // reset to default if closed on startup
-            if (["leftPanel", "rightPanel", "rightPanelPresent"].includes(id) && width <= handleWidth) width = defaultWidth
+            if (["leftPanel", "rightPanel", "rightPanelPresent", "rightPanelColumns"].includes(id) && width <= handleWidth) width = defaultWidth
             loaded = true
         }, 2000)
     })

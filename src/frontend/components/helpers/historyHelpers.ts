@@ -3,7 +3,7 @@ import { uid } from "uid"
 import { REMOTE } from "../../../types/Channels"
 import type { DrawerTabIds } from "../../../types/Tabs"
 import { ShowObj } from "../../classes/Show"
-import { actions, activeDrawerTab, activeEdit, activeProject, activeRename, activeShow, activeStage, activeTagFilter, audioPlaylists, currentOutputSettings, drawerTabsData, editingProjectTemplate, effects, events, focusMode, folders, globalTags, groups, interactions, notFound, openedFolders, overlays, playerVideos, profiles, projects, projectTemplates, projectView, scenes, shows, showsCache, special, stageShows, styles, theme, themes } from "../../stores"
+import { actions, activeDrawerTab, activeEdit, activeProject, activeRename, activeShow, activeStage, activeTagFilter, audioPlaylists, currentOutputSettings, drawerTabsData, editingProjectTemplate, effects, events, focusMode, folders, globalTags, groups, interactions, language, notFound, openedFolders, overlays, playerVideos, profiles, projects, projectTemplates, projectView, scenes, shows, showsCache, special, stageShows, styles, theme, themes } from "../../stores"
 import { translateText } from "../../utils/language"
 import { preserveProviderPlaceholders } from "../../utils/providerItemLinks"
 import { updateThemeValues } from "../../utils/updateSettings"
@@ -11,6 +11,7 @@ import { EMPTY_CATEGORY, EMPTY_EFFECT, EMPTY_EVENT, EMPTY_LAYOUT, EMPTY_PLAYER_V
 import { getWeekNumber } from "../drawer/calendar/calendar"
 import { audioFolders, categories, mediaFolders, outputs, overlayCategories, templateCategories, templates } from "./../../stores"
 import { clone, keysToID, sortByName } from "./array"
+import { suggestServiceName } from "../service/serviceName"
 import { addToPos } from "./mover"
 import { isOutCleared } from "./output"
 import { saveTextCache } from "./setShow"
@@ -729,7 +730,18 @@ export function getDefaultProjectName() {
     }
 }
 export function getProjectName(parentFolder: string = "", updater = get(special)) {
-    const defaultName = updater.default_project_name ?? getDefaultProjectName()
+    // without a name chosen in the options
+    if (updater.default_project_name === undefined) {
+        const services = Object.values(get(projects)).filter((project) => !project.deleted)
+        return suggestServiceName(
+            translateText("start.sunday_service"),
+            services.map((project) => project.name),
+            new Date(),
+            get(language)
+        )
+    }
+
+    const defaultName = updater.default_project_name
     let date = new Date()
 
     // use Dnum date if it exists

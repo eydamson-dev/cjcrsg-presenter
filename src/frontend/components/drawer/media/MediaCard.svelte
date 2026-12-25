@@ -12,6 +12,8 @@
     import { findMatchingOut, getAllActiveOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
+    import AddToService from "../../service/AddToService.svelte"
+    import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
     import MediaLoader from "./MediaLoader.svelte"
@@ -148,11 +150,12 @@
         }
     }
 
+    $: mediaType = getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length))
     function dblclick(e: any) {
         if (e.ctrlKey || e.metaKey || iconClicked) return
 
         // add to project
-        const data = { id: path, name, type: getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length)) }
+        const data = { id: path, name, type: mediaType }
         addProjectItem(data)
     }
 
@@ -287,6 +290,10 @@
             </div>
         {/if}
     </Card>
+
+    {#if $canAddToService}
+        <AddToService item={{ id: path, name, type: mediaType }} isCard />
+    {/if}
 </SelectElem>
 
 <style>
