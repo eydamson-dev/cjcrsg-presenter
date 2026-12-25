@@ -176,7 +176,9 @@
         "sunday_service": "Sunday service",
         "create_service": "Create service",
         "open_service": "or open one from the list on the left",
-        "add_items": "Press + next to a song or presentation in the library to add it to this service, or make a new one."
+        "add_items": "Press + next to a song or presentation in the library to add it to this service, or make a new one.",
+        "from_library": "From the library",
+        "add_to_service": "Add to service"
     },
     "present": {
         "on_screen_now": "On screen now",
@@ -260,7 +262,10 @@
         "pick_slide": "Pick a slide to edit",
         "pick_slide_tip": "This does not change the screen",
         "used_elsewhere": "This is open on another computer right now.",
-        "edit_anyway": "Edit anyway"
+        "edit_anyway": "Edit anyway",
+        "empty_slide": "This slide is empty",
+        "also_on_screen": "Also on screen",
+        "take_off": "Take this off the screen"
     },
     "clear": {
         "general": "Clear",
@@ -1595,7 +1600,8 @@
         "auto": "Auto",
         "section_trigger_action": "Trigger action when navigating presentation to a section",
         "rss": "RSS",
-        "txt": "TXT"
+        "txt": "TXT",
+        "advanced": "Advanced"
     },
     "gpu": {
         "no_acceleration": "Graphics acceleration is unavailable",
@@ -1950,5 +1956,12 @@
         "confidence_highest": "If confident",
         "confidence_high": "If high confidence",
         "confidence_medium": "If medium confidence"
+    },
+    "drawer": {
+        "more": "More…",
+        "fewer": "Less",
+        "more_tabs": "Templates, calendar and functions",
+        "fewer_tabs": "Show fewer tabs",
+        "close_tip": "Close this and get more room"
     }
 }
