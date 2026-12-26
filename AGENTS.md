@@ -59,7 +59,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 ## Sessions and unfinished work
 
 The unfinished work is the `## Unfinished` list in the owner's Engineering vault, note `Projects/CJCRSG-Presenter.md`. In
-Claude Code, the scripts in `.claude/hooks/` show it at the start and give a reminder at 200,000 tokens.
+Claude Code, the scripts in `.claude/hooks/` show it at the start and after a summary, and give a
+reminder at 200,000 tokens. `autoCompactWindow` in `.claude/settings.json` makes the summary come at about 247,000.
 
 - "Continue" means: pick up the unfinished work. If the list is empty, look for uncommitted changes, branches and open
   pull requests, say what you found, and ask.
@@ -69,6 +70,15 @@ Claude Code, the scripts in `.claude/hooks/` show it at the start and give a rem
 - At the reminder, finish the step. If only a little is left, finish it here. Else update the list and offer a new session.
 - Offer a new session when the owner changes the topic. Split big work into steps that each fit in one session.
 - Read only the parts of files you need. Send long output to a file and read only the failures.
+
+When the owner is away and asked to finish the job:
+
+- At the reminder with work left: commit, update the list, start the next session yourself with `start_session`, and stop.
+  Use the same folder and branch. In its task, name the item and say that the owner is away and these rules apply. It may
+  start the one after it. If the start is refused, or there is no `start_session`, keep working in this session.
+- Give each big step to one subagent, with the model and effort that fit it: a cheaper model and low effort for simple
+  steps, the main model for design and hard bugs. Do small steps yourself. Only the main session writes the list.
+- Explore and Plan subagents do not get this file. Put the rules they need in their task.
 
 ## Checks
 

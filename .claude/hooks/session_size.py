@@ -85,9 +85,11 @@ def main():
     text = (
         f"This conversation is now about {size // 1000},000 tokens (limit {LIMIT // 1000},000). Finish the step you are on."
         " If only a little work is left, finish it here. Otherwise update the \"## Unfinished\" list in"
-        f" {NOTE}, tell the user the conversation is getting long, and offer to continue in a new session"
-        " (with start_session where you have it; else ask them to open one and say \"continue\")."
-        " If the user is away, update the list and keep working."
+        f" {NOTE}. Then, if the user is here: tell them the conversation is getting long, and offer to continue in a new"
+        " session (with start_session where you have it; else ask them to open one and say \"continue\")."
+        " If the user is away and asked you to finish the job: commit your work, start the next session yourself with"
+        " start_session, as \"Sessions and unfinished work\" in AGENTS.md says, and stop here. Without start_session, or if"
+        " the start is refused, keep working."
     )
     print(json.dumps({"hookSpecificOutput": {"hookEventName": data["hook_event_name"], "additionalContext": text}}))
 
