@@ -56,6 +56,20 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
   changing the Present page, the library or the service list.
 - No usage statistics. Do not bring back `utils/analytics.ts` when merging from FreeShow.
 
+## Sessions and unfinished work
+
+The unfinished work is the `## Unfinished` list in the owner's Engineering vault, note `Projects/CJCRSG-Presenter.md`. In
+Claude Code on the owner's computer, scripts show it at the start and give a reminder at 200,000 tokens.
+
+- "Continue" means: pick up the unfinished work. If the list is empty, look for uncommitted changes, branches and open
+  pull requests, say what you found, and ask.
+- Update the item after each finished step, after a decision that matters later, and before you stop with work left. Write
+  the goal, what is done, the owner's decisions in their own words, what failed, the next step, the branch and files. Keep
+  the list under one page. Never remove an item of other work: only when it is done or the owner drops it.
+- At the reminder, finish the step. If only a little is left, finish it here. Else update the list and offer a new session.
+- Offer a new session when the owner changes the topic. Split big work into steps that each fit in one session.
+- Read only the parts of files you need. Send long output to a file and read only the failures.
+
 ## Checks
 
 ```bash
