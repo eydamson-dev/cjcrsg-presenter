@@ -32,8 +32,11 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
 | Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
+| Slide drawing area, text style tools | `components/edit/editors/SlideEditor.svelte`, `components/edit/tools/BoxStyle.svelte`, `components/edit/scripts/textStyle.ts` |
 | Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |
 | Right-click menus | `components/context/` |
+| Keyboard shortcuts | `utils/shortcuts.ts` |
+| Guided tour | `components/guide/` |
 | Buttons and fields to reuse | `components/inputs/Material*.svelte` |
 | Icons | `values/icons.ts`, `values/customIcons.ts` |
 | Settings pages | `components/settings/tabs/` |
@@ -52,6 +55,20 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 - The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before
   changing the Present page, the library or the service list.
 - No usage statistics. Do not bring back `utils/analytics.ts` when merging from FreeShow.
+
+## Sessions and unfinished work
+
+The unfinished work is the `## Unfinished` list in the owner's Engineering vault, note `Projects/CJCRSG-Presenter.md`. In
+Claude Code, the scripts in `.claude/hooks/` show it at the start and give a reminder at 200,000 tokens.
+
+- "Continue" means: pick up the unfinished work. If the list is empty, look for uncommitted changes, branches and open
+  pull requests, say what you found, and ask.
+- Update the item after each finished step, after a decision that matters later, and before you stop with work left. Write
+  the goal, what is done, the owner's decisions in their own words, what failed, the next step, the branch and files. Keep
+  the list under one page. Never remove an item of other work: only when it is done or the owner drops it.
+- At the reminder, finish the step. If only a little is left, finish it here. Else update the list and offer a new session.
+- Offer a new session when the owner changes the topic. Split big work into steps that each fit in one session.
+- Read only the parts of files you need. Send long output to a file and read only the failures.
 
 ## Checks
 
