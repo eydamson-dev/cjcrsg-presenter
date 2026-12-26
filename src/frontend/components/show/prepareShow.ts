@@ -11,15 +11,13 @@ export function fixBrokenMedia(showId: string) {
     const show = get(showsCache)[showId]
     if (!show) return
 
-    showsCache.update((a) => {
-        Object.values(a[showId]?.layouts || {}).forEach((layout) => {
-            if (!Array.isArray(layout.slides)) return
-            layout.slides.forEach((slide) => {
-                if (slide?.background && !show.media[slide.background]) delete slide.background
-            })
-        })
-        return a
-    })
+    const slides = Object.values(show.layouts || {}).flatMap((layout) => (Array.isArray(layout.slides) ? layout.slides : []))
+    const broken = slides.filter((slide) => slide?.background && !show.media[slide.background])
+    // this runs while the page is drawn: a change that changes nothing would leave the right side half updated (Svelte 3)
+    if (!broken.length) return
+
+    broken.forEach((slide) => delete slide.background)
+    showsCache.update((a) => a)
 }
 
 /** Changes when slides are added, or when a slide or group gets another template. */
