@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activePopup, dictionary } from "../../stores"
+    import { activePopup, dictionary, theme, themes } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { darkenBrightColor, getContrast } from "../helpers/color"
     import Icon from "../helpers/Icon.svelte"
     import type { EditButton } from "./editButtons"
 
@@ -12,6 +13,9 @@
     export let opened = ""
     /** the buttons with something that is changed */
     export let used: { [id: string]: boolean } = {}
+
+    // the light colors of some sections can't be seen on a light background (dark text means a light theme, as in "Icon")
+    $: isLightTheme = getContrast($themes[$theme]?.colors?.text || "#ffffff") === "#FFFFFF"
 
     let row: HTMLElement | undefined
     const getWindow = () => row?.nextElementSibling as HTMLElement | null
@@ -81,7 +85,7 @@
 <div class="toolButtons" role="none" bind:this={row} on:mousedown|preventDefault>
     {#each buttons as { id, name, icon, iconWhenSmall, color } (id)}
         <button type="button" class:opened={opened === id} class:used={used[id]} class:iconWhenSmall data-title={translateText(name, $dictionary)} aria-expanded={opened === id} on:click={() => (opened = opened === id ? "" : id)}>
-            {#if icon}<Icon id={icon} size={0.9} style={color ? `fill: ${color};` : ""} white />{/if}
+            {#if icon}<Icon id={icon} size={0.9} style={color ? `fill: ${isLightTheme ? darkenBrightColor(color) : color};` : ""} white />{/if}
             <span class="name">{translateText(name, $dictionary)}</span>
         </button>
     {/each}

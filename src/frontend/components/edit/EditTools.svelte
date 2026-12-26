@@ -280,6 +280,21 @@
         // the values are in the same order as the items
         const itemIndexes = embedded && !$activeEdit.items.length && isTextItem(item!) ? allSlideItems.map((_, i) => i).filter((i) => isTextItem(allSlideItems[i])) : $activeEdit.items
 
+        // one step to undo: the items are replaced with all of their reset values at once
+        if (embedded) {
+            const indexes: number[] = itemIndexes.length ? itemIndexes : allSlideItems.map((_, i) => i)
+            const resetKeys = item?.[item.type || ""] ? [item.type!] : ["textFit", "specialStyle", "scrolling"]
+            const values = indexes.map((i) => {
+                const newItem: any = clone(allSlideItems[i])
+                newItem.lines?.forEach((line: Line) => line.text?.forEach((text) => (text.style = "")))
+                resetKeys.forEach((key) => delete newItem[key])
+                delete newItem.autoFontSize
+                return newItem
+            })
+            history({ id: "setItems", newData: { style: { values } }, location: { page: "edit", show: $activeShow!, slide: slideId, items: indexes } })
+            return
+        }
+
         let values: any = []
         items.forEach((item) => {
             if (item.lines) {
