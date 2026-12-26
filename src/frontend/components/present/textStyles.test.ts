@@ -37,6 +37,15 @@ describe("changing the look of the text", () => {
         expect(getSizes(changeTextItem(getItem(), { key: "font-size", value: 60 }))).toEqual([["60", "60"], ["60"]])
     })
 
+    it("keeps a line through the text when the line under it changes", () => {
+        const item = { ...getItem(), lines: [{ align: "text-align: justify;", text: [{ value: "Word", style: "text-decoration: line-through;" }] }] } as Item
+        const getDecoration = (changed: Item) => changed.lines![0].text[0].style.match(/text-decoration:\s*([^;]*)/)?.[1]
+        const underlined = changeTextItem(item, { key: "text-decoration", value: "underline" })
+        expect(getDecoration(underlined)).toBe("line-through underline")
+        expect(getDecoration(changeTextItem(underlined, { key: "text-decoration", value: "" }))).toBe("line-through")
+        expect(readTextStyles(item).horizontal).toBe("justify")
+    })
+
     it("only changes the selected words", () => {
         const item = changeTextItem(getItem(), { key: "color", value: "#FFD54A" }, [{ start: 0, end: 7 }, {} as any])
         expect(item.lines![0].text.map(({ value }) => value)).toEqual(["Morning", " light ", "is breaking"])

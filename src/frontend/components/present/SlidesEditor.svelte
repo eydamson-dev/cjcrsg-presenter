@@ -3,6 +3,7 @@
     import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
+    import EditTools from "../edit/EditTools.svelte"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
     import { addItem } from "../edit/scripts/itemHelpers"
     import { addStyleString } from "../edit/scripts/textStyle"
@@ -96,7 +97,7 @@
     // move the selected items with the arrow keys
     function keydown(e: KeyboardEvent) {
         if (!e.key.startsWith("Arrow") || !$activeEdit.items.length || isLocked || !slide) return
-        if ((e.target as HTMLElement | null)?.closest?.(".edit, input, textarea, .popup, .drawer")) return
+        if ((e.target as HTMLElement | null)?.closest?.(".edit, input, textarea, .popup, .drawer, .toolWindow")) return
         e.preventDefault()
 
         const key = e.key === "ArrowLeft" || e.key === "ArrowRight" ? "left" : "top"
@@ -166,9 +167,10 @@
         <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => setSlideBackground(showId, ref, e.detail)} on:remove={() => removeSlideBackground(showId, refs, index)} on:color={(e) => setSlideColor(showId, ref.id, e.detail)} />
     {/if}
 
-    <!-- an empty slide has no text to change -->
-    {#if textItems.length}
-        <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
+    {#if slide}
+        <EditTools embedded>
+            <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
+        </EditTools>
     {:else}
         <div class="space" />
     {/if}
@@ -228,6 +230,13 @@
     }
 
     @media screen and (max-width: 1150px) {
+        .add {
+            gap: 4px;
+        }
+        .add :global(button) {
+            padding-inline: 5px !important;
+            font-size: 0.78em;
+        }
         .add :global(button svg) {
             display: none;
         }

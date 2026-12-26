@@ -15,6 +15,7 @@
     import { addFilterString, addStyle, addStyleString, getItemStyleAtPos, getItemText, getLastLineAlign, getLineText, getSavedRange, getSelectionRange, isSelectionBackward, restoreSelection } from "../scripts/textStyle"
     import { itemBoxes, setBoxInputValue } from "../values/boxes"
     import { VideoPlayer } from "../../media/video/videoPlayer"
+    import { isShownAsButtons } from "../../present/editButtons"
     import EditValues from "./EditValues.svelte"
 
     export let id: ItemType
@@ -23,6 +24,11 @@
     export let customLocalFonts: CustomFont[] = []
 
     // -----
+
+    // the Present page has its own note about templates, and should not start typing when something is opened
+    const isPresentPage = isShownAsButtons("text")
+    // undo one kind of change at a time, and not all of them at once
+    const undoStep = (input: { key?: string }) => (isPresentPage ? `_${input.key || ""}` : "")
 
     // selection
     const highlights: Map<string, unknown> | undefined = typeof CSS !== "undefined" ? (CSS as any).highlights : undefined
@@ -46,7 +52,7 @@
         document.addEventListener("selectionchange", selectionChangeListener)
 
         // set focus to textbox if only one without content
-        if (allSlideItems.length === 1 && item && !getItemText(item).length && !$activeEdit.items.length) {
+        if (!isPresentPage && allSlideItems.length === 1 && item && !getItemText(item).length && !$activeEdit.items.length) {
             activeEdit.update((a) => ({ ...(a || {}), items: [0] }))
             const elem = document.querySelector(".editItem")?.querySelector(".edit")
             if (elem) (elem as HTMLElement).focus()
@@ -82,7 +88,8 @@
         if (e?.target?.closest?.(IGNORED_SELECTION_TARGETS)) return
 
         const activeEl = document.activeElement as HTMLElement | null
-        const isFocusedInEdit = !!activeEl?.closest?.(".edit")
+        // the fields in the tools also have the class "edit"
+        const isFocusedInEdit = !!activeEl?.closest?.(".edit") && !activeEl.closest(".editTools")
         if (!isFocusedInEdit && (activeEl?.closest(`.tools, ${IGNORED_SELECTION_TARGETS}`) || document.querySelector(".editTools:hover"))) return
 
         const sel = window.getSelection()
@@ -625,7 +632,7 @@
                     id: "setItems",
                     // oldData: { style: { key: "style", values: [oldData] } },
                     newData: { style: { key: "style", values: values[slide] } },
-                    location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
+                    location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") + undoStep(input) }
                 })
             })
             scheduleRestore()
@@ -639,7 +646,7 @@
                 // WIP
                 id: input.key === "text-align" ? "textAlign" : aligns ? "setItems" : "textStyle",
                 newData: { style: { key, values: values[slide] } },
-                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") }
+                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slide_" + slide + "_items_" + slideItems[i].join(",") + undoStep(input) }
             })
         })
         scheduleRestore()
@@ -678,7 +685,7 @@
 
     // check if the same changes are made to multiple slides, and notify the user to consider using templates
     let changes: { [key: string]: { [key: string]: string } } = {}
-    $: if (changes) checkChanges()
+    $: if (changes && !isPresentPage) checkChanges()
     let shownTemplateTip = false
     function checkChanges() {
         // alert if category has template

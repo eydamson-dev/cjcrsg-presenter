@@ -17,6 +17,8 @@
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
     import MaterialTextarea from "../../inputs/MaterialTextarea.svelte"
     import { getIsoLanguages } from "../../main/popups/localization/translation"
+    import { canAdd, getButtonSections, getDefaultStyle, getEditButtons, isRemoveValue, isShownAsButtons, type EditButton } from "../../present/editButtons"
+    import ToolButtons from "../../present/ToolButtons.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import { parseShadowValue } from "../scripts/edit"
     import { filterItemStyle, mergeWithStyle } from "../scripts/itemClipboard"
@@ -32,6 +34,17 @@
     export let item: any = {}
     export let isStage = false
     export let type: string = ""
+
+    // a row of buttons with small windows, instead of a list (Present page)
+    const asButtons = isShownAsButtons(type)
+    let openedButton = ""
+    $: if (asButtons) sections = getButtonSections(sections, type)
+    $: buttons = asButtons ? getEditButtons(sections, type, item?.type) : []
+    $: windowSections = buttons.find(({ id }) => id === openedButton)?.sections || []
+    $: usedButtons = getUsedButtons(buttons, { styles, item, customValues })
+    function getUsedButtons(allButtons: EditButton[], updater: any) {
+        return Object.fromEntries(allButtons.map((button) => [button.id, button.sections.some((id) => !sections[id].noReset && hasChangedValues(id, updater))]))
+    }
 
     function getValue(input: EditInput, _updater: any = null) {
         if (!item) return ""
@@ -121,6 +134,8 @@
 
     function radio(input: any) {
         let value = input.value
+        // a single button is turned off by pressing it again
+        if (input.values.offValue && getValue(input) === value) value = input.values.offValue
         input.values.value = value
         dispatch("change", clone(input))
     }
@@ -129,6 +144,9 @@
     let lastChanged = { value: "", key: "" }
     function changed(e: any, input: any, sectionId = "", onlyTimeline = false) {
         let value = e.detail
+
+        // number fields also send their value when they are left, and that would be an extra step to undo
+        if (asButtons && getValue(input) === value) return
 
         if (input.multiplier) {
             if (!value || isNaN(Number(value))) value = input.value || 0
@@ -157,7 +175,7 @@
                 const allKeyValues = sections[sectionId]?.inputs.flat().filter((a) => a.key === input.key)
                 const sortedKeys = allKeyValues.sort((a, b) => a.valueIndex! - b.valueIndex!)
 
-                let currentValue = styles[input.key || ""] || ""
+                let currentValue = styles[input.key || ""] || (asButtons && input.key !== "shape-outside" ? getDefaultStyle(sections[sectionId], input.key || "") : "")
                 const isInset = (input.key === "box-shadow" || input.key === "text-shadow") && currentValue.includes("inset")
                 let arr
                 if (input.key === "box-shadow" || input.key === "text-shadow") arr = parseShadowValue(currentValue)
@@ -185,7 +203,7 @@
                 value = ""
             }
         } else if (input.type === "checkbox" && (input.key === "box-shadow" || input.key === "text-shadow")) {
-            let currentValue = styles[input.key || ""] || ""
+            let currentValue = styles[input.key || ""] || (asButtons ? getDefaultStyle(sections[sectionId], input.key) : "")
             const isInset = value
             currentValue = currentValue.replace(/\binset\b/gi, "").trim()
             if (isInset) value = "inset " + currentValue
@@ -241,6 +259,7 @@
         if (defaultValue === undefined || defaultValue === null) defaultValue = input.value
         const currentValue = getValue(input)
 
+        if (input.values?.offValue) return currentValue !== input.value
         if (input.type === "toggle") {
             return !currentValue?.includes(defaultValue)
         }
@@ -256,6 +275,12 @@
                 const customDefaultValue = sections[id].defaultValues?.[rowIndex]
                 if (isDefaultValue(input, customDefaultValue)) return
 
+                // only take this one off, as others are changed in another place
+                if (asButtons && (input.type === "toggle" || input.values?.offValue)) {
+                    setTimeout(() => (input.type === "toggle" ? toggle(input) : radio(input)))
+                    return
+                }
+
                 let defaultValue = customDefaultValue ?? input.value
 
                 if (input.type === "toggle") defaultValue = ""
@@ -268,14 +293,19 @@
             })
         })
 
-        if (sections[id].expandAutoValue) setTimeout(() => toggleSection(id))
+        if (sections[id].expandAutoValue && !asButtons) setTimeout(() => toggleSection(id))
     }
 
     let openedSections: string[] = []
-    function toggleSection(id: string) {
+    function addSection(id: string) {
+        openedSections = openedSections.filter((a) => a !== id)
+        toggleSection(id, true)
+    }
+    // opening a window should not change anything
+    function toggleSection(id: string, setAutoValue = !asButtons) {
         const activeIndex = openedSections.indexOf(id)
         if (activeIndex < 0) {
-            if (sections[id].expandAutoValue) {
+            if (sections[id].expandAutoValue && setAutoValue) {
                 Object.entries(sections[id].expandAutoValue).forEach(([key, value]) => {
                     const input = clone(sections[id].inputs.flat().find((a) => a.id === key || a.key === key))
                     if (!input) return
@@ -303,7 +333,7 @@
         openedSections = openedSections
     }
 
-    $: sectionValues = Object.entries(sections || {})
+    $: sectionValues = Object.entries(sections || {}).filter(([id]) => !asButtons || windowSections.includes(id))
 
     ///
 
@@ -403,15 +433,20 @@
     })
 </script>
 
-<div class="tools">
-    {#each sectionValues as [id, section]}
+{#if asButtons}
+    <ToolButtons {buttons} used={usedButtons} bind:opened={openedButton} />
+{/if}
+
+<div class="tools" class:toolWindow={asButtons} hidden={asButtons && !openedButton}>
+    {#each sectionValues as [id, section] (id)}
         {@const hasChanged = section.noReset ? false : hasChangedValues(id, { styles, item })}
-        {@const expanded = id === "default" || section.alwaysOpen || openedSections.includes(id)}
+        {@const isOnly = asButtons && sectionValues.length === 1}
+        {@const expanded = id === "default" || section.alwaysOpen || isOnly || openedSections.includes(id)}
 
         <div class="section" style={expanded ? "margin-bottom: 3px;" : ""}>
             {#if id !== "default"}
                 <div class="title">
-                    <MaterialButton style="width: 100%;{hasChanged ? 'padding: 4px 12px;' : 'padding: 8px 12px;'}" disabled={hasChanged || section.alwaysOpen} on:click={() => toggleSection(id)}>
+                    <MaterialButton style="width: 100%;{hasChanged ? 'padding: 4px 12px;' : 'padding: 8px 12px;'}" disabled={hasChanged || section.alwaysOpen || isOnly} on:click={() => toggleSection(id)}>
                         <span style="display: flex;gap: 8px;align-items: center;">
                             {#if id === "CSS"}
                                 <Icon id="code" white />
@@ -426,9 +461,15 @@
                             <MaterialButton title="actions.reset" style="pointer-events: all;padding: 4px;" on:click={() => resetSection(id)}>
                                 <Icon id="reset" size={0.8} white />
                             </MaterialButton>
+                        {:else if isOnly}
+                            {#if canAdd(section)}
+                                <MaterialButton style="pointer-events: all;padding: 2px 8px;" on:click={() => addSection(id)}>
+                                    {translateText(isRemoveValue(section) ? "settings.remove" : "settings.add")}
+                                </MaterialButton>
+                            {/if}
                         {:else if !section.alwaysOpen}
                             <!-- paste / edit -->
-                            <Icon id={section.expandAutoValue && !expanded ? "add" : "arrow_back_modern"} class="arrow {expanded ? 'open' : ''}" size={section.expandAutoValue && !expanded ? 0.9 : 0.6} style="opacity: 0.5;" white />
+                            <Icon id={section.expandAutoValue && !expanded && !asButtons ? "add" : "arrow_back_modern"} class="arrow {expanded ? 'open' : ''}" size={section.expandAutoValue && !expanded && !asButtons ? 0.9 : 0.6} style="opacity: 0.5;" white />
                         {/if}
                     </MaterialButton>
                 </div>

@@ -10,10 +10,15 @@
     import { addFilterString, addStyleString } from "../scripts/textStyle"
     import { setBoxInputValue } from "../values/boxes"
     import { itemSections } from "../values/item"
+    import { isShownAsButtons } from "../../present/editButtons"
     import EditValues from "./EditValues.svelte"
 
     export let allSlideItems: Item[]
     export let item: Item | null
+
+    const isPresentPage = isShownAsButtons("item")
+    // undo one kind of change at a time, and not all of them at once
+    const undoStep = (input: { key?: string }) => (isPresentPage ? `_${input.key || ""}` : "")
 
     let currentItemSections = clone(itemSections)
     $: isTextbox = (item?.type || "text") === "text"
@@ -167,7 +172,7 @@
             history({
                 id: "setItems",
                 newData: { style: { key: "style", values: values[slide] } },
-                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slideitem_" + slide + "_items_" + slideItems[i].join(",") }
+                location: { page: "edit", show: $activeShow!, slide, items: slideItems[i], override: "slideitem_" + slide + "_items_" + slideItems[i].join(",") + undoStep(input) }
             })
         })
     }
