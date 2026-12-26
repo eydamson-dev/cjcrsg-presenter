@@ -59,7 +59,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 ## Sessions and unfinished work
 
 The unfinished work is the `## Unfinished` list in the owner's Engineering vault, note `Projects/CJCRSG-Presenter.md`. In
-Claude Code on the owner's computer, scripts show it at the start and give a reminder at 200,000 tokens.
+Claude Code, the scripts in `.claude/hooks/` show it at the start and give a reminder at 200,000 tokens.
 
 - "Continue" means: pick up the unfinished work. If the list is empty, look for uncommitted changes, branches and open
   pull requests, say what you found, and ask.
