@@ -48,6 +48,19 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 - A second layout: the words or slides have their own column, and the outputs are on the far right with Back, Next and Clear under them. "Layout" in the bar above the outputs switches between the two, and the choice is remembered. Pictures and videos keep the first layout, as they only have one button. The outputs stay pictures, and the service list never folds away.
 - Skipped by the owner: names on the top buttons, opening the first item with the service, and song buttons for a clock overlay.
 
+## Edit tools in the center editor (accepted by the owner 2026-12-27)
+
+[10](10-edit-tools-lyrics.png), [11](11-edit-tools-button-open.png), [12](12-edit-tools-scripture.png),
+[13](13-edit-tools-slides.png)
+
+- FreeShow's edit tools are in the center, with the other controls above the slide or the words. Not on the right: the
+  owner did not like them apart from the editor.
+- One row of buttons under the text controls: Auto size, Spacing, Lines, List, Outline, Shadow and "More…" (Chords,
+  Scrolling, Special, CSS). Each opens a small window below it.
+- Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have no tabs: only text
+  tools, and a change is for the whole song.
+- No control is shown twice.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

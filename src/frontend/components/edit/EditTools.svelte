@@ -13,6 +13,10 @@
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
+    import { showAsButtons } from "../present/editButtons"
+    import SlideTools from "../present/SlideTools.svelte"
+    import { isTextItem } from "../present/textStyles"
+    import ToolTabs from "../present/ToolTabs.svelte"
     import Center from "../system/Center.svelte"
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
     import { DEFAULT_ITEM_STYLE } from "./scripts/itemHelpers"
@@ -25,6 +29,10 @@
     import TemplateStyle from "./tools/TemplateStyle.svelte"
     import { itemBoxes } from "./values/boxes"
 
+    /** inside of the center editor of the Present page, with the text controls in the slot */
+    export let embedded = false
+    if (embedded) showAsButtons()
+
     let tabs: TabsObj = {
         text: { name: "items.text", icon: "text" },
         item: { name: "tools.item", icon: "item" },
@@ -33,7 +41,7 @@
     }
     let active: string = Object.keys(tabs)[0]
     $: tabs.text.icon = item?.type && itemBoxes[item.type] ? itemBoxes[item.type]!.icon : "text"
-    $: tabs.text.name = "items." + (item?.type || "text")
+    $: tabs.text.name = embedded && (item?.type || "text") === "text" ? "edit.text" : "items." + (item?.type || "text")
 
     $: activeId = $activeEdit.id || ""
     $: activeSlide = $activeEdit.slide ?? -1
@@ -106,7 +114,7 @@
     // select active items or all items
     $: items = $activeEdit.items.length ? getItemsByIndex([...$activeEdit.items].sort((a, b) => a - b)) : allSlideItems
     // select last item
-    $: item = items?.length ? items[items.length - 1] : null
+    $: item = items?.length ? (embedded && items.find(isTextItem)) || items[items.length - 1] : null
 
     // COPY
 
@@ -269,6 +277,24 @@
 
         if (active !== "text") return
 
+        // the values are in the same order as the items
+        const itemIndexes = embedded && !$activeEdit.items.length && isTextItem(item!) ? allSlideItems.map((_, i) => i).filter((i) => isTextItem(allSlideItems[i])) : $activeEdit.items
+
+        // one step to undo: the items are replaced with all of their reset values at once
+        if (embedded) {
+            const indexes: number[] = itemIndexes.length ? itemIndexes : allSlideItems.map((_, i) => i)
+            const resetKeys = item?.[item.type || ""] ? [item.type!] : ["textFit", "specialStyle", "scrolling"]
+            const values = indexes.map((i) => {
+                const newItem: any = clone(allSlideItems[i])
+                newItem.lines?.forEach((line: Line) => line.text?.forEach((text) => (text.style = "")))
+                resetKeys.forEach((key) => delete newItem[key])
+                delete newItem.autoFontSize
+                return newItem
+            })
+            history({ id: "setItems", newData: { style: { values } }, location: { page: "edit", show: $activeShow!, slide: slideId, items: indexes } })
+            return
+        }
+
         let values: any = []
         items.forEach((item) => {
             if (item.lines) {
@@ -291,7 +317,7 @@
                     page: "edit",
                     show: $activeShow!,
                     slide: slideId,
-                    items: $activeEdit.items
+                    items: itemIndexes
                 }
             })
         }
@@ -304,7 +330,7 @@
             history({
                 id: "setItems",
                 newData: { style: { key, values: [undefined] } },
-                location: { page: "edit", show: $activeShow!, slide: slideId, items: $activeEdit.items, id: key }
+                location: { page: "edit", show: $activeShow!, slide: slideId, items: itemIndexes, id: key }
             })
         })
 
@@ -312,6 +338,8 @@
     }
 
     function keydown(e: KeyboardEvent) {
+        // "SlidesEditor" does this
+        if (embedded) return
         if (document.activeElement?.closest(".edit")) return
 
         // move items with arrow keys
@@ -410,9 +438,14 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div class="main border editTools">
-    {#if slideActive && !isLocked}
-        <Tabs {tabs} bind:active {overflowHidden} />
+<div class="main border editTools" class:embedded class:isTall={active === "slide" || active === "filters"} class:isLocked inert={(embedded && isLocked) || undefined}>
+    {#if slideActive && (embedded || !isLocked)}
+        {#if embedded}
+            <ToolTabs {tabs} bind:active />
+            {#if active === "text" && item && isTextItem(item)}<div class="controls"><slot /></div>{/if}
+        {:else}
+            <Tabs {tabs} bind:active {overflowHidden} />
+        {/if}
 
         {#if active === "text"}
             <div class="content">
@@ -420,7 +453,7 @@
                     {#key item.type || "text"}
                         <BoxStyle id={item?.type || "text"} bind:allSlideItems bind:item {customLocalFonts} />
                     {/key}
-                {:else}
+                {:else if !embedded}
                     <Center faded>
                         <T id="empty.items" />
                     </Center>
@@ -436,7 +469,9 @@
             </div>
         {:else if active === "slide"}
             <div class="content">
-                {#if $activeEdit.type === "template"}
+                {#if embedded}
+                    <SlideTools bind:allSlideItems />
+                {:else if $activeEdit.type === "template"}
                     <TemplateStyle bind:allSlideItems />
                 {:else if $activeEdit.type === "overlay"}
                     <OverlayStyle bind:allSlideItems />
@@ -481,7 +516,7 @@
                 {#if currentCopied}
                     <MaterialButton icon="clear" title="clear.general: formats.clipboard" on:click={clearClipboard}></MaterialButton>
                 {:else}
-                    <MaterialButton icon="reset" title="actions.reset" on:click={reset}>
+                    <MaterialButton icon="reset" title="actions.reset" disabled={embedded && active === "item" && !$activeEdit.items.length && allSlideItems.length > 1} on:click={reset}>
                         <!-- {#if !isShow}<T id="actions.reset" />{/if} -->
                     </MaterialButton>
                 {/if}
@@ -496,6 +531,8 @@
                 </Button>
             {/if}
         </span> -->
+    {:else if embedded}
+        <div />
     {:else if isLocked}
         <Center faded>
             <Icon id="lock" size={2} white />
@@ -523,6 +560,81 @@
 
         padding-bottom: 50px;
     }
+    /* Present page: the tabs, the text controls, and one row with the tools and the small buttons to copy a style */
+    .embedded {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        height: auto;
+        overflow: visible;
+        border: none;
+    }
+    .embedded > :global(.toolTabs),
+    .embedded .controls {
+        grid-column: 1 / -1;
+    }
+    .embedded .content {
+        position: relative;
+        height: auto;
+        min-height: 9px;
+        padding: 0 0 9px 14px;
+        overflow: visible;
+    }
+    .embedded > .content:nth-child(2) {
+        padding-top: 9px;
+    }
+    .embedded.isLocked .content,
+    .embedded.isLocked > :global(.row) {
+        opacity: 0.5;
+    }
+    .embedded > :global(.row) {
+        --size: 28px;
+        position: static;
+        align-self: start;
+        margin: 0 14px 0 6px;
+        max-width: none;
+        background: none;
+        border-radius: 4px;
+        box-shadow: none;
+        backdrop-filter: none;
+
+        /* only the icons */
+        font-size: 0;
+    }
+    .embedded > .content:nth-child(2) + :global(.row) {
+        margin-top: 9px;
+    }
+    .embedded.isTall > .content:nth-child(2) + :global(.row) {
+        align-self: center;
+        margin-top: 0;
+    }
+    .embedded > :global(.row button) {
+        padding: 0 5px !important;
+        font-size: 0;
+    }
+
+    @media screen and (max-width: 1150px), (max-height: 720px) {
+        .embedded > :global(.row button) {
+            padding: 0 3px !important;
+        }
+    }
+
+    /* the filters of the slide are always visible */
+    .embedded .content > :global(.tools:not(.toolWindow)) {
+        padding: 0;
+    }
+    .embedded .content > :global(.tools:not(.toolWindow) > .section) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px 8px;
+        border: none;
+    }
+    .embedded .content > :global(.tools:not(.toolWindow) > .section > .title) {
+        grid-column: 1 / -1;
+    }
+    .embedded .content > :global(.tools:not(.toolWindow) > .section:only-child > .title) {
+        display: none;
+    }
+
     .content :global(section) {
         padding: 10px;
         /* flex: 1; */

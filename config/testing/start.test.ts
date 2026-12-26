@@ -136,6 +136,19 @@ test("Launch electron app", async () => {
         await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: timeoutMs })
         await expect(window.getByText("Update screen", { exact: true })).toHaveCount(0, { timeout: timeoutMs })
 
+        // A tool opens in a small window, and changes the text on every slide of the song
+        await window.locator(".songTools .toolButtons").getByText("Outline", { exact: true }).click({ timeout: timeoutMs })
+        const widthInput = window.locator(".songTools .toolWindow input.edit").first()
+        await widthInput.fill("7", { timeout: timeoutMs })
+        await widthInput.press("Enter")
+        await widthInput.press("Escape")
+        await expect(window.locator(".songTools .toolWindow")).toBeHidden({ timeout: timeoutMs })
+        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
+        const outlinedText = window.locator("#previewArea [style*='text-stroke-width:7px']")
+        await expect(outlinedText.filter({ hasText: "changed line 3" }).first()).toBeAttached({ timeout: timeoutMs })
+        await liveRows.first().click({ timeout: timeoutMs })
+        await expect(outlinedText.filter({ hasText: "test line 1" }).first()).toBeAttached({ timeout: timeoutMs })
+
         // The groups can be opened from the menu
         await window.locator(".present [data-title='More options']").click({ timeout: timeoutMs })
         await window.getByText("Groups, metadata and media").click({ timeout: timeoutMs })
@@ -158,6 +171,14 @@ test("Launch electron app", async () => {
         await expect(serviceItems).toHaveCount(1, { timeout: timeoutMs })
         await window.locator(".drawer .item", { hasText: "New Test Song" }).locator(".add button").click({ timeout: timeoutMs })
         await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
+
+        // A presentation has its tools in tabs
+        await window.locator(".addButton").first().click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("New song or presentation").click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Presentation", { exact: true }).click({ timeout: timeoutMs })
+        await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
 
         // There is no Edit tab, an overlay opens its editor from the menu, and "Go back" closes it
         await expect(window.locator(".top").getByText("Edit", { exact: true })).toHaveCount(0)

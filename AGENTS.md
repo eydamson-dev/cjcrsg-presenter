@@ -25,6 +25,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | --- | --- |
 | Which panels a page has, left, middle and right | `MainLayout.svelte` |
 | Present page: song and slide editors, list of words on the right | `components/present/` |
+| Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts` |
 | "On screen now" bar, "Layout" button | `components/present/OnScreenBar.svelte`, `presentLayout.ts` |
 | Pictures of the outputs | `components/output/preview/` |
 | What an output really shows | `components/output/Output.svelte`, `components/output/layers/` |
@@ -54,6 +55,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 - The service list never folds away. Outputs are shown as pictures.
 - The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before
   changing the Present page, the library or the service list.
+- A sketch must look real: draw it on a screenshot or a hidden copy of the running app, with the app's own controls, colors,
+  icons and words. No simple box drawings.
 - No usage statistics. Do not bring back `utils/analytics.ts` when merging from FreeShow.
 
 ## Sessions and unfinished work

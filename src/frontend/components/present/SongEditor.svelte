@@ -20,8 +20,9 @@
     import ItemHeader from "./ItemHeader.svelte"
     import LyricsPage from "./LyricsPage.svelte"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
-    import { writeOutParts, changeLinesPerSlide, changeSongStyle, cleanUpSong, getFirstTextItem, isPartName, setSongBackground, setSongColor, setSongPage, unlockSong } from "./songActions"
+    import { writeOutParts, changeLinesPerSlide, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, isPartName, setSongBackground, setSongColor, setSongPage, unlockSong } from "./songActions"
     import SongOrder from "./SongOrder.svelte"
+    import SongTools from "./SongTools.svelte"
     import { readSong, writePage, type SongPage } from "./songPage"
     import TextControls from "./TextControls.svelte"
     import { readTextStyles, type TextChange } from "./textStyles"
@@ -221,6 +222,10 @@
 
     <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />
 
+    {#if styleItem && !isEmpty}
+        <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
+    {/if}
+
     {#if overriddenBy && !isEmpty}
         <p class="note"><T id={overriddenBy} /></p>
     {/if}
@@ -281,6 +286,8 @@
 
 <style>
     .tools {
+        position: relative;
+        z-index: 10;
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
     }

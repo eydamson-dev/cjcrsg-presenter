@@ -57,6 +57,7 @@ function normalizeAlign(value = "") {
     const align = value.trim()
     if (align === "left" || align === "start" || align === "flex-start") return "start"
     if (align === "right" || align === "end" || align === "flex-end") return "end"
+    if (align === "justify") return "justify"
     return "center"
 }
 
@@ -78,6 +79,12 @@ const hasSelectedText = (selection: TextSelection) => !!selection?.some((a) => a
 const clampSize = (size: number) => Math.max(MIN_SIZE, Math.min(MAX_FONT_SIZE, Math.round(size) || DEFAULT_SIZE))
 
 function changeStyle(style: string, change: TextChange) {
+    if (change.key === "text-decoration") {
+        // text can also have a line through it
+        const others = (getStyles(style)[change.key] || "").split(" ").filter((value) => value && value !== "underline" && value !== "none")
+        return addStyleString(style, [change.key, [...others, change.value].filter(Boolean).join(" ") || null])
+    }
+
     if (change.key !== "font-size") return addStyleString(style, [change.key, toStyleValue(change)])
 
     // text can have more than one size, so keep the difference between them

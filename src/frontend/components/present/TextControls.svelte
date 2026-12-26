@@ -222,5 +222,15 @@
         .color {
             width: auto;
         }
+        .size button {
+            width: 28px;
+        }
+        .size input {
+            width: 40px;
+        }
+        /* the font, size and color stay on one line */
+        .controls :global(.control) {
+            min-width: 0;
+        }
     }
 </style>
