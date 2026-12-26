@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Runs once when a session starts: gives Claude the "## Unfinished" list of the project's vault note.
+"""Runs when a session starts and after a conversation is summarized.
 
-Prints nothing when nothing is unfinished.
+Gives Claude the "## Unfinished" list of the project's vault note. Prints nothing when nothing is unfinished.
 """
+import json
 import os
 import re
 import sys
@@ -22,7 +23,8 @@ def unfinished(text):
 
 
 def main():
-    if not os.path.isdir(VAULT):
+    data = json.loads(sys.stdin.read() or "{}")
+    if data.get("agent_id") or not os.path.isdir(VAULT):
         return
     try:
         with open(NOTE, encoding="utf-8") as file:
@@ -34,8 +36,15 @@ def main():
         return
     if len(body) > MAX:
         body = body[:MAX] + f"\n(cut here: read the rest in {NOTE})"
+    print(f"Unfinished work from earlier sessions, from {NOTE}:\n\n{body}\n")
+    if data.get("source") == "compact":
+        print(
+            "- This conversation was just summarized. Go on with the work you were doing; do not start another item.\n"
+            "- The summary can miss things: trust this list for the owner's decisions and what failed, and check the"
+            " branch and files. If the list is behind on your work, update it now."
+        )
+        return
     print(
-        f"Unfinished work from earlier sessions, from {NOTE}:\n\n{body}\n\n"
         '- If the user says "continue" or similar, pick this up. If there is more than one item, ask which.\n'
         "- If the user asks for something else, do that, and say in one line at the end of your first answer what is"
         " still unfinished.\n"

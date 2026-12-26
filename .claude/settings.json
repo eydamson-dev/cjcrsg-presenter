@@ -1,8 +1,9 @@
 {
+    "autoCompactWindow": 280000,
     "hooks": {
         "SessionStart": [
             {
-                "matcher": "startup|clear",
+                "matcher": "startup|clear|compact",
                 "hooks": [
                     {
                         "type": "command",
