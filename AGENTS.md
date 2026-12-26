@@ -32,8 +32,11 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
 | Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
+| Slide drawing area, text style tools | `components/edit/editors/SlideEditor.svelte`, `components/edit/tools/BoxStyle.svelte`, `components/edit/scripts/textStyle.ts` |
 | Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |
 | Right-click menus | `components/context/` |
+| Keyboard shortcuts | `utils/shortcuts.ts` |
+| Guided tour | `components/guide/` |
 | Buttons and fields to reuse | `components/inputs/Material*.svelte` |
 | Icons | `values/icons.ts`, `values/customIcons.ts` |
 | Settings pages | `components/settings/tabs/` |
