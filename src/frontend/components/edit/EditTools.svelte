@@ -593,7 +593,7 @@
         margin-top: 0;
     }
     .embedded > :global(.row button) {
-        padding: 0 7px !important;
+        padding: 0 5px !important;
         font-size: 0;
     }
 

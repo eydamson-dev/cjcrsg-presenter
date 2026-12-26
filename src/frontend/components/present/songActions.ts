@@ -12,6 +12,7 @@ import { addMedia } from "./slideActions"
 import { cleanUpLyrics, getNameLines, readPage, writePage, writeSong, type SongPage } from "./songPage"
 import { storeShow } from "./storeShow"
 import { changeTextItem, isTextItem, type TextChange } from "./textStyles"
+import { changeItemWithTool, type ToolChange } from "./textTools"
 
 /** The name of a part without any name */
 const NO_NAME = "—"
@@ -87,18 +88,27 @@ function changeSlides(showId: string, change: (slide: Slide) => void) {
     return slides
 }
 
-export function changeSongStyle(showId: string, textChange: TextChange) {
+export const changeSongStyle = (showId: string, change: TextChange) => changeSongText(showId, (item) => changeTextItem(item, change), `song_style_${change.key}`)
+export const changeSongWithTool = (showId: string, change: ToolChange, defaultStyle: string) => changeSongText(showId, (item) => changeItemWithTool(item, change, defaultStyle), `song_tool_${change.id}_${change.key || ""}`)
+
+function changeSongText(showId: string, change: (item: Item) => Item, override: string) {
     const show = get(showsCache)[showId]
     if (!show) return
 
     const slides = changeSlides(showId, (slide) => {
-        slide.items = (slide.items || []).map((item) => (isTextItem(item) ? changeTextItem(item, textChange) : item))
+        slide.items = (slide.items || []).map((item) => {
+            if (!isTextItem(item)) return item
+            const newItem = change(item)
+            // it's measured again
+            delete newItem.autoFontSize
+            return newItem
+        })
         if (slide.settings?.template) delete slide.settings.template
     })
 
     // a template would change the style back the next time the song is opened
     const settings = { ...clone(show.settings), template: null }
-    storeShow(showId, { slides, settings }, `song_style_${textChange.key}`)
+    storeShow(showId, { slides, settings }, override)
 }
 
 export function changeSongWords(showId: string, change: (text: string) => string) {

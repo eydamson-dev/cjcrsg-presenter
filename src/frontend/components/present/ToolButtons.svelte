@@ -91,7 +91,7 @@
     .toolButtons {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 5px;
     }
 
     button {
@@ -99,7 +99,7 @@
         align-items: center;
         gap: 7px;
         height: 28px;
-        padding: 0 9px;
+        padding: 0 8px;
 
         font: inherit;
         font-size: 0.85em;

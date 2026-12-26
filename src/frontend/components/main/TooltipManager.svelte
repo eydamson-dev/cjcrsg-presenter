@@ -77,6 +77,10 @@
 
         if (!visible && !timeout) {
             timeout = setTimeout(() => {
+                timeout = null
+                // the button can be gone by now, for example when its window was closed
+                if (!target.getClientRects().length) return
+
                 parsed = extractShortcuts(title)
 
                 tooltipStyle = ""
@@ -91,7 +95,6 @@
                 }
 
                 visible = true
-                timeout = null
 
                 autoHideTimeout = setTimeout(() => {
                     if (!timeout) visible = false
