@@ -20,6 +20,8 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import { addDrawerTabFolder } from "../../service/addFiles"
+    import { isSearchQuery } from "../alsoFound"
+    import AlsoFound from "../AlsoFound.svelte"
     import EmptyDrawer from "../EmptyDrawer.svelte"
     import Center from "../../system/Center.svelte"
     import DropArea from "../../system/DropArea.svelte"
@@ -331,7 +333,7 @@
 {/if}
 
 <div class="scroll" style="flex: 1;overflow-y: auto;" class:full={active === "inputs" || active === "effects_library"} bind:this={scrollElem}>
-    <div class="grid" style={active !== "inputs" && active !== "effects_library" && !playlist && searchedFiles.length ? "" : "height: 100%;"}>
+    <div class="grid" style={active !== "inputs" && active !== "effects_library" && !playlist && (searchedFiles.length || isSearchQuery(searchValue)) ? "" : "height: 100%;"}>
         {#if active === "inputs"}
             {#if inputsTab === "microphones"}
                 <Microphones />
@@ -386,11 +388,15 @@
         {:else if active === "all" && !searchValue}
             <EmptyDrawer title="audio.empty" tip="audio.empty_tip" button="new.system_folder" disabled={getAccess("audio").global === "read"} on:click={() => addDrawerTabFolder("audio")} />
         {:else}
-            <Center style="opacity: 0.2;">
+            <Center style="opacity: 0.2;{isSearchQuery(searchValue) ? 'height: auto;padding: 20px 0;' : ''}">
                 <Icon id="noAudio" size={5} white />
             </Center>
         {/if}
     </div>
+
+    {#if active !== "inputs" && active !== "metronome" && active !== "effects_library" && !playlist}
+        <AlsoFound />
+    {/if}
 </div>
 
 {#if active === "effects_library" || active === "metronome"}

@@ -21,6 +21,7 @@
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import ShowButton from "../inputs/ShowButton.svelte"
+    import { createFromButton } from "../main/popups/createShow/newItem"
     import Autoscroll from "../system/Autoscroll.svelte"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
@@ -442,10 +443,14 @@
     {#if addMenuOpen}
         <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-            <!-- createShow -->
-            <MaterialButton variant="outlined" icon="add" title="tooltip.show" on:click={() => activePopup.set("show")}>
+            <MaterialButton variant="outlined" icon="song" title="new.song" on:click={() => createFromButton("song")}>
                 <div class="label">
-                    <p><T id="new.show" /></p>
+                    <p><T id="new.song" /></p>
+                </div>
+            </MaterialButton>
+            <MaterialButton variant="outlined" icon="presentation" title="new.presentation" on:click={() => createFromButton("presentation")}>
+                <div class="label">
+                    <p><T id="new.presentation" /></p>
                 </div>
             </MaterialButton>
 

@@ -780,6 +780,11 @@
         "interaction": "New interaction"
     },
     "show": {
+        "nothing_matches": "Nothing in the library matches",
+        "nothing_in_category": "Nothing in this category matches",
+        "in_library": "In the library",
+        "in_category": "In this category",
+        "library_empty": "The library is empty. Make the first one:",
         "name": "Name",
         "category": "Category",
         "new_arrangement": "New arrangement",
@@ -1986,6 +1991,13 @@
         "fewer": "Less",
         "more_tabs": "Templates, calendar and functions",
         "fewer_tabs": "Show fewer tabs",
-        "close_tip": "Close this and get more room"
+        "close_tip": "Close this and get more room",
+        "also_found": "Also found",
+        "open_shows": "Open Library",
+        "open_media": "Open Media",
+        "open_audio": "Open Audio",
+        "open_overlays": "Open Overlays",
+        "search_bible": "Look for \"{}\" in the Bible",
+        "picture": "Picture"
     }
 }

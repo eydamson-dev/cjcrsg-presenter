@@ -4,7 +4,7 @@
     // import VirtualList from "./VirtualList2.svelte"
     import type { ShowList } from "../../../../types/Show"
     import { ShowObj } from "../../../classes/Show"
-    import { activeEdit, activeFocus, activePopup, activeProfile, activeProject, activeShow, activeTagFilter, categories, drawer, focusedArea, focusMode, labelsDisabled, shows, sorted, sortedShowsList } from "../../../stores"
+    import { activeEdit, activeFocus, activePopup, activeProfile, activeProject, activeShow, activeTagFilter, categories, dictionary, drawer, focusedArea, focusMode, labelsDisabled, shows, sorted, sortedShowsList } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { formatSearch, showSearch } from "../../../utils/search"
@@ -18,10 +18,13 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import ShowButton from "../../inputs/ShowButton.svelte"
     import AddToService from "../../service/AddToService.svelte"
+    import NewItemButtons from "../../service/NewItemButtons.svelte"
     import { canAddToService } from "../../service/openService"
     import Autoscroll from "../../system/Autoscroll.svelte"
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
+    import { getShowKind } from "../alsoFound"
+    import AlsoFound from "../AlsoFound.svelte"
     import VirtualList from "../VirtualList.svelte"
 
     export let active: string | null
@@ -53,6 +56,10 @@
 
     export let firstMatch: null | any = null
 
+    // nothing to show: offer to make it, with the searched name
+    $: libraryEmpty = !filteredStored.length && !showsSorted.some((a) => !$categories[a?.category || ""]?.isArchive && profile[a?.category || ""] !== "none")
+    $: newName = isSearching ? query.charAt(0).toUpperCase() + query.slice(1) : ""
+
     $: drawerIsClosed = $drawer.height <= 40
     let shouldUpdate = false
     // update when drawer is opened if it has changes
@@ -74,6 +81,8 @@
     let createFromSearch = false
     let lastQuery = ""
     $: if (query !== undefined || filteredStored || $activeTagFilter) search()
+    // after the search, or it has the result of the last letter
+    $: showNewButtons = !readOnly && !filteredShows.length && (isSearching || libraryEmpty)
     function search() {
         if (isTyping) return
         // don't update if drawer is closed
@@ -232,6 +241,11 @@
         })
     }
 
+    function getKindName(show: ShowList, _updater: any) {
+        const kind = getShowKind(show)
+        return kind ? translateText(`create_show.${kind}`) : ""
+    }
+
     let activeIsSearch = true
     onMount(() => {
         const searchInput = document.querySelector(".drawer")?.querySelector(".search")
@@ -245,7 +259,7 @@
 <Autoscroll style="overflow-y: auto;flex: 1;">
     <!-- bind:this={listElem} -->
     <div class="column {readOnly ? '' : 'context #drawer_show'}" class:canAddToService={$canAddToService} on:mouseup={() => focusedArea.set("show_drawer")}>
-        {#if createFromSearch && isSearching && activeIsSearch}
+        {#if createFromSearch && isSearching && activeIsSearch && !showNewButtons}
             <div class="warning">
                 <!-- role="none" on:click={createNew} -->
                 <p style="padding: 6px 8px;"><T id="show.enter_create" />: <span style="color: var(--secondary);font-weight: bold;">{query[0]?.toUpperCase() + query.slice(1)}</span></p>
@@ -253,21 +267,29 @@
         {/if}
 
         {#if filteredShows.length}
-            <div class="sort-header" role="group">
-                {#each sortHeaders as header}
-                    {@const direction = sortType === header.asc ? "asc" : sortType === header.desc ? "desc" : ""}
-                    {@const isActive = direction !== ""}
+            {#if isSearching}
+                <!-- the best match is first, whatever the sorting is -->
+                <div class="found-header">
+                    <b><T id="show.{active === 'all' ? 'in_library' : 'in_category'}" /></b>
+                    <span class="hint">{filteredShows.length}</span>
+                </div>
+            {:else}
+                <div class="sort-header" role="group">
+                    {#each sortHeaders as header}
+                        {@const direction = sortType === header.asc ? "asc" : sortType === header.desc ? "desc" : ""}
+                        {@const isActive = direction !== ""}
 
-                    <MaterialButton style="{header.style}justify-content: {header.id === 'name' ? 'flex-start' : 'center'};" {isActive} on:click={() => toggleSort(header.id)} title={header.label}>
-                        <p>{header.label}</p>
-                        {#if direction}
-                            <span class="sort-indicator">
-                                <Icon id={direction === "asc" ? "arrow_down" : "arrow_up"} size={1.3} white />
-                            </span>
-                        {/if}
-                    </MaterialButton>
-                {/each}
-            </div>
+                        <MaterialButton style="{header.style}justify-content: {header.id === 'name' ? 'flex-start' : 'center'};" {isActive} on:click={() => toggleSort(header.id)} title={header.label}>
+                            <p>{header.label}</p>
+                            {#if direction}
+                                <span class="sort-indicator">
+                                    <Icon id={direction === "asc" ? "arrow_down" : "arrow_up"} size={1.3} white />
+                                </span>
+                            {/if}
+                        </MaterialButton>
+                    {/each}
+                </div>
+            {/if}
 
             <!-- reload list when changing category or sort -->
             {#key `${active}_${sortType}`}
@@ -275,7 +297,7 @@
                     <SelectElem id="show_drawer" data={{ id: show.id }} shiftRange={filteredShows} draggable>
                         {#if !isSearching || show.match}
                             <div class="item">
-                                <ShowButton id={show.id} {show} icon data={dateToString(show.timestamps?.[sortType.replace("_old", "")] || show.timestamps?.modified || show.timestamps?.created || "", true)} class="#drawer_show_button" match={show.match || null} searchValue={query} isFirst={firstMatch?.id === show.id && activeIsSearch} />
+                                <ShowButton id={show.id} {show} icon data={isSearching ? getKindName(show, $dictionary) : dateToString(show.timestamps?.[sortType.replace("_old", "")] || show.timestamps?.modified || show.timestamps?.created || "", true)} class="#drawer_show_button" match={show.match || null} searchValue={query} isFirst={firstMatch?.id === show.id && activeIsSearch} />
 
                                 {#if $canAddToService}
                                     <AddToService item={{ id: show.id }} />
@@ -283,10 +305,28 @@
                             </div>
                         {/if}
                     </SelectElem>
+
+                    <AlsoFound slot="end" />
                 </VirtualList>
             {/key}
+        {:else if showNewButtons}
+            <Center style={isSearching ? "height: auto;flex-shrink: 0;padding: 20px 0;" : ""}>
+                <p class="message">
+                    {#if isSearching}
+                        <span class="hint"><T id="show.{active === 'all' ? 'nothing_matches' : 'nothing_in_category'}" /></span>
+                        <span class="newName">{newName}</span>
+                    {:else}
+                        <span class="hint"><T id="show.library_empty" /></span>
+                    {/if}
+                </p>
+                <div id="newItemButtons">
+                    <NewItemButtons name={newName} />
+                </div>
+            </Center>
+            <AlsoFound room />
         {:else if isSearching}
-            <Center size={1.2} faded><T id="empty.search" /></Center>
+            <Center size={1.2} style="height: auto;flex-shrink: 0;padding: 20px 0;" faded><T id="empty.search" /></Center>
+            <AlsoFound room />
         {:else}
             <Center size={1.2} faded><T id="empty.shows" /></Center>
         {/if}
@@ -309,13 +349,15 @@
     </FloatingInputs>
 {/if}
 
-<FloatingInputs onlyOne gradient>
-    <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
-        <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
-            {#if !$labelsDisabled}<T id="popup.show" />{/if}
-        </MaterialButton>
-    </div>
-</FloatingInputs>
+{#if !showNewButtons}
+    <FloatingInputs onlyOne gradient>
+        <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
+            <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
+                {#if !$labelsDisabled}<T id="popup.show" />{/if}
+            </MaterialButton>
+        </div>
+    </FloatingInputs>
+{/if}
 
 <style>
     .column {
@@ -341,6 +383,19 @@
         position: relative;
     }
 
+    .message {
+        font-size: 1.2em;
+        padding: 0 10px;
+        white-space: normal;
+    }
+    .hint {
+        opacity: 0.6;
+    }
+    .newName {
+        color: var(--secondary);
+        font-weight: bold;
+    }
+
     .warning {
         display: flex;
         justify-content: space-between;
@@ -355,6 +410,18 @@
     /* .column :global(svelte-virtual-list-contents:nth-child(even) button) {
         background-color: var(--primary-darkest);
     } */
+
+    .found-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+        height: 24px;
+        padding: 0 12px;
+        font-size: 0.9em;
+        background-color: var(--primary-darkest);
+        border-bottom: 1px solid var(--primary-lighter);
+    }
 
     /* SORT HEADER */
 

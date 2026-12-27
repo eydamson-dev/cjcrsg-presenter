@@ -17,6 +17,7 @@
     import { showMedia } from "../present/showItem"
     import { makeRoomForItem } from "../service/drawerSpace"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
+    import { markQuery } from "../drawer/alsoFound"
     import HiddenInput from "./HiddenInput.svelte"
     import MaterialButton from "./MaterialButton.svelte"
 
@@ -287,7 +288,7 @@
                     {/if}
                 </div>
 
-                <HiddenInput value={type === "show_placeholder" ? (editActive ? show.name || "" : showTemplateName) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
+                <HiddenInput html={match !== null && searchValue ? markQuery(newName, searchValue) : ""} value={type === "show_placeholder" ? (editActive ? show.name || "" : showTemplateName) : newName} id={index !== null ? "show_" + id + "#" + index : "show_drawer_" + id} on:edit={rename} bind:edit={editActive} allowEmpty={false} allowEdit={!readOnly && ((type === "show_placeholder" && !!$editingProjectTemplate) || !show.type || show.type === "show")} />
 
                 {#if isProject}
                     {#if show.layoutInfo?.name}
@@ -503,6 +504,12 @@
         opacity: 0.6;
         text-align: left;
         margin: -2px 5px 3px;
+    }
+    .main :global(._rename mark) {
+        background: none;
+        color: var(--secondary);
+        font-weight: bold;
+        pointer-events: none;
     }
     .main p.snippet :global(mark) {
         background: var(--secondary-opacity);

@@ -20,6 +20,8 @@
     import AddToService from "../../service/AddToService.svelte"
     import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
+    import { isSearchQuery } from "../alsoFound"
+    import AlsoFound from "../AlsoFound.svelte"
     import Card from "../Card.svelte"
     import Effects from "../effects/Effects.svelte"
     import OverlayActions from "./OverlayActions.svelte"
@@ -43,6 +45,8 @@
         fullFilteredOverlays = clone(filteredOverlays)
         if (searchValue.length > 1) fullFilteredOverlays = fullFilteredOverlays.filter((a) => filter(a.name || "").includes(filter(searchValue)))
     }
+
+    $: isSearching = isSearchQuery(searchValue)
 
     let nextScrollTimeout: NodeJS.Timeout | null = null
     function wheel(e: any) {
@@ -143,7 +147,7 @@
     {:else}
         <DropArea id="overlays">
             {#if fullFilteredOverlays.length}
-                <div class="grid" style="--width: {100 / $mediaOptions.columns}%;">
+                <div class="grid" class:isSearching style="--width: {100 / $mediaOptions.columns}%;">
                     {#each fullFilteredOverlays as overlay, i (overlay.id)}
                         {@const isReadOnly = readOnly || profile[overlay.category || ""] === "read"}
                         {@const isActive = findMatchingOut(overlay.id, $outputs) !== null}
@@ -187,7 +191,7 @@
                     {/each}
                 </div>
             {:else}
-                <Center size={1.2} faded>
+                <Center size={1.2} style={isSearching ? "height: auto;padding: 20px 0;" : ""} faded>
                     {#if filteredOverlays.length}
                         <T id="empty.search" />
                     {:else}
@@ -195,6 +199,7 @@
                     {/if}
                 </Center>
             {/if}
+            <AlsoFound room />
         </DropArea>
     {/if}
 </div>
@@ -232,6 +237,10 @@
 
         padding-bottom: 60px;
         /* box-shadow: inset 0 -40px 25px -20px rgb(0 0 0 / 0.3); */
+    }
+
+    .grid.isSearching {
+        padding-bottom: 5px;
     }
 
     .grid :global(.selectElem) {

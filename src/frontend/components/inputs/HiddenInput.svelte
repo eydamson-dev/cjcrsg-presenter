@@ -4,6 +4,8 @@
     import { translateText } from "../../utils/language"
 
     export let value = ""
+    /** the value with marked words, must be safe */
+    export let html = ""
     export let style = ""
     export let id: string
     export let allowEmpty = true
@@ -121,7 +123,9 @@
     />
 {:else}
     <p {id} {style} bind:this={nameElem} class="_rename">
-        {#if value.length}
+        {#if html}
+            {@html html}
+        {:else if value.length}
             {value}
         {:else}
             <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed", $dictionary)}</span>

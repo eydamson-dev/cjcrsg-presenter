@@ -1,11 +1,11 @@
 <script lang="ts">
     import { onMount } from "svelte"
-    import { activePopup, activeProfile, quickSearchActive, shows, special } from "../../stores"
+    import { activeProfile, shows, special } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Link from "../inputs/Link.svelte"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
     import CreateService from "../service/CreateService.svelte"
+    import NewItemButtons from "../service/NewItemButtons.svelte"
     import { canChangeServices, openService } from "../service/openService"
     import Center from "../system/Center.svelte"
     import { getVOTD } from "./votd"
@@ -48,9 +48,7 @@
     {:else if !$openService.isReadOnly}
         <!-- the service on the left has no open item -->
         <p class="next"><T id="start.add_items" /></p>
-        <MaterialButton variant="contained" icon="add" title="tooltip.show" style="margin-top: 14px;padding: 9px 18px;" on:click={() => activePopup.set("show")}>
-            <T id="new.show" />
-        </MaterialButton>
+        <NewItemButtons />
     {/if}
 
     {#if $special.splashText}
@@ -80,12 +78,6 @@
             </Link>
         </p>
     {/if}
-
-    <span class="search">
-        <MaterialButton icon="search" title="main.quick_search" style="padding: 8px 12px;" on:click={() => quickSearchActive.set(true)}>
-            <T id="main.quick_search" />
-        </MaterialButton>
-    </span>
 </Center>
 
 <style>
@@ -109,10 +101,6 @@
         padding: 14px 10px 0;
         max-width: 460px;
         white-space: normal;
-    }
-
-    .search {
-        padding-top: 8px;
     }
 
     .votd {

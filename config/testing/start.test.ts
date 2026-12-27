@@ -97,8 +97,7 @@ test("Launch electron app", async () => {
         await window.locator("#serviceName").fill("Test Service", { timeout: timeoutMs })
         await window.getByText("Create service", { exact: true }).click({ timeout: timeoutMs })
         await expect(window.locator(".header .title, .header p").getByText("Test Service", { exact: true }).first()).toBeVisible({ timeout: timeoutMs })
-        await window.getByText("New song or presentation").first().click({ timeout: timeoutMs })
-        await window.locator(".popup").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
+        await window.getByText("New song", { exact: true }).first().click({ timeout: timeoutMs })
 
         // The lyrics editor opens on the main screen
         const lyricsBox = window.getByPlaceholder("Verse 1")
@@ -172,10 +171,31 @@ test("Launch electron app", async () => {
         await window.locator(".drawer .item", { hasText: "New Test Song" }).locator(".add button").click({ timeout: timeoutMs })
         await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
 
+        // A search without a match offers to make it, with that name
+        const librarySearch = drawer.locator("input.drawer_search")
+        await librarySearch.fill("qqzzxxjj", { timeout: timeoutMs })
+        const newButtons = drawer.locator("#newItemButtons")
+        await expect(newButtons.getByText("New song", { exact: true })).toBeVisible({ timeout: timeoutMs })
+        await expect(newButtons.getByText("New presentation", { exact: true })).toBeVisible({ timeout: timeoutMs })
+        await expect(drawer.getByText("Qqzzxxjj", { exact: true })).toBeVisible({ timeout: timeoutMs })
+        await expect(window.locator("#newShowBtn")).toHaveCount(0)
+
+        // It also shows what the other tabs have, and opens that tab with the same search
+        await librarySearch.fill("clock", { timeout: timeoutMs })
+        const alsoFound = drawer.locator(".alsoFound")
+        await expect(alsoFound.locator(".item", { hasText: "Clock" }).first()).toBeVisible({ timeout: timeoutMs })
+        await alsoFound.getByText("Open Overlays", { exact: true }).click({ timeout: timeoutMs })
+        await expect(drawer.locator("button#overlays")).toHaveClass(/isActive/, { timeout: timeoutMs })
+        await expect(librarySearch).toHaveValue("clock", { timeout: timeoutMs })
+        await drawer.locator("button#shows").click({ timeout: timeoutMs })
+        await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
+        await librarySearch.fill("qqzzxxjj", { timeout: timeoutMs })
+        await librarySearch.press("Escape")
+        await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
+
         // A presentation has its tools in tabs
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
-        await window.locator(".addMenu").getByText("New song or presentation").click({ timeout: timeoutMs })
-        await window.locator(".popup").getByText("Presentation", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("New presentation", { exact: true }).click({ timeout: timeoutMs })
         await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })

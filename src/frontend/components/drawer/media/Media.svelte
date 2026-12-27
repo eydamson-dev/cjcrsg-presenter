@@ -20,6 +20,8 @@
     import { clearBackground, clearSlide } from "../../output/clear"
     import { addDrawerTabFolder } from "../../service/addFiles"
     import Center from "../../system/Center.svelte"
+    import { isSearchQuery } from "../alsoFound"
+    import AlsoFound from "../AlsoFound.svelte"
     import EmptyDrawer from "../EmptyDrawer.svelte"
     import VirtualList from "../VirtualList.svelte"
     import BMDStreams from "../live/BMDStreams.svelte"
@@ -623,6 +625,8 @@
                             {:else}
                                 <Media credits={item.credits || {}} name={item.name || ""} path={item.path} thumbnailPath={item.previewUrl || item.thumbnailPath} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(item.extension || getExtension(item.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
                             {/if}
+
+                            <AlsoFound slot="end" />
                         </MediaGrid>
                     {:else}
                         <VirtualList items={searchedFiles} let:item={file}>
@@ -631,6 +635,8 @@
                             {:else}
                                 <Media credits={file.credits || {}} thumbnail={$mediaOptions.mode !== "list"} name={file.name || ""} path={file.path} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(file.extension || getExtension(file.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
                             {/if}
+
+                            <AlsoFound slot="end" room />
                         </VirtualList>
                     {/if}
                 {/key}
@@ -640,11 +646,12 @@
                 {#if active === "all" && !searchValue}
                     <EmptyDrawer title="media.empty" tip="media.empty_tip" button="new.system_folder" disabled={getAccess("media").global === "read"} on:click={() => addDrawerTabFolder("media")} />
                 {:else}
-                    <Center style="opacity: 0.2;">
+                    <Center style="opacity: 0.2;{isSearchQuery(searchValue) ? 'height: auto;padding: 20px 0;' : ''}">
                         <Icon id="noImage" size={5} white />
                     </Center>
                 {/if}
             </div>
+            <AlsoFound room />
         {/if}
     </div>
 </div>
