@@ -179,6 +179,8 @@
 <style>
     .lyricsSearch {
         width: min(660px, calc(100vw - 90px));
+        /* the window can be wider than that */
+        min-width: 100%;
     }
     .hidden {
         display: none;
@@ -248,14 +250,12 @@
         padding: 5px 10px;
         background-color: var(--primary-darkest);
     }
-    .song {
-        width: 54%;
-    }
+    /* the song column gets the rest */
     .artist {
         width: 27%;
     }
     .source {
-        width: 19%;
+        width: 9.5em;
     }
     .results td {
         padding: 5px 10px;

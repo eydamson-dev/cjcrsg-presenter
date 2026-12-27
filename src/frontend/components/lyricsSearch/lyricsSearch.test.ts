@@ -50,7 +50,24 @@ describe("the preview", () => {
 
 describe("the text for a song", () => {
     it("has the title and artist first", () => {
-        expect(getSongText({ title: "Grace", artist: "John", source: "Letras", lyrics: "Words" })).toBe("Title=Grace\nArtist=John\n\nWords")
-        expect(getSongText({ title: "", artist: "", source: "", lyrics: "Words" })).toBe("Words")
+        expect(getSongText({ title: "Grace", artist: "John", source: "Letras", lyrics: "[Bridge]\nWords" })).toBe("Title=Grace\nArtist=John\n\n[Bridge]\nWords")
+        expect(getSongText({ title: "", artist: "", source: "", lyrics: "Words" })).toBe("[verse]\nWords")
+    })
+
+    const textOf = (lyrics: string) => getSongText({ title: "", artist: "", source: "", lyrics })
+
+    it("has only verses when the words have no part names and nothing repeats", () => {
+        const parts = ["The cat sat down\nbeside the door", "A dog ran past\nthe garden wall", "One bird flew low\nacross the field", "The fish swam deep\nbelow the boat"]
+        // a part with a name keeps it, so the song maker does not guess "chorus"
+        expect(textOf(parts.join("\r\n\r\n"))).toBe(parts.map((part) => `[verse]\n${part}`).join("\n\n"))
+    })
+
+    it("makes a repeated part the chorus", () => {
+        const text = textOf("The cat sat down\n\nSing it now, sing!\n\nA dog ran past\n\nSing it now sing")
+        expect(text).toBe("[verse]\nThe cat sat down\n\n[chorus]\nSing it now, sing!\n\n[verse]\nA dog ran past\n\n[chorus]\nSing it now sing")
+    })
+
+    it("keeps the part names of the source", () => {
+        for (const lyrics of ["[Verse 1]\nOne\n\nTwo", "One\n\nChorus:\nTwo"]) expect(textOf(lyrics)).toBe(lyrics)
     })
 })

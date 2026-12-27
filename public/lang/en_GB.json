@@ -2022,7 +2022,7 @@
     "lyrics_search": {
         "placeholder": "Type the song title",
         "type_tip": "Type a title, then pick a song from the list.",
-        "press_tip": "Press a song to read its words first.",
+        "press_tip": "Select a song to preview the lyrics.",
         "nothing_found": "No songs found. Check the title and the internet connection.",
         "no_words": "The words of this song could not be shown. Try another one.",
         "back": "Back to results",
