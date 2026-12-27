@@ -93,6 +93,7 @@
     async function loadFilesAsync() {
         if ((onlineTab !== "pixabay" && onlineTab !== "unsplash") || activeView === "folder") return
 
+        const place = [onlineTab, activeView, searchValue].join("_")
         let onlineFiles: any[] = []
         if (onlineTab === "pixabay") {
             onlineFiles = await loadFromPixabay(searchValue || "landscape", activeView === "video")
@@ -100,11 +101,13 @@
             onlineFiles = await loadFromUnsplash(searchValue || "landscape")
         }
 
+        // it can be slow, and something else might be open or searched for now
+        if (active !== "online" || place !== [onlineTab, activeView, searchValue].join("_")) return
+
         hightlightActive()
 
         filteredFiles = clone(onlineFiles)
-        if (searchValue.length < 2) searchedFiles = clone(filteredFiles)
-        else filterSearch()
+        searchedFiles = clone(onlineFiles)
     }
 
     function setSubSubTab(id: string) {
@@ -118,7 +121,6 @@
         })
 
         if (active === "inputs") inputsTab = id
-        else if (active === "online") onlineTab = id
     }
 
     // Content providers with libraries, and are currently connected
@@ -150,13 +152,14 @@
     }
 
     const onlineTabs = ["website", "youtube", "vimeo"]
-    let onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
+    // the search can change it from outside
+    $: onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
     $: if (active === "online" && onlineTab === "pixabay" && (searchValue !== null || activeView)) loadFilesAsync()
     $: if (active === "online" && onlineTab === "unsplash" && (searchValue !== null || activeView)) loadFilesAsync()
 
     let prevActive: null | string = null
     let prevTab = ""
-    $: if (active || path) updateContent()
+    $: if (active || path || onlineTab) updateContent()
     async function updateContent() {
         if (prevActive === "online" && active !== "online") setView("all")
         if (active !== "online") prevTab = ""
@@ -366,6 +369,8 @@
     let searchFilterActive = false
     let searchedFiles: FileFolder[] = []
     async function filterSearch() {
+        // the online pictures were searched for the word already, and their names often don't have it
+        if (active === "online") return
         if (searchFilterActive) return
         searchFilterActive = true
 
@@ -638,7 +643,10 @@
                                 <Media credits={item.credits || {}} name={item.name || ""} path={item.path} thumbnailPath={item.previewUrl || item.thumbnailPath} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(item.extension || getExtension(item.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
                             {/if}
 
-                            <AlsoFound slot="end" />
+                            <!-- it's below the online pictures -->
+                            <svelte:fragment slot="end">
+                                {#if active !== "online"}<AlsoFound />{/if}
+                            </svelte:fragment>
                         </MediaGrid>
                     {:else}
                         <VirtualList items={searchedFiles} let:item={file}>
@@ -648,7 +656,9 @@
                                 <Media credits={file.credits || {}} thumbnail={$mediaOptions.mode !== "list"} name={file.name || ""} path={file.path} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(file.extension || getExtension(file.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
                             {/if}
 
-                            <AlsoFound slot="end" room />
+                            <svelte:fragment slot="end">
+                                {#if active !== "online"}<AlsoFound room />{/if}
+                            </svelte:fragment>
                         </VirtualList>
                     {/if}
                 {/key}
@@ -658,12 +668,14 @@
                 {#if active === "all" && !searchValue}
                     <EmptyDrawer title="media.empty" tip="media.empty_tip" button="new.system_folder" disabled={getAccess("media").global === "read"} on:click={() => addDrawerTabFolder("media")} />
                 {:else}
-                    <Center style="opacity: 0.2;{isSearchQuery(searchValue) ? 'height: auto;padding: 20px 0;' : ''}">
+                    <Center style="opacity: 0.2;{isSearchQuery(searchValue) && active !== 'online' ? 'height: auto;padding: 20px 0;' : ''}">
                         <Icon id="noImage" size={5} white />
                     </Center>
                 {/if}
             </div>
-            <AlsoFound room />
+            {#if active !== "online"}
+                <AlsoFound room />
+            {/if}
         {/if}
     </div>
 </div>

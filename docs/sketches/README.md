@@ -76,7 +76,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   last line. Pressing one opens it in the middle and changes nothing on the screen.
 - The start screen has no "Quick search" button (20 is newer than 14). Ctrl+G still opens it.
 
-## More items in the search (accepted by the owner 2026-12-27, not built yet)
+## More items in the search (accepted by the owner 2026-12-27, built 2026-12-27)
 
 [21](21-search-more-items.png)
 

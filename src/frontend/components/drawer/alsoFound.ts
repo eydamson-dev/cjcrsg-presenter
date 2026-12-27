@@ -3,16 +3,17 @@ import { Main } from "../../../types/IPC/Main"
 import type { FileFolder } from "../../../types/Main"
 import type { Show, ShowList } from "../../../types/Show"
 import { requestMain } from "../../IPC/main"
-import { activeTagFilter, audioFolders, categories, drawerTabsData, mediaFolders, overlayCategories, overlays, scriptures, showsCache, sortedShowsList } from "../../stores"
+import { activeTagFilter, audioFolders, audioPlaylists, categories, drawerTabsData, effectsLibrary, media, mediaFolders, overlayCategories, overlays, scriptures, showsCache, sortedShowsList } from "../../stores"
 import { getAccess } from "../../utils/profile"
 import { formatSearch, showSearch } from "../../utils/search"
 import { audioExtensions, imageExtensions, videoExtensions } from "../../values/extensions"
 import { keysToID, sortByName } from "../helpers/array"
+import { getExtension, getFileName, getMediaType } from "../helpers/media"
 import { getEditorKind } from "../present/itemKind"
 import { highlightText } from "../quicksearch/searchHighlight"
 
 export type FoundTab = "shows" | "media" | "audio" | "overlays"
-export type FoundItem = { id: string; type: "show" | "image" | "video" | "audio" | "overlay"; name: string; icon: string; kind: string }
+export type FoundItem = { id: string; type: "show" | "image" | "video" | "audio" | "overlay" | "playlist"; name: string; icon: string; kind: string; replace?: string[] }
 export type FoundGroup = { tab: FoundTab; items: FoundItem[] }
 
 const GROUPS: FoundTab[] = ["shows", "media", "audio", "overlays"]
@@ -26,7 +27,7 @@ const MAX_READ_TIME = 120000
 const MIN_BIBLE_LENGTH = 3
 
 /** What the search finds outside of the open tab. The query is empty when there is nothing to look for. */
-export const alsoFound = writable<{ query: string; groups: FoundGroup[]; bible: boolean }>({ query: "", groups: [], bible: false })
+export const alsoFound = writable<{ query: string; groups: FoundGroup[]; bible: boolean; online: boolean }>({ query: "", groups: [], bible: false, online: false })
 
 export const isSearchQuery = (searchValue: string) => formatSearch(searchValue).trim().length > 1
 
@@ -48,28 +49,41 @@ export function searchOtherTabs(openTab: string, searchValue: string) {
 
 async function search(openTab: string, query: string) {
     if (!isSearchQuery(query)) {
-        if (get(alsoFound).query) alsoFound.set({ query: "", groups: [], bible: false })
+        if (get(alsoFound).query) alsoFound.set({ query: "", groups: [], bible: false, online: false })
         return
     }
 
     const id = ++latestSearch
     const canOpen = (tab: string) => get(drawerTabsData)[tab]?.enabled !== false && getAccess(tab).global !== "none"
-    const tabs = GROUPS.filter((tab) => canOpen(tab) && (tab !== openTab || tab === "shows"))
+    const openData = get(drawerTabsData)[openTab]
+    // the "All" list of media and audio only has the files in the folders
+    const lacksSome = (tab: FoundTab) => tab === "shows" || ((tab === "media" || tab === "audio") && openData?.activeSubTab === "all")
+    const tabs = GROUPS.filter((tab) => canOpen(tab) && (tab !== openTab || lacksSome(tab)))
     const bible = openTab !== "scripture" && query.length >= MIN_BIBLE_LENGTH && canOpen("scripture") && Object.keys(get(scriptures)).length > 0
+    // only a line to press, nothing goes online before that
+    const isOnlineOpen = openTab === "media" && openData?.activeSubTab === "online" && ["pixabay", "unsplash"].includes(openData.openedSubSubTab?.online || "")
+    const online = canOpen("media") && !isOnlineOpen
 
     const found: { [key in FoundTab]?: FoundItem[] } = {}
-    const show = () => alsoFound.set({ query, bible, groups: getGroups(tabs, found) })
+    const show = () => alsoFound.set({ query, bible, online, groups: getGroups(tabs, found) })
 
     if (tabs.includes("shows")) found.shows = findShows(query, openTab === "shows")
     if (tabs.includes("overlays")) found.overlays = findOverlays(query)
 
     const folderTabs = tabs.filter((tab): tab is "media" | "audio" => tab === "media" || tab === "audio")
-    const findFiles = () => folderTabs.forEach((tab) => (found[tab] = findByName(folders[tab].files, query)))
+    const reading = folderTabs.map(readFolders)
+    const findFiles = () =>
+        folderTabs.forEach((tab) => {
+            const isOpen = tab === openTab
+            // wait for the first read of the open tab, or a favorite in a folder would show up and go away again
+            const isWaiting = isOpen && folders[tab].reading && !folders[tab].time
+            found[tab] = isWaiting ? [] : findTabFiles(tab, query, isOpen)
+        })
     findFiles()
     show()
 
     // the folders can be slow, and there might be a newer search when they are read
-    const isRead = await Promise.all(folderTabs.map(readFolders))
+    const isRead = await Promise.all(reading)
     if (id !== latestSearch || !isRead.includes(true)) return
 
     findFiles()
@@ -184,6 +198,52 @@ function getFile(tab: "media" | "audio", id: string, name: string): FoundItem[] 
     if (videoExtensions.includes(extension)) return [{ id, type: "video", name, icon: "media", kind: "items.video" }]
     if (imageExtensions.includes(extension)) return [{ id, type: "image", name, icon: "media", kind: "drawer.picture" }]
     return []
+}
+
+const FAVORITE_KINDS = { image: "drawer.picture_favorite", video: "drawer.video_favorite", audio: "drawer.audio_favorite" }
+
+/**
+ * The files in the folders, then favorites, sound effects and playlists, each file once.
+ * The open list has the files in the folders already, so they are left out then.
+ */
+function findTabFiles(tab: "media" | "audio", query: string, isOpen: boolean): FoundItem[] {
+    const favorites = sortByName(getFavorites(tab))
+    const favoritesById = new Map(favorites.map((item) => [item.id, item]))
+    const inFolders = findByName(folders[tab].files, query).map((file) => favoritesById.get(file.id) || file)
+
+    const others = findByName(favorites, query)
+    if (tab === "audio") others.push(...findByName(sortByName(getSoundEffects()), query), ...findPlaylists(query))
+
+    const listed = new Set(inFolders.map(({ id }) => id))
+    const extra = others.filter(({ id }) => {
+        if (listed.has(id)) return false
+        listed.add(id)
+        return true
+    })
+
+    return isOpen ? extra : [...inFolders, ...extra]
+}
+
+function getFavorites(tab: "media" | "audio"): FoundItem[] {
+    return Object.entries(get(media)).flatMap(([path, { favourite, audio }]): FoundItem[] => {
+        if (favourite !== true || (audio === true) !== (tab === "audio")) return []
+        const type = tab === "audio" ? "audio" : getMediaType(getExtension(path))
+        if (type !== "image" && type !== "video" && type !== "audio") return []
+        if (tab === "media" && type === "audio") return []
+        return [{ id: path, type, name: getFileName(path), icon: "star", kind: FAVORITE_KINDS[type] }]
+    })
+}
+
+/** By the name they are given in the sound effects. */
+function getSoundEffects(): FoundItem[] {
+    return get(effectsLibrary).map(({ path, name }) => ({ id: path, type: "audio", name, icon: "effect", kind: "drawer.sound_effect" }))
+}
+
+function findPlaylists(query: string): FoundItem[] {
+    return findByName(sortByName(keysToID(get(audioPlaylists))), query).map(({ id, name, songs }) => {
+        const count = songs?.length || 0
+        return { id, type: "playlist", name, icon: "playlist", kind: count === 1 ? "drawer.playlist_song" : "drawer.playlist_songs", replace: [String(count)] }
+    })
 }
 
 // LIST
