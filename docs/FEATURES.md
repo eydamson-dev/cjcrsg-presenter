@@ -1,0 +1,84 @@
+# What is different from FreeShow
+
+CJCRSG Presenter is made from [FreeShow](https://github.com/ChurchApps/FreeShow) by ChurchApps. This list has what we added
+or changed for our church, for the README and a future website. It is made from the merged pull requests; the number
+after each part says which. The songs and names in the pictures are examples.
+
+Add a line here when a change people can see is merged.
+
+## Start and services
+
+- Type a name and press "Create service". The name is filled in with the next Sunday that has no service yet. ([#3], [#4])
+- "New service" is one press. ([#4])
+- "Add to service" is one button for songs, presentations, files from the computer (many at once) and pasted YouTube, Vimeo
+  or website links. ([#4], [#8])
+- "New song" and "New presentation" open the editor at once, with no window to fill in. ([#8])
+- Songs, presentations, media, audio and overlays have a plus button that adds them to the service. Scripture has "Add to
+  service". ([#3], [#4])
+
+![Start screen](features/start.png)
+
+## Edit and present on one screen
+
+- The middle is for editing and the right side is for showing. ([#3])
+- Editing never changes what the church sees. A changed slide waits until you press "Update screen". ([#3], [#4])
+- "On screen now" shows a live picture of each output, with Back, Next and Clear always in view. ([#4])
+- When more than one thing is on the screen, each is listed by name and can be taken off alone. ([#4])
+- Pictures, videos, websites, overlays and cameras have one clear "Show on screen" button. ([#4])
+- Two layouts, switched with one button. The second gives the words or slides their own column. ([#4])
+
+![A song on the screen](features/song.png)
+
+## Songs
+
+- Type or paste the words on one free page. An empty line starts a new slide. ([#3])
+- A part that is sung more than once is written once. "Change song order" moves, removes and repeats parts. ([#3])
+- Click the words to show them. Short tags such as V1 and C1 mark the parts. ([#3], [#4])
+- Find, Clean up, and a choice of how many lines are on a slide. ([#3])
+
+## Presentations and slides
+
+- Add text, pictures, timers and backgrounds with one press. ([#3])
+- Picking a slide to edit never puts it on the screen. ([#3])
+- Font, size, color, alignment and letter case are together above the slide. Text colors come with suggestions that are easy to
+  read on the background. ([#3])
+- Auto size, spacing, lines, lists, outline, shadow and more are in the same place, for songs and scripture too. ([#7])
+
+![A presentation](features/presentation.png)
+
+## Search
+
+- One search field that is always open. ([#8])
+- It looks in the library, media, audio and overlays at the same time, and can look for the word in the Bible. ([#8])
+- It also finds files in folders inside your media and audio folders. ([#10])
+- Opening a result changes nothing on the screen. ([#8])
+
+![Search in everything](features/search.png)
+
+## Easier to use
+
+- Plain words: Present, Library and Service, in place of Show, Shows and Project. ([#3])
+- Fewer tabs. Templates, Calendar and Functions are behind "More…", and Settings lists the common pages first. ([#3], [#4])
+- Empty tabs say what they are for and have the button that fills them. ([#4])
+- More room for the editor, and it also works in small windows. ([#4])
+
+## Our own app
+
+- Our name, logo and blue colors. ([#1])
+- A light and dark switch at the top. ([#1])
+- No usage statistics are sent. ([#1])
+- Its own settings and data, separate from an installed FreeShow. ([#1])
+
+![Light colors](features/light.png)
+
+## From FreeShow
+
+These come from FreeShow and were kept: more than one output, stage display, phone remote, OBS, NDI, streaming, MIDI,
+cameras, templates, imports from other programs, and cloud services.
+
+[#1]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/1
+[#3]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/3
+[#4]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/4
+[#7]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/7
+[#8]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/8
+[#10]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/10
