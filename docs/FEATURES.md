@@ -36,7 +36,13 @@ Add a line here when a change people can see is merged.
 - Click the words to show them. Short tags such as V1 and C1 mark the parts. ([#3], [#4])
 - Find, Clean up, and a choice of how many lines are on a slide. ([#3])
 - "Search lyrics online" finds a song by its title. You read the words first, then use them. It is also in the library search,
-  where it makes the song for you. ([#14])
+  where it makes the song for you. ([#14], [#15])
+
+## Songs and presentations
+
+- "Songs" and "Presentations" are two tabs at the bottom, each with its own categories and counts. ([#15])
+- Each has its own button, "New song" or "New presentation". ([#15])
+- "Move to Songs" or "Move to Presentations" is in the right-click menu. ([#15])
 
 ## Presentations and slides
 
@@ -51,7 +57,7 @@ Add a line here when a change people can see is merged.
 ## Search
 
 - One search field that is always open. ([#8])
-- It looks in the library, media, audio and overlays at the same time, and can look for the word in the Bible. ([#8])
+- It looks in songs, presentations, media, audio and overlays at the same time, and can look for the word in the Bible. ([#8])
 - It also finds files in folders inside your media and audio folders. ([#10])
 - It also finds your favorites, sound effects and playlists. ([#12])
 - A last line looks for the word in online pictures. ([#12])
@@ -61,7 +67,7 @@ Add a line here when a change people can see is merged.
 
 ## Easier to use
 
-- Plain words: Present, Library and Service, in place of Show, Shows and Project. ([#3])
+- Plain words: Present, Songs, Presentations and Service, in place of Show, Shows and Project. ([#3], [#15])
 - Fewer tabs. Templates, Calendar and Functions are behind "More…", and Settings lists the common pages first. ([#3], [#4])
 - Empty tabs say what they are for and have the button that fills them. ([#4])
 - More room for the editor, and it also works in small windows. ([#4])
@@ -88,3 +94,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#10]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/10
 [#12]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/12
 [#14]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/14
+[#15]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/15

@@ -12,7 +12,7 @@ Keep this file to about one page. It is read in every session. Change it when so
 | Service | `project` |
 | Song or presentation | `show` |
 | Present page | `activePage` is `"show"` |
-| Library (bottom tab) | the `shows` drawer tab |
+| Songs, Presentations (bottom tabs) | the `shows` drawer tab, open by kind |
 
 Keep the code names and the `.show` files as they are, so updates from FreeShow can still be merged. Text is in
 `public/lang/`: add or change it in `en.json`, `en_GB.json` and `en_ZM.json`. The other languages keep FreeShow's words.
@@ -32,7 +32,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Put a slide on the screen, clear it | `components/present/playSlide.ts`, `components/helpers/output.ts`, `components/output/clear.ts` |
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
-| If an item or a category is for songs or presentations, moving items | `components/library/` (only `kinds.ts` decides) |
+| Songs and presentations: kind (only `kinds.ts` decides), open tab, its button, moving | `components/library/` |
 | Search field, "Also found" in the other tabs | `components/drawer/Drawer.svelte`, `AlsoFound.svelte`, `alsoFound.ts` |
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
 | "Search lyrics online" | `components/lyricsSearch/` |

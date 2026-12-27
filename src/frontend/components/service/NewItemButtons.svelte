@@ -1,18 +1,20 @@
 <script lang="ts">
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { KINDS, type ItemKind } from "../library/kinds"
     import { createFromButton } from "../main/popups/createShow/newItem"
 
     export let name = ""
+    /** only the button for this kind, or both */
+    export let kind: ItemKind | "" = ""
 </script>
 
 <div class="newItems">
-    <MaterialButton variant="contained" icon="song" style="padding: 9px 18px;" on:click={() => createFromButton("song", name)}>
-        <T id="new.song" />
-    </MaterialButton>
-    <MaterialButton variant="contained" icon="presentation" style="padding: 9px 18px;" on:click={() => createFromButton("presentation", name)}>
-        <T id="new.presentation" />
-    </MaterialButton>
+    {#each kind ? [kind] : KINDS as item (item)}
+        <MaterialButton variant="contained" icon={item} style="padding: 9px 18px;" on:click={() => createFromButton(item, name)}>
+            <T id="new.{item}" />
+        </MaterialButton>
+    {/each}
 </div>
 
 <style>

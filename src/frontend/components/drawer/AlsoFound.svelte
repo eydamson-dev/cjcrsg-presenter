@@ -1,11 +1,13 @@
 <script lang="ts">
     import { tick } from "svelte"
     import type { DrawerTabIds } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePage, activeShow, activeTagFilter, drawer, drawerTabsData, focusMode, mediaOptions } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePage, activeShow, activeTagFilter, drawer, drawerTabsData, focusMode, mediaOptions, special } from "../../stores"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import type { ItemKind } from "../library/kinds"
+    import { getOpenKind, switchKind } from "../library/openKind"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import AddToService from "../service/AddToService.svelte"
     import { canAddToService } from "../service/openService"
@@ -43,13 +45,23 @@
 
     function openTab(tab: FoundTab) {
         // everything that was found should be in the list
-        if (tab === "shows") activeTagFilter.set([])
+        if (tab === "songs") return openLibrary("song")
+        if (tab === "presentations") return openLibrary("presentation")
         if (tab === "media") {
             activeMediaTagFilter.set([])
             mediaOptions.update((a) => ({ ...a, view: "all" }))
         }
         setDrawerTabData(tab, "all")
         changeTab(tab)
+    }
+
+    function openLibrary(kind: ItemKind) {
+        activeTagFilter.set([])
+        // the search field is emptied when songs or presentations take the place of what is open
+        if ($activeDrawerTab !== "shows" || getOpenKind($special) !== kind) keepSearch(query)
+        switchKind(kind)
+        setDrawerTabData("shows", "all")
+        activeDrawerTab.set("shows")
     }
 
     // the word is not kept, so all of the playlist is there

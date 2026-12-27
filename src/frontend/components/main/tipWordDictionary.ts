@@ -6,7 +6,8 @@ const dictionary = [
     { fallback: "dynamic values", key: "popup.dynamic_values", tip: "Text that can change dynamically.<br>Right click any textbox to add." },
     { fallback: "metadata", key: "tools.metadata", tip: "Information about the current song or presentation.<br>Often song attribution/source." },
     { fallback: "category", key: "info.category", tip: "Used in the drawer to organize content." },
-    { fallback: "library", key: "tabs.shows", tip: "tabs.shows_info" },
+    { fallback: "songs tab", key: "tabs.songs", tip: "tabs.songs_info" },
+    { fallback: "presentations tab", key: "tabs.presentations", tip: "tabs.presentations_info" },
     { fallback: "action", key: "popup.action", tip: "An action is used to automate tasks in the program. Mainly created in Functions>Actions." }
 ]
 

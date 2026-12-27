@@ -2,7 +2,7 @@ import { get } from "svelte/store"
 import { OUTPUT } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
 import type { ShowType } from "../../types/Show"
-import type { DrawerTabIds, TopViews } from "../../types/Tabs"
+import type { TopViews } from "../../types/Tabs"
 import { clearAudio } from "../audio/audioFading"
 import { AudioPlayer } from "../audio/audioPlayer"
 import { menuClick } from "../components/context/menuClick"
@@ -23,8 +23,8 @@ import { isEditingSlides, presentScreen } from "../components/present/presentScr
 import { requestMain, sendMain } from "../IPC/main"
 import { changeSlidesView } from "../show/slides"
 import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeStage, alertMessage, audioChannelsData, contextActive, drawer, editMode, focusedArea, focusMode, guideActive, media, os, outLocked, outputs, playingVideoState, projects, quickSearchActive, refreshEditSlide, selected, showRecentlyUsedProjects, special, spellcheck, styles, timelineRecordingAction, topContextActive } from "../stores"
+import { getTabButtons, openTabButton } from "../components/library/tabButtons"
 import { audioExtensions, imageExtensions, videoExtensions } from "../values/extensions"
-import { drawerTabs } from "../values/tabs"
 import { activeShow } from "./../stores"
 import { hideDisplay, isOutputWindow, togglePanels, triggerFunction } from "./common"
 import { getAccess } from "./profile"
@@ -180,12 +180,12 @@ export function keydown(e: KeyboardEvent) {
     }
 
     if (e.ctrlKey || e.metaKey) {
-        const drawerMenus = Object.keys(drawerTabs) as DrawerTabIds[]
+        const drawerMenus = getTabButtons()
         if (document.activeElement === document.body && Object.keys(drawerMenus).includes((Number(e.key) - 1).toString())) {
-            const tabId = drawerMenus[Number(e.key) - 1]
-            if (getAccess(tabId).global === "none") return
+            const button = drawerMenus[Number(e.key) - 1]
+            if (getAccess(button.tab).global === "none") return
 
-            activeDrawerTab.set(tabId)
+            openTabButton(button)
             // open drawer
             if (get(drawer).height < 300) drawer.set({ height: get(drawer).stored || 300, stored: null })
             return

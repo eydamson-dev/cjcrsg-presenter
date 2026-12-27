@@ -50,6 +50,9 @@
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getMediaType } from "../helpers/media"
+    import type { ItemKind } from "../library/kinds"
+    import { canMoveToKind } from "../library/moveItems"
+    import { getOpenKind } from "../library/openKind"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
@@ -68,6 +71,12 @@
     let hide = false
     let enabled: boolean = menu?.enabled ? true : false
     let customTitle: string = ""
+
+    // "Move to Songs" is for presentations, and the other way around
+    const checkMove = (kind: ItemKind) => {
+        if ($selected.id !== "show_drawer" || getOpenKind($special) === kind) hide = true
+        else disabled = !$selected.data.some((a) => canMoveToKind(a.id, kind))
+    }
 
     // "Copy to all slides"
     const checkLinkedItem = (key: keyof ReturnType<typeof getLinkedItemStatus>) => {
@@ -103,6 +112,8 @@
                 if (output?.rtmpData?.streaming || output?.webrtcData?.streaming) disabled = true
             }
         },
+        move_to_songs: () => checkMove("song"),
+        move_to_presentations: () => checkMove("presentation"),
         private: () => {
             let show = $shows[$selected.data[0]?.id]
             if (!show) return

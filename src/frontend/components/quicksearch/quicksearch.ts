@@ -1,4 +1,7 @@
 import { get } from "svelte/store"
+import { KINDS } from "../library/kinds"
+import { switchKind } from "../library/openKind"
+import { KIND_TABS } from "../library/tabButtons"
 import { uid } from "uid"
 import { sendMain } from "../../IPC/main"
 import {
@@ -385,7 +388,9 @@ const triggerActions = {
         }
 
         if (!top.includes(id)) {
-            openDrawer(id)
+            const kind = KINDS.find((a) => KIND_TABS[a].id === id)
+            if (kind) switchKind(kind)
+            openDrawer(kind ? "shows" : id)
             return
         }
 
@@ -568,7 +573,8 @@ const mainPages = [
     { id: "draw", name: "menu.draw", icon: "draw" },
     { id: "settings", name: "menu.settings", icon: "settings" },
     // drawer tabs
-    { id: "shows", name: "tabs.shows", icon: "shows", aliases: ["category.song", "category.presentation", "-Library", "-Preview"] },
+    { id: "songs", name: "tabs.songs", icon: "song", aliases: ["category.song", "-Library", "-Preview"] },
+    { id: "presentations", name: "tabs.presentations", icon: "presentation", aliases: ["category.presentation", "-Library", "-Preview"] },
     { id: "media", name: "tabs.media", icon: "media", aliases: ["category.pictures", "category.videos", "-Photos", "-Images", "-Films"] },
     { id: "audio", name: "tabs.audio", icon: "audio", aliases: ["category.music", "media.volume", "audio.metronome", "audio.settings"] },
     { id: "overlays", name: "tabs.overlays", icon: "overlays", aliases: ["-Props", "-Alerts", "-Messages", "-Popups", "-Notices"] },

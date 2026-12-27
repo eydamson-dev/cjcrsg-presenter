@@ -156,8 +156,17 @@ test("Launch electron app", async () => {
         // The library is closed to leave room for the lyrics, until it's needed
         const drawer = window.locator(".drawer")
         await expect(drawer).toHaveCSS("height", "40px")
-        await drawer.locator("button#shows").click({ timeout: timeoutMs })
+        await drawer.locator("button#songs").click({ timeout: timeoutMs })
         await expect(drawer.locator("button#closeDrawer")).toBeVisible({ timeout: timeoutMs })
+
+        // The new song is under Songs, and not under Presentations
+        const librarySong = drawer.locator(".item", { hasText: "New Test Song" })
+        await expect(librarySong).toHaveCount(1, { timeout: timeoutMs })
+        await drawer.locator("button#presentations").click({ timeout: timeoutMs })
+        await expect(drawer.locator("button#presentations")).toHaveClass(/isActive/, { timeout: timeoutMs })
+        await expect(librarySong).toHaveCount(0, { timeout: timeoutMs })
+        await drawer.locator("button#songs").click({ timeout: timeoutMs })
+        await expect(librarySong).toHaveCount(1, { timeout: timeoutMs })
 
         // Tabs that are used less are behind "More"
         await expect(drawer.locator("button#functions")).toHaveCount(0)
@@ -176,7 +185,7 @@ test("Launch electron app", async () => {
         await librarySearch.fill("qqzzxxjj", { timeout: timeoutMs })
         const newButtons = drawer.locator("#newItemButtons")
         await expect(newButtons.getByText("New song", { exact: true })).toBeVisible({ timeout: timeoutMs })
-        await expect(newButtons.getByText("New presentation", { exact: true })).toBeVisible({ timeout: timeoutMs })
+        await expect(newButtons.getByText("New presentation", { exact: true })).toHaveCount(0)
         await expect(drawer.getByText("Qqzzxxjj", { exact: true })).toBeVisible({ timeout: timeoutMs })
         await expect(window.locator("#newShowBtn")).toHaveCount(0)
 
@@ -187,7 +196,7 @@ test("Launch electron app", async () => {
         await alsoFound.getByText("Open Overlays", { exact: true }).click({ timeout: timeoutMs })
         await expect(drawer.locator("button#overlays")).toHaveClass(/isActive/, { timeout: timeoutMs })
         await expect(librarySearch).toHaveValue("clock", { timeout: timeoutMs })
-        await drawer.locator("button#shows").click({ timeout: timeoutMs })
+        await drawer.locator("button#songs").click({ timeout: timeoutMs })
         await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
         await librarySearch.fill("qqzzxxjj", { timeout: timeoutMs })
         await librarySearch.press("Escape")
