@@ -50,6 +50,7 @@ Add a line here when a change people can see is merged.
 
 - One search field that is always open. ([#8])
 - It looks in the library, media, audio and overlays at the same time, and can look for the word in the Bible. ([#8])
+- It also finds files in folders inside your media and audio folders. ([#10])
 - Opening a result changes nothing on the screen. ([#8])
 
 ![Search in everything](features/search.png)
@@ -80,3 +81,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#4]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/4
 [#7]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/7
 [#8]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/8
+[#10]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/10
