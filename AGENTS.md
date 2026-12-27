@@ -61,6 +61,13 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
   icons and words. No simple box drawings.
 - No usage statistics. Do not bring back `utils/analytics.ts` when merging from FreeShow.
 
+## From an idea to the app
+
+- The owner says what to change. Ask what is missing, all at once, then sketch old and new side by side. Build nothing yet.
+- When the owner accepts it, record it in the unfinished list in their words and mark it **Ready to build**. The owner starts the
+  build with `/start-build` (`.claude/skills/start-build/SKILL.md`). Only a clear bug or a wrong word is fixed right away.
+- Always set the model and effort of subagents and new sessions yourself: the cheapest that does the task correctly.
+
 ## Sessions and unfinished work
 
 The unfinished work is the `## Unfinished` list in the owner's Engineering vault, note `Projects/CJCRSG-Presenter.md`. In
