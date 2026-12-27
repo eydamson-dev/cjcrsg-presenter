@@ -76,6 +76,15 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   last line. Pressing one opens it in the middle and changes nothing on the screen.
 - The start screen has no "Quick search" button (20 is newer than 14). Ctrl+G still opens it.
 
+## More items in the search (accepted by the owner 2026-12-27, not built yet)
+
+[21](21-search-more-items.png)
+
+- "Also found" also has favorites, sound effects and playlists, in the Media and Audio groups. No file is listed twice.
+- Pressing a playlist opens it in the Audio tab, and no sound starts. A playlist has no plus button (21 still shows one).
+- Pressing a sound effect only opens it in the middle. No sound starts.
+- The last line looks for the word in online pictures, and goes online only when it is pressed. Pictures only, no videos.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.
