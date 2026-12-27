@@ -54,9 +54,22 @@ export function getPreviewLines(lyrics: string): PreviewLine[] {
         })
 }
 
+const isPartName = (line: string) => BRACKETS.test(line.trim()) || PART_NAME.test(line.trim())
+const plainWords = (part: string) => part.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
+
+/** Words without any part names would get guessed ones: here only a part that is repeated is a chorus. */
+function addPartNames(lyrics: string) {
+    const text = lyrics.replace(/\r/g, "").trim()
+    if (!text || text.split("\n").some(isPartName)) return lyrics
+
+    const parts = text.split(/\n\s*\n/)
+    const words = parts.map(plainWords)
+    return parts.map((part, i) => `[${words.indexOf(words[i]) !== words.lastIndexOf(words[i]) ? "chorus" : "verse"}]\n${part}`).join("\n\n")
+}
+
 /** The text a song is made from, with the title and artist as its details. */
 export function getSongText({ title, artist, lyrics }: FoundLyrics) {
     const details = [title && `Title=${title}`, artist && `Artist=${artist}`].filter(Boolean)
     const intro = details.length ? `${details.join("\n")}\n\n` : ""
-    return intro + lyrics
+    return intro + addPartNames(lyrics)
 }
