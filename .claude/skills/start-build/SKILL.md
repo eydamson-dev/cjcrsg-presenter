@@ -64,7 +64,8 @@ The owner says what they want in either session. Sort it, and tell them in one l
 
 ## 6. Show the result
 
-- Push the branch and open the pull request. Never merge it unless the owner says so.
+- Push the branch and open the pull request. The owner tests it before the merge: offer to open the app from the branch, with a copy
+  of the data, next to their own app. Merge only when they have tested it and say "merge". "Update my app" is not a yes to merge: ask.
 - Show pictures of the real app next to the accepted sketches. Say in plain words what works, what was not checked, what differs
   from the sketch, and each model and effort that was used.
 - Add the accepted sketches to `docs/sketches/`, and mark the item **Waiting for the owner** in the list, with the pull request.
