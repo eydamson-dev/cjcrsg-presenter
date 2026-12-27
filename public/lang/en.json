@@ -127,7 +127,7 @@
         "presentation_tip": "Start with a blank slide",
         "lines_per_slide": "Lines per slide",
         "lines_per_slide_tip": "Split the lyrics into slides with this many lines",
-        "find_lyrics": "Find lyrics on the web",
+        "find_lyrics": "Search lyrics online",
         "web": "Web search",
         "search_web": "Search for song on the web",
         "search_results": "Search results",
@@ -606,6 +606,7 @@
     },
     "popup": {
         "show": "New",
+        "search_lyrics": "Search lyrics online",
         "select_show": "Select a song or presentation",
         "select_template": "Select template",
         "select_overlay": "Select overlay",
@@ -1956,7 +1957,7 @@
         "drawer_search": "Search for content in the active drawer tab (songs, etc.). Use the shortcut CTRL/CMD+F for quicker access.",
         "drawer_shows": "Organize your songs and presentations in different categories. Drag & drop any selected item to move it.",
         "create_show_button": "Click this to create a new song or presentation.",
-        "create_show_popup": "Choose Song to paste the lyrics or find them on the web, or choose Presentation to start with a blank slide.",
+        "create_show_popup": "Choose Song to paste the lyrics or search for them online, or choose Presentation to start with a blank slide.",
         "show": "This is where you edit. Type or paste the words of a song, or design the slides of a presentation. Nothing you change here appears on the screen by itself.",
         "media": "You can add media content with drag and drop, from the drawer or from your computer, into a song, a presentation or a service.",
         "show_slide": "This is where you present. Click the words or a slide to show it, and use Next or the arrow keys to go on. If you change what is on the screen, click Update screen to show the new version.",
@@ -2014,6 +2015,16 @@
         "sound_effect": "Sound effect",
         "playlist_song": "Playlist, 1 song",
         "playlist_songs": "Playlist, $1 songs",
-        "search_online": "Look for \"{}\" in online pictures"
+        "search_online": "Look for \"{}\" in online pictures",
+        "search_lyrics": "Look for \"{}\" lyrics online"
+    },
+    "lyrics_search": {
+        "placeholder": "Type the song title",
+        "type_tip": "Type a title, then pick a song from the list.",
+        "press_tip": "Select a song to preview the lyrics.",
+        "nothing_found": "No songs found. Check the title and the internet connection.",
+        "no_words": "The words of this song could not be shown. Try another one.",
+        "back": "Back to results",
+        "use": "Use these lyrics"
     }
 }

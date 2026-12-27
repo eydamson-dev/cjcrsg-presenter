@@ -34,6 +34,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
 | Search field, "Also found" in the other tabs | `components/drawer/Drawer.svelte`, `AlsoFound.svelte`, `alsoFound.ts` |
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
+| "Search lyrics online" | `components/lyricsSearch/` |
 | Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
 | Slide drawing area, text style tools | `components/edit/editors/SlideEditor.svelte`, `components/edit/tools/BoxStyle.svelte`, `components/edit/scripts/textStyle.ts` |
 | Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |

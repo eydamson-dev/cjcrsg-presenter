@@ -106,7 +106,7 @@ describe("groups", () => {
     it("need two letters", async () => {
         await search("calendar", "grace")
         await search("calendar", "g")
-        expect(get(alsoFound)).toEqual({ query: "", groups: [], bible: false, online: false })
+        expect(get(alsoFound)).toEqual({ query: "", groups: [], bible: false, online: false, lyrics: false })
     })
 
     it("have the library when its open category leaves some out", async () => {
@@ -273,6 +273,18 @@ describe("online pictures", () => {
     it("are not asked by the search", async () => {
         await search("calendar", "grace")
         expect(requestMain.mock.calls.map(([id]) => id)).toEqual(["READ_FOLDER", "READ_FOLDER"])
+    })
+})
+
+describe("lyrics online", () => {
+    it("is offered in the library, to those who can make songs", async () => {
+        await search("shows", "grace")
+        expect(get(alsoFound).lyrics).toBe(true)
+        await search("media", "grace")
+        expect(get(alsoFound).lyrics).toBe(false)
+        access.shows = { global: "read" }
+        await search("shows", "grace")
+        expect(get(alsoFound).lyrics).toBe(false)
     })
 })
 

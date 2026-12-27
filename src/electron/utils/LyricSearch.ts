@@ -11,7 +11,8 @@ export class LyricSearch {
         const results = await Promise.all([LyricSearch.searchGenius(artist, title), LyricSearch.searchUltimateGuitar(artist, title), LyricSearch.searchLetras(title), LyricSearch.searchHymnary(title)])
         const joinedResults: LyricSearchResult[] = results.flat()
 
-        lyricsSearchCache.set(cacheKey, joinedResults)
+        // nothing can mean there was no internet, so it is searched again next time
+        if (joinedResults.length) lyricsSearchCache.set(cacheKey, joinedResults)
         return joinedResults
     }
 

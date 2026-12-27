@@ -35,6 +35,8 @@ Add a line here when a change people can see is merged.
 - A part that is sung more than once is written once. "Change song order" moves, removes and repeats parts. ([#3])
 - Click the words to show them. Short tags such as V1 and C1 mark the parts. ([#3], [#4])
 - Find, Clean up, and a choice of how many lines are on a slide. ([#3])
+- "Search lyrics online" finds a song by its title. You read the words first, then use them. It is also in the library search,
+  where it makes the song for you. ([#14])
 
 ## Presentations and slides
 
@@ -85,3 +87,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#8]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/8
 [#10]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/10
 [#12]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/12
+[#14]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/14
