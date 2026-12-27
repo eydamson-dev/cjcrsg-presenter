@@ -1,4 +1,4 @@
-import type { NativeImage, ResizeOptions } from "electron"
+import type { NativeImage } from "electron"
 import { app, BrowserWindow, nativeImage } from "electron"
 import fs from "fs"
 import path from "path"
@@ -10,10 +10,10 @@ import type { Resolution } from "../../types/Settings"
 import { requestToMain, sendToMain } from "../IPC/main"
 import { OutputHelper } from "../output/OutputHelper"
 import { createFolder, deleteFile, doesPathExist, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, makeDir, normalizeLocalPath, openInSystem, sanitizeFileName } from "../utils/files"
-import { waitUntilValueIsDefined } from "../utils/helpers"
 import { captureOptions } from "../utils/windowOptions"
 import { imageExtensions, videoExtensions } from "./media"
 import { appDataPath } from "./store"
+import { WorkQueue } from "./workQueue"
 
 export async function doesMediaExist(data: { path: string; creationTime?: number; noCache?: boolean }) {
     if (!(await doesPathExistAsync(data.path))) {
@@ -45,97 +45,48 @@ function deleteThumbnails(filePath: string) {
     })
 }
 
-const currentlyGenerating = new Set<string>()
+// Each one loads the full picture or video in the main window, and some graphics cards only have room for a few:
+// too many at once crashes the window.
+const MAX_AT_ONCE = 2
+const CAPTURE_TIMEOUT = 15000
+const thumbnailQueue = new WorkQueue(MAX_AT_ONCE, CAPTURE_TIMEOUT)
+
 export async function getThumbnail(data: { input: string; size: number }) {
     const inputStats = await getFileStatsAsync(data.input)
     if (!inputStats) return { ...data, output: "" }
 
-    const mediaId = `${data.input}-${data.size}`
-    if (currentlyGenerating.has(mediaId)) {
-        await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
-
-        return finish(getThumbnailPath(data.input, data.size))
-    }
-    currentlyGenerating.add(mediaId)
-
-    const outputPath = getThumbnailPath(data.input, data.size || 500)
-    const outputStats = await getFileStatsAsync(outputPath)
+    const size = data.size || 500
+    const output = getThumbnailPath(data.input, size)
+    const outputStats = await getFileStatsAsync(output)
     if (outputStats) {
-        if (inputStats.mtimeMs > outputStats.mtimeMs) {
-            // source file is newer than thumbnail, delete old thumbnail
-            deleteFile(outputPath)
-        } else {
-            return finish(outputPath)
-        }
+        if (inputStats.mtimeMs <= outputStats.mtimeMs) return { ...data, output }
+        // source file is newer than thumbnail, delete old thumbnail
+        deleteFile(output)
     }
 
-    createThumbnail(data.input, data.size || 500)
-
-    await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
-
-    return finish(outputPath)
-
-    function finish(output: string) {
-        // release the lock if it's still held (cache hit, or generation that timed out without clearing it)
-        if (currentlyGenerating.has(mediaId)) currentlyGenerating.delete(mediaId)
-
-        if (failedPaths.includes(mediaId)) {
-            failedPaths.splice(failedPaths.indexOf(mediaId), 1) // allow retrying
-            return { ...data, output: "" }
-        }
-
-        return { ...data, output }
-    }
+    const success = await generateThumbnail(data.input, output, size, true)
+    return { ...data, output: success ? output : "" }
 }
 
 export function createThumbnail(filePath: string, size = 250) {
     if (!filePath) return ""
 
     const outputPath = getThumbnailPath(filePath, size)
-
-    addToGenerateQueue({ input: filePath, output: outputPath, size })
+    generateThumbnail(filePath, outputPath, size)
 
     return outputPath
 }
 
-type Thumbnail = { input: string; output: string; size: number }
-const thumbnailQueue: Thumbnail[] = []
-function addToGenerateQueue(data: Thumbnail) {
-    thumbnailQueue.push(data)
-    nextInQueue()
+async function generateThumbnail(input: string, output: string, size: number, first = false) {
+    const extension = getExtension(input)
+    if (![...imageExtensions, ...videoExtensions].includes(extension)) return false
+    if (await doesPathExistAsync(output)) return true
+
+    // captured with canvas in main window
+    const id = `${input}-${size}`
+    return thumbnailQueue.add(id, () => sendToMain(ToMain.CAPTURE_CANVAS, { input, output, size: { width: size }, extension, config: { seek: 0.5 }, id }), first)
 }
 
-// let working = false
-function nextInQueue() {
-    // if (working) return
-    if (!thumbnailQueue[0]) return
-
-    // working = true
-    generateThumbnail(thumbnailQueue.shift()!)
-}
-
-function generationFinished(mediaId: string) {
-    // working = false
-    nextInQueue()
-
-    if (currentlyGenerating.has(mediaId)) currentlyGenerating.delete(mediaId)
-}
-
-async function generateThumbnail(data: Thumbnail) {
-    const mediaId = `${data.input}-${data.size}`
-    if (![...imageExtensions, ...videoExtensions].includes(getExtension(data.input))) return generationFinished(mediaId)
-    if (await doesPathExistAsync(data.output)) {
-        generationFinished(mediaId)
-        return
-    }
-
-    try {
-        await generate(data.input, data.output, String(data.size) + "x?", { seek: 0.5 }, mediaId)
-    } catch (err) {
-        console.error(err)
-        generationFinished(mediaId)
-    }
-}
 let thumbnailFolderPath = ""
 export function getThumbnailFolderPath() {
     if (thumbnailFolderPath) return thumbnailFolderPath
@@ -174,75 +125,10 @@ export function filePathHashCode(str: string) {
     return "a" + hash.toString()
 }
 
-/// // GENERATE /////
-
-interface Config {
-    seek?: number // 0-1
-    // format?: "jpg" | "jpeg" | "png"
-    // quality?: number // 0-100
-}
-// const customImageCapture = ["gif", "webp"]
-async function generate(input: string, output: string, size: string, config: Config = {}, mediaId: string) {
-    if (!input || !output) {
-        generationFinished(mediaId)
-        return
-    }
-
-    const parsedSize = parseSize(size)
-    // let extension = getExtension(input)
-
-    // capture images directly from electron nativeImage (fastest)
-    // WIP this was unreliable
-    // if (!customImageCapture.includes(extension) && defaultSettings.imageExtensions.includes(extension)) return captureImage(input, output, parsedSize)
-
-    // capture other media with canvas in main window
-    await captureWithCanvas({ input, output, size: parsedSize, extension: getExtension(input), config, id: mediaId })
-}
-
-let mediaBeingCaptured = 0
-const captureTimeouts = new Map<string, NodeJS.Timeout>()
-const CAPTURE_TIMEOUT = 15000
-const maxAmount = 20
-const refillMargin = maxAmount * 0.6
-async function captureWithCanvas(data: { input: string; output: string; size: ResizeOptions; extension: string; config: Config; id: string }) {
-    if (!(await doesPathExistAsync(data.input))) {
-        generationFinished(data.id)
-        return
-    }
-
-    mediaBeingCaptured++
-
-    const timeout = setTimeout(() => {
-        mediaBeingCaptured = Math.max(0, mediaBeingCaptured - 1)
-        captureTimeouts.delete(data.id)
-        failedPaths.push(data.id)
-        generationFinished(data.id)
-    }, CAPTURE_TIMEOUT)
-    captureTimeouts.set(data.id, timeout)
-
-    sendToMain(ToMain.CAPTURE_CANVAS, data)
-
-    // let captureIndex = mediaBeingCaptured
-    // console.time("CAPTURING: " + captureIndex + " - " + data.input)
-
-    // generate a max amount at the same time
-    if (mediaBeingCaptured > maxAmount) await waitUntilValueIsDefined(() => mediaBeingCaptured < refillMargin)
-    // while (mediaBeingCaptured >= maxAmount)
-
-    // console.timeEnd("CAPTURING: " + captureIndex + " - " + data.input)
-    // generationFinished(mediaId)
-}
-
-const failedPaths: string[] = []
 export function saveImage(data: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }) {
     const dataURL = data.base64
     const buffer = data.buffer
     let savePath = data.path || ""
-
-    if (data.id && captureTimeouts.has(data.id)) {
-        clearTimeout(captureTimeouts.get(data.id))
-        captureTimeouts.delete(data.id)
-    }
 
     if (data.filePath?.length) {
         const fileName = data.filePath.pop()!
@@ -252,18 +138,12 @@ export function saveImage(data: { id?: string; path?: string; base64?: string; b
         savePath = path.join(folderPath, fileName)
 
         if (data.openFolder) openInSystem(folderPath, true)
-    } else {
-        mediaBeingCaptured = Math.max(0, mediaBeingCaptured - 1)
-        if (mediaBeingCaptured === 0) currentlyGenerating.clear()
     }
 
     if ((!dataURL && !buffer) || !savePath) {
-        if (!data.id) return
-        failedPaths.push(data.id)
-        setTimeout(() => generationFinished(data.id!))
+        if (data.id) thumbnailQueue.finish(data.id, false)
         return
     }
-    if (data.id && failedPaths.includes(data.id)) failedPaths.splice(failedPaths.indexOf(data.id), 1)
 
     const image = buffer ? nativeImage.createFromBuffer(Buffer.from(buffer)) : nativeImage.createFromDataURL(dataURL!)
     saveToDisk(savePath, image, data.format || "png", data.id)
@@ -379,22 +259,6 @@ function getExtension(filePath: string) {
     return path.extname(filePath).slice(1).toLowerCase()
 }
 
-function parseSize(sizeStr: string): ResizeOptions {
-    const size: ResizeOptions = {}
-
-    const sizeRegex = /(\d+|\?)x(\d+|\?)/g
-    const sizeResult = sizeRegex.exec(sizeStr)
-    if (sizeResult) {
-        const [, w, h] = sizeResult
-        if (w !== "?") size.width = parseInt(w, 10)
-        if (h !== "?") size.height = parseInt(h, 10)
-
-        return size
-    }
-
-    throw new Error("Invalid size string")
-}
-
 /// // SAVE /////
 
 const jpegQuality = 90 // 0-100
@@ -404,9 +268,7 @@ function saveToDisk(savePath: string, image: NativeImage, format: "png" | "jpg",
     else img = image.toPNG() // higher file size, but supports transparent images
 
     fs.writeFile(savePath, img, (err) => {
-        if (!id) return
-        if (err) failedPaths.push(id)
-        generationFinished(id)
+        if (id) thumbnailQueue.finish(id, !err)
     })
 }
 
