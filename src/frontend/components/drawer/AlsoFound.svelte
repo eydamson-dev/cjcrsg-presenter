@@ -1,7 +1,7 @@
 <script lang="ts">
     import { tick } from "svelte"
     import type { DrawerTabIds } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePage, activeShow, activeTagFilter, drawer, focusMode, mediaOptions } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePage, activeShow, activeTagFilter, drawer, drawerTabsData, focusMode, mediaOptions } from "../../stores"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -15,7 +15,7 @@
 
     const ROW_HEIGHT = 28
 
-    $: ({ query, groups, bible } = $alsoFound)
+    $: ({ query, groups, bible, online } = $alsoFound)
 
     // only the rows in view are drawn
     let lists: HTMLElement[] = []
@@ -28,6 +28,8 @@
 
     $: openedId = $focusMode ? $activeFocus.id : $activeShow?.id
     function openItem({ id, type, name }: FoundItem) {
+        if (type === "playlist") return openPlaylist(id)
+
         if ($focusMode) activeFocus.set({ id, type })
         else activeShow.set({ id, type, name })
 
@@ -48,6 +50,25 @@
         changeTab(tab)
     }
 
+    // the word is not kept, so all of the playlist is there
+    function openPlaylist(id: string) {
+        setDrawerTabData("audio", id)
+        activeDrawerTab.set("audio")
+    }
+
+    function searchOnline() {
+        // pictures only, set first so no videos are asked for
+        mediaOptions.update((a) => ({ ...a, view: "image" }))
+        // both at once, so the last online page is not loaded on the way
+        drawerTabsData.update((a) => {
+            const data = a.media || { enabled: true, activeSubTab: null }
+            const site = data.openedSubSubTab?.online === "unsplash" ? "unsplash" : "pixabay"
+            a.media = { ...data, activeSubTab: "online", openedSubSubTab: { ...data.openedSubSubTab, online: site } }
+            return a
+        })
+        changeTab("media")
+    }
+
     function changeTab(tab: DrawerTabIds) {
         if ($activeDrawerTab === tab) return
         keepSearch(query)
@@ -57,7 +78,7 @@
 
 <svelte:window on:scroll|capture={updateRows} on:resize={updateRows} />
 
-{#if query && (groups.length || bible)}
+{#if query && (groups.length || bible || online)}
     <div class="alsoFound" class:room>
         {#if groups.length}
             <div class="title"><T id="drawer.also_found" /></div>
@@ -67,9 +88,12 @@
             <div class="header">
                 <span class="tab"><T id="tabs.{tab}" /></span>
                 <span class="count">{items.length}</span>
-                <MaterialButton style="margin-inline-start: auto;height: 100%;min-height: 0;padding: 0 12px;color: var(--secondary);font-weight: normal;" on:click={() => openTab(tab)}>
-                    <T id="drawer.open_{tab}" />
-                </MaterialButton>
+                <!-- it would do nothing when the whole list is open already -->
+                {#if !((tab === "media" || tab === "audio") && $activeDrawerTab === tab && $drawerTabsData[tab]?.activeSubTab === "all")}
+                    <MaterialButton style="margin-inline-start: auto;height: 100%;min-height: 0;padding: 0 12px;color: var(--secondary);font-weight: normal;" on:click={() => openTab(tab)}>
+                        <T id="drawer.open_{tab}" />
+                    </MaterialButton>
+                {/if}
             </div>
 
             <div class="list" bind:this={lists[i]} style="height: {items.length * ROW_HEIGHT}px;">
@@ -79,11 +103,11 @@
                             <Icon id={item.icon} size={0.9} />
                             <span class="name">{@html markQuery(item.name, query)}</span>
                             <span class="kind" class:canAdd={$canAddToService}>
-                                {#if item.kind}<T id={item.kind} />{/if}
+                                {#if item.kind}<T id={item.kind} replace={item.replace || []} />{/if}
                             </span>
                         </MaterialButton>
 
-                        {#if $canAddToService}
+                        {#if $canAddToService && item.type !== "playlist"}
                             <AddToService item={item.type === "show" ? { id: item.id } : { id: item.id, name: item.name, type: item.type }} />
                         {/if}
                     </div>
@@ -94,7 +118,14 @@
         {#if bible}
             <MaterialButton id="searchBible" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={() => changeTab("scripture")}>
                 <Icon id="scripture" size={0.9} />
-                <span class="bible"><T id="drawer.search_bible" index={0} /><b>{query}</b><T id="drawer.search_bible" index={1} /></span>
+                <span class="line"><T id="drawer.search_bible" index={0} /><b>{query}</b><T id="drawer.search_bible" index={1} /></span>
+            </MaterialButton>
+        {/if}
+
+        {#if online}
+            <MaterialButton id="searchOnline" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={searchOnline}>
+                <Icon id="web" size={0.9} />
+                <span class="line"><T id="drawer.search_online" index={0} /><b>{query}</b><T id="drawer.search_online" index={1} /></span>
             </MaterialButton>
         {/if}
     </div>
@@ -159,7 +190,7 @@
         padding-inline-end: 34px;
     }
 
-    .bible {
+    .line {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: pre;

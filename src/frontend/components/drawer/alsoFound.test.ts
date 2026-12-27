@@ -9,8 +9,11 @@ vi.mock("../../stores", async () => {
     return {
         activeTagFilter: writable([]),
         audioFolders: writable({}),
+        audioPlaylists: writable({}),
         categories: writable({}),
         drawerTabsData: writable({}),
+        effectsLibrary: writable([]),
+        media: writable({}),
         mediaFolders: writable({}),
         overlayCategories: writable({}),
         overlays: writable({}),
@@ -30,6 +33,12 @@ vi.mock("../../utils/search", () => {
     const tokenize = (value: string) => value.toLowerCase().split(/\s+/).filter(Boolean)
     const showSearch = (query: string, shows: ShowList[]) => shows.filter((show) => formatSearch(show.name).includes(query))
     return { formatSearch, tokenize, showSearch }
+})
+vi.mock("../helpers/media", () => {
+    const getExtension = (path: string) => path.split("?")[0].split(".").pop()!.toLowerCase()
+    const getFileName = (path: string) => path.split("/").pop()!
+    const getMediaType = (extension: string) => (extension === "mp3" ? "audio" : extension === "mp4" ? "video" : "image")
+    return { getExtension, getFileName, getMediaType }
 })
 vi.mock("../helpers/array", () => ({
     keysToID: (object: any) => Object.entries(object).map(([id, value]: any) => ({ ...value, id })),
@@ -68,6 +77,9 @@ beforeEach(() => {
     ] as any)
     stores.overlays.set({ o: { name: "Grace banner", category: null } } as any)
     stores.scriptures.set({ kjv: {} } as any)
+    stores.media.set({})
+    stores.effectsLibrary.set([])
+    stores.audioPlaylists.set({})
     stores.drawerTabsData.set({ shows: { enabled: true, activeSubTab: "all" } } as any)
 })
 afterEach(() => {
@@ -88,13 +100,13 @@ describe("groups", () => {
         await search("shows", "testimony")
         expect(found()).toEqual(["media: Grace testimony.mp4"])
         await search("shows", "zzz")
-        expect(get(alsoFound)).toMatchObject({ query: "zzz", groups: [], bible: true })
+        expect(get(alsoFound)).toMatchObject({ query: "zzz", groups: [], bible: true, online: true })
     })
 
     it("need two letters", async () => {
         await search("calendar", "grace")
         await search("calendar", "g")
-        expect(get(alsoFound)).toEqual({ query: "", groups: [], bible: false })
+        expect(get(alsoFound)).toEqual({ query: "", groups: [], bible: false, online: false })
     })
 
     it("have the library when its open category leaves some out", async () => {
@@ -110,7 +122,7 @@ describe("groups", () => {
         stores.drawerTabsData.set({ media: { enabled: false, activeSubTab: "all" } } as any)
         await search("calendar", "grace")
         expect(found()).toEqual(["shows: Saved by grace", "overlays: Grace banner"])
-        expect(get(alsoFound).bible).toBe(false)
+        expect(get(alsoFound)).toMatchObject({ bible: false, online: false })
     })
 })
 
@@ -163,6 +175,104 @@ describe("folders", () => {
         await vi.advanceTimersByTimeAsync(FOLDER_TIME)
         await search("shows", "new grac")
         expect(found()).toEqual(["media: New grace.png"])
+    })
+})
+
+describe("favorites, sound effects and playlists", () => {
+    const rows = (tab: string) =>
+        get(alsoFound)
+            .groups.find((group) => group.tab === tab)
+            ?.items.map((item) => `${item.name} [${item.icon}, ${item.kind}]`)
+
+    const addThem = () => {
+        stores.media.set({
+            "/x/grace sunset.jpg": { favourite: true },
+            "https://x.test/grace.mp4?size=1": { favourite: true },
+            "/x/grace notes.pdf.mp3": { favourite: true },
+            "/x/grace song.mp3": { favourite: true, audio: true },
+            "/x/grace not.jpg": {},
+            "/f/grace.mp3": { favourite: true, audio: true },
+            "/f/grace-background.jpg": { favourite: true }
+        } as any)
+        stores.effectsLibrary.set([
+            { path: "/x/drum.mp3", name: "Grace drum" },
+            { path: "/x/grace song.mp3", name: "Grace again" },
+            { path: "/f/Amazing grace.mp3", name: "Grace twice" }
+        ])
+        stores.audioPlaylists.set({ p2: { name: "Grace worship", songs: ["a", "b"] }, p1: { name: "Grace one", songs: ["a"] }, p0: { name: "Grace empty", songs: [] } })
+    }
+
+    it("are after the files in the folders, each file once", async () => {
+        addThem()
+        await search("calendar", "grace")
+        expect(rows("media")).toEqual(["Grace testimony.mp4 [media, items.video]", "grace-background.jpg [star, drawer.picture_favorite]", "grace sunset.jpg [star, drawer.picture_favorite]", "grace.mp4?size=1 [star, drawer.video_favorite]"])
+        expect(rows("audio")).toEqual(["Amazing grace.mp3 [audio, tabs.audio]", "grace song.mp3 [star, drawer.audio_favorite]", "grace.mp3 [star, drawer.audio_favorite]", "Grace drum [effect, drawer.sound_effect]", "Grace empty [playlist, drawer.playlist_songs]", "Grace one [playlist, drawer.playlist_song]", "Grace worship [playlist, drawer.playlist_songs]"])
+        const items = get(alsoFound).groups.find((group) => group.tab === "audio")!.items
+        expect(items.find((item) => item.name === "Grace worship")).toMatchObject({ id: "p2", type: "playlist", replace: ["2"] })
+        expect(items.find((item) => item.name === "Grace drum")).toMatchObject({ id: "/x/drum.mp3", type: "audio" })
+    })
+
+    it("have a sound effect by its own name, when the file is not listed for it", async () => {
+        stores.effectsLibrary.set([{ path: "/f/Amazing grace.mp3", name: "Applause" }])
+        await search("calendar", "applause")
+        expect(rows("audio")).toEqual(["Applause [effect, drawer.sound_effect]"])
+    })
+
+    it("keep a favorite in a folder in its place, before and after the folders are read", async () => {
+        stores.media.set({ "/f/grace-background.jpg": { favourite: true } } as any)
+        const names = ["Grace testimony.mp4 [media, items.video]", "grace-background.jpg [star, drawer.picture_favorite]"]
+        await search("calendar", "grace")
+        expect(rows("media")).toEqual(names)
+
+        const answers: ((data: any) => void)[] = []
+        requestMain.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+        await vi.advanceTimersByTimeAsync(FOLDER_TIME)
+        await search("calendar", "grace")
+        expect(rows("media")).toEqual(names)
+    })
+
+    it("are only what the open All list does not have, once the folders are read", async () => {
+        addThem()
+        stores.drawerTabsData.set({ audio: { enabled: true, activeSubTab: "all" } } as any)
+        const answers: ((data: any) => void)[] = []
+        requestMain.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+        await search("audio", "grace")
+        expect(rows("audio")).toBeUndefined()
+
+        answers.forEach((answer) => answer(files("Amazing grace.mp3", "grace.mp3")))
+        await vi.advanceTimersByTimeAsync(0)
+        expect(rows("audio")?.map((row) => row.split(" [")[0])).toEqual(["grace song.mp3", "Grace drum", "Grace empty", "Grace one", "Grace worship"])
+    })
+
+    it("are not there for another part of the open tab", async () => {
+        addThem()
+        stores.drawerTabsData.set({ audio: { enabled: true, activeSubTab: "favourites" } } as any)
+        await search("audio", "grace")
+        expect(rows("audio")).toBeUndefined()
+    })
+})
+
+describe("online pictures", () => {
+    const openOnline = (activeSubTab: string, online: string) => stores.drawerTabsData.set({ media: { enabled: true, activeSubTab, openedSubSubTab: { online } } } as any)
+
+    it("are offered, unless they are open already", async () => {
+        openOnline("online", "pixabay")
+        await search("media", "grace")
+        expect(get(alsoFound).online).toBe(false)
+        await search("shows", "grace")
+        expect(get(alsoFound).online).toBe(true)
+
+        openOnline("online", "youtube")
+        await search("media", "grace t")
+        expect(get(alsoFound).online).toBe(true)
+        openOnline("all", "unsplash")
+        await search("media", "grace")
+        expect(get(alsoFound).online).toBe(true)
+    })
+
+    it("are not asked by the search", async () => {
+        await search("calendar", "grace")
+        expect(requestMain.mock.calls.map(([id]) => id)).toEqual(["READ_FOLDER", "READ_FOLDER"])
     })
 })
 

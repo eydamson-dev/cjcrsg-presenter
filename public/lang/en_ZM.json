@@ -1998,6 +1998,13 @@
         "open_audio": "Open Audio",
         "open_overlays": "Open Overlays",
         "search_bible": "Look for \"{}\" in the Bible",
-        "picture": "Picture"
+        "picture": "Picture",
+        "picture_favorite": "Picture, favourite",
+        "video_favorite": "Video, favourite",
+        "audio_favorite": "Audio, favourite",
+        "sound_effect": "Sound effect",
+        "playlist_song": "Playlist, 1 song",
+        "playlist_songs": "Playlist, $1 songs",
+        "search_online": "Look for \"{}\" in online pictures"
     }
 }

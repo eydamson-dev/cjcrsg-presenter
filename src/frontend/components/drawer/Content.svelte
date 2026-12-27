@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { activeProfile, activeTagFilter, audioFolders, drawer, drawerTabsData, mediaFolders, overlays, sortedShowsList } from "../../stores"
+    import { activeProfile, activeTagFilter, audioFolders, audioPlaylists, drawer, drawerTabsData, effectsLibrary, media, mediaFolders, overlays, sortedShowsList } from "../../stores"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { alsoFound, searchOtherTabs } from "./alsoFound"
@@ -32,7 +32,12 @@
 
     // what the search finds in the other tabs
     $: isClosed = $drawer.height <= 40
-    $: if (!isClosed && [$drawerTabsData, $sortedShowsList, $activeTagFilter, $overlays, $mediaFolders, $audioFolders, $activeProfile]) searchOtherTabs(id, searchValue)
+    // the media store changes all the time, only the favorites matter
+    $: favorites = Object.entries($media)
+        .filter(([_, data]) => data.favourite === true)
+        .map(([path, data]) => `${path}_${!!data.audio}`)
+        .join("|")
+    $: if (!isClosed && [$drawerTabsData, $sortedShowsList, $activeTagFilter, $overlays, $mediaFolders, $audioFolders, favorites, $effectsLibrary, $audioPlaylists, $activeProfile]) searchOtherTabs(id, searchValue)
     // lists have it at the end, for the rest it's below
     $: folder = id === "media" ? $mediaFolders[active || ""] : $audioFolders[active || ""]
     $: isList = id === "shows" || (id === "overlays" && active !== "effects") || (["media", "audio"].includes(id) && (!active || active === "all" || active === "favourites" || !!folder))
@@ -92,7 +97,7 @@
         {/if}
     </div>
 
-    {#if !isList && ($alsoFound.groups.length || $alsoFound.bible)}
+    {#if !isList && ($alsoFound.groups.length || $alsoFound.bible || $alsoFound.online)}
         <div class="below">
             <AlsoFound />
         </div>
