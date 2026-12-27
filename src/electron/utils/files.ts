@@ -12,7 +12,8 @@ import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import type { FileFolder, MainFilePaths, MediaCodecInfo, Subtitle } from "../../types/Main"
 import type { Project } from "../../types/Projects"
-import type { Item, Show, TrimmedShows } from "../../types/Show"
+import type { Item, Show, TrimmedShow, TrimmedShows } from "../../types/Show"
+import { getKindInfo } from "../../types/ShowKind"
 import { imageExtensions, mimeTypes, videoExtensions } from "../data/media"
 import { _store, appDataPath, config, getStore, setStore, setStoreValue } from "../data/store"
 import { createThumbnail, doesMediaExist, filePathHashCode } from "../data/thumbnails"
@@ -1225,11 +1226,14 @@ export function loadShows(returnShows = false, reCacheNames: string[] = []) {
         const matchingShowId = cachedShowNames.get(name)
         if (matchingShowId && !newCachedShows[matchingShowId]) {
             newCachedShows[matchingShowId] = cachedShows[matchingShowId]
-            // backfill: build text for an already-cached show that was never text-cached (e.g. it existed before the text cache)
-            if (!existingCacheText[matchingShowId]) {
+            // backfill: build text for an already-cached show that was never text-cached (e.g. it existed before the text cache), and the same for the kind
+            const missingText = !existingCacheText[matchingShowId]
+            const missingKind = cachedShows[matchingShowId].hasSongParts === undefined
+            if (missingText || missingKind) {
                 const cachedShowData = parseShow(readFile(path.join(showsPath, `${name}.show`)) || "{}")
-                const cachedTxt = cachedShowData?.[1] ? getTextCacheString(cachedShowData[1]) : ""
+                const cachedTxt = missingText && cachedShowData?.[1] ? getTextCacheString(cachedShowData[1]) : ""
                 if (cachedTxt) textCache[matchingShowId] = cachedTxt
+                if (missingKind) newCachedShows[matchingShowId] = addKindInfo(cachedShows[matchingShowId], cachedShowData?.[1])
             }
             return
         }
@@ -1307,12 +1311,15 @@ export async function loadShowsAsync(returnShows = false, reCacheNames: string[]
             const matchingShowId = cachedShowNames.get(name)
             if (matchingShowId && !newCachedShows[matchingShowId]) {
                 newCachedShows[matchingShowId] = cachedShows[matchingShowId]
-                // backfill: build text for an already-cached show that was never text-cached
-                if (!existingCacheText[matchingShowId]) {
+                // backfill: build text for an already-cached show that was never text-cached, and the same for the kind
+                const missingText = !existingCacheText[matchingShowId]
+                const missingKind = cachedShows[matchingShowId].hasSongParts === undefined
+                if (missingText || missingKind) {
                     hadIo = true
                     const cachedShowData = parseShow((await readFileAsync(path.join(showsPath, `${name}.show`))) || "{}")
-                    const cachedTxt = cachedShowData?.[1] ? getTextCacheString(cachedShowData[1]) : ""
+                    const cachedTxt = missingText && cachedShowData?.[1] ? getTextCacheString(cachedShowData[1]) : ""
                     if (cachedTxt) textCache[matchingShowId] = cachedTxt
+                    if (missingKind) newCachedShows[matchingShowId] = addKindInfo(cachedShows[matchingShowId], cachedShowData?.[1])
                 }
                 return
             }
@@ -1355,6 +1362,11 @@ export async function loadShowsAsync(returnShows = false, reCacheNames: string[]
     setImmediate(() => setStore(_store.SHOWS, newCachedShows))
 
     return newCachedShows
+}
+
+// a file that can't be read counts as having no song parts, or it would be tried again every time
+function addKindInfo(cached: TrimmedShow, show: Show | undefined): TrimmedShow {
+    return { ...cached, ...getKindInfo(show || ({} as Show)) }
 }
 
 // same as frontend setShow.ts

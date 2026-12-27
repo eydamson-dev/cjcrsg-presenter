@@ -1,9 +1,9 @@
-import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Show, Slide, SlideData } from "../../../types/Show"
 import { ShowObj } from "../../classes/Show"
 import { checkName } from "../../components/helpers/show"
-import { activePopup, alertMessage, drawerTabsData } from "../../stores"
+import { getOpenCategoryFor } from "../../components/library/openKind"
+import { activePopup, alertMessage } from "../../stores"
 import { translateText } from "../../utils/language"
 import { createCategory, setTempShows } from "../importHelpers"
 import { PowerPointPackage } from "./PowerPointHelper"
@@ -17,8 +17,7 @@ export function convertPowerpoint(files: any[]) {
     alertMessage.set("popup.importing")
 
     // use selected category (or Presentation if no specific is selected)
-    let categoryId = get(drawerTabsData).shows?.activeSubTab
-    if (categoryId === "all" || categoryId === "unlabeled") categoryId = createCategory("presentation", "presentation", { isDefault: true })
+    const categoryId = getOpenCategoryFor("presentation") || createCategory("presentation", "presentation", { isDefault: true })
 
     const tempShows: any[] = []
 

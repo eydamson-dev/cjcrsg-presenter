@@ -17,10 +17,11 @@ import { addSlideAction, getActionTriggerId, isMatchingSlideAction } from "../ac
 import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScriptureSlidesNew } from "../drawer/bible/scripture"
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
+import { putInCategory } from "../library/moveItems"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
-import { history, historyAwait } from "./history"
+import { history } from "./history"
 import { downloadOnlineMedia, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
 import { addToPos, getIndexes, mover } from "./mover"
 import { updateActiveSceneOutputs } from "./output"
@@ -393,13 +394,8 @@ export const dropActions = {
         }
 
         if (drop.data !== "all" && get(activeDrawerTab) && (drag.id === "show" || drag.id === "show_drawer")) {
-            h.id = "SHOWS"
-            const data = drop.data === "unlabeled" ? null : drop.data
-            const allShowIds: string[] = drag.data.map(({ id }) => id).filter((id) => get(shows)[id])
-            const showsList = allShowIds.map((id) => ({ show: { category: data }, id }))
-            h.newData = { replace: true, data: showsList }
-            h.location = { page: "drawer" }
-            historyAwait(allShowIds, h)
+            const showIds: string[] = drag.data.map(({ id }) => id)
+            putInCategory(showIds, drop.data === "unlabeled" ? null : drop.data)
             return
         }
 

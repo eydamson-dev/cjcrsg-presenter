@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
+import { getKindInfo } from "../../../types/ShowKind"
 import { breakLongLines, removeItemValues } from "../../show/slides"
 import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
@@ -287,6 +288,8 @@ async function handleShows(obj, _data, initializing) {
                 if (initializing && !projectImport && get(shows)[id]?.timestamps?.modified && show.timestamps?.modified && get(shows)[id].timestamps.modified! > show.timestamps.modified) return
                 if (replace) {
                     if (initializing) obj.oldData.data[i].show = clone(a[id])
+                    // a part of a show that is not loaded would replace its file
+                    if (!a[id] && !show.slides) return
                     a[id] = { ...a[id], ...show }
                     saveTextCache(id, a[id])
                     const oldName = get(shows)[id]?.name
@@ -315,6 +318,9 @@ async function handleShows(obj, _data, initializing) {
             const newModified = show.timestamps?.modified || 0
             if (initializing && newModified && oldModified > newModified) return
             const oldShow = a[id] ? clone(a[id]) : null
+            // only a part of the show can be replaced, so read from all of it
+            const fullShow = get(showsCache)[id]
+            const kindInfo = fullShow ? getKindInfo(fullShow) : { ...(oldShow?.editor ? { editor: oldShow.editor } : {}), ...(oldShow?.hasSongParts === undefined ? {} : { hasSongParts: oldShow.hasSongParts }) }
             if (oldShow?.timestamps) delete (oldShow as any).timestamps.used
             a[id] = {
                 name: show.name || a[id]?.name || "",
@@ -328,6 +334,7 @@ async function handleShows(obj, _data, initializing) {
             else if (a[id].private) delete a[id].private
             if (show.locked) a[id].locked = true
             else if (a[id].locked) delete a[id].locked
+            Object.assign(a[id], kindInfo)
             const newShow = clone(a[id])
             if (newShow?.timestamps) delete (newShow as any).timestamps.used
             if (initializing && !replace && oldShow && JSON.stringify(oldShow) !== JSON.stringify(newShow)) duplicates.push(show.name)
@@ -355,7 +362,8 @@ async function handleShows(obj, _data, initializing) {
         }, 2000)
     }
 
-    if (!deleting && Object.keys(get(showsCache)).length >= 100) {
+    // "keepCache" is for changes that must not close the open show
+    if (!deleting && !obj.newData?.keepCache && Object.keys(get(showsCache)).length >= 100) {
         // clear big cache, but save first
         save().then(() => {
             showsCache.set({})

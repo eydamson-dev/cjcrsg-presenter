@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Show, TimelineAction } from "../../../types/Show"
+import { getKindInfo } from "../../../types/ShowKind"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import type { ShowObj } from "../../classes/Show"
 import { fixShowIssues } from "../../converters/importHelpers"
@@ -76,6 +77,7 @@ export async function setShow(id: string, value: "delete" | Show): Promise<Show>
             if (value.origin) a[id].origin = value.origin
             if (value.private) a[id].private = true
             if (value.locked) a[id].locked = true
+            Object.assign(a[id], getKindInfo(value))
         }
 
         return a

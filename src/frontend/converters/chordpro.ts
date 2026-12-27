@@ -8,7 +8,8 @@ import { ShowObj } from "../classes/Show"
 import { clone } from "../components/helpers/array"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
 import { checkName, getGlobalGroup } from "../components/helpers/show"
-import { activePopup, alertMessage, dictionary, drawerTabsData, groups } from "../stores"
+import { getOpenCategoryFor } from "../components/library/openKind"
+import { activePopup, alertMessage, dictionary, groups } from "../stores"
 import { setTempShows } from "./importHelpers"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 
@@ -222,9 +223,7 @@ export function convertChordPro(data: any) {
 
 function createShow({ slides, metadata, name, notes }) {
     const layoutID: string = uid()
-    let category = get(drawerTabsData).shows?.activeSubTab
-    if (category === "all" || category === "unlabeled") category = null
-    let show = new ShowObj(false, category, layoutID)
+    let show = new ShowObj(false, getOpenCategoryFor("song"), layoutID)
 
     // remove empty slides
     slides = slides.filter((a) => a.items.length)

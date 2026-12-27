@@ -32,6 +32,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Put a slide on the screen, clear it | `components/present/playSlide.ts`, `components/helpers/output.ts`, `components/output/clear.ts` |
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
+| If an item or a category is for songs or presentations, moving items | `components/library/` (only `kinds.ts` decides) |
 | Search field, "Also found" in the other tabs | `components/drawer/Drawer.svelte`, `AlsoFound.svelte`, `alsoFound.ts` |
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
 | "Search lyrics online" | `components/lyricsSearch/` |
@@ -98,6 +99,7 @@ When the owner is away and asked to finish the job:
 ```bash
 npx vitest run --config config/testing/vitest.config.ts src/frontend
 npx svelte-check
+npm run lint:library
 npx prettier --config config/formatting/.prettierrc.yaml --check src scripts
 npm run build && npm run test:playwright
 ```

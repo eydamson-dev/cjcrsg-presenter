@@ -8,9 +8,10 @@ import { history } from "../components/helpers/history"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
 import { checkName, getCustomMetadata, getLabelId } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
+import { getOpenCategoryForShow } from "../components/library/openKind"
 import { linesToTextboxes } from "../components/show/formatTextEditor"
 import { VIRTUAL_BREAK_CHAR } from "../show/slides"
-import { activePopup, activeProject, activeShow, alertMessage, dictionary, drawerTabsData, formatNewShow, groups, special, splitLines } from "../stores"
+import { activePopup, activeProject, activeShow, alertMessage, dictionary, formatNewShow, groups, special, splitLines } from "../stores"
 import { translateText } from "../utils/language"
 import { setTempShows } from "./importHelpers"
 import { findPatterns } from "./txtAutoSections"
@@ -32,13 +33,12 @@ export function convertTexts(files: { content: string; name?: string; extension?
         activePopup.set("alert")
     }
 
-    let activeCategory = get(drawerTabsData).shows?.activeSubTab
-    if (activeCategory === "all" || activeCategory === "unlabeled") activeCategory = null
     const tempShows: { id: string; show: Show }[] = []
 
     setTimeout(() => {
         files?.forEach(({ content, name }) => {
-            const showData = convertText({ name, category: activeCategory, text: content, noFormatting: true, returnData: true })
+            const showData = convertText({ name, text: content, noFormatting: true, returnData: true })
+            showData.show.category = getOpenCategoryForShow(showData.show)
             tempShows.push(showData)
         })
 

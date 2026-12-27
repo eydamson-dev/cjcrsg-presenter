@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store"
 import { Main } from "../../../types/IPC/Main"
 import type { FileFolder } from "../../../types/Main"
-import type { Show, ShowList } from "../../../types/Show"
+import type { ShowList } from "../../../types/Show"
 import { requestMain } from "../../IPC/main"
 import { activeTagFilter, audioFolders, audioPlaylists, categories, drawerTabsData, effectsLibrary, media, mediaFolders, overlayCategories, overlays, scriptures, showsCache, sortedShowsList } from "../../stores"
 import { getAccess } from "../../utils/profile"
@@ -9,7 +9,7 @@ import { formatSearch, showSearch } from "../../utils/search"
 import { audioExtensions, imageExtensions, videoExtensions } from "../../values/extensions"
 import { keysToID, sortByName } from "../helpers/array"
 import { getExtension, getFileName, getMediaType } from "../helpers/media"
-import { getEditorKind } from "../present/itemKind"
+import { getItemKind, isKindKnown, type ItemKind } from "../library/kinds"
 import { highlightText } from "../quicksearch/searchHighlight"
 
 export type FoundTab = "shows" | "media" | "audio" | "overlays"
@@ -140,12 +140,10 @@ export function isInOpenList(show: ShowList, category: string | null, tags: stri
     return show.category === category
 }
 
-/** Nothing if it's not opened yet and the category does not tell. */
-export function getShowKind(show: ShowList): "song" | "presentation" | "" {
-    const loaded = get(showsCache)[show.id]
-    if (getEditorKind(loaded || (show as unknown as Show), get(categories)) === "song") return "song"
-    if (loaded || show.category === "presentation" || get(categories)[show.category || ""]?.icon === "presentation") return "presentation"
-    return ""
+/** Nothing if it's not read yet and the category does not tell. */
+export function getShowKind(show: ShowList): ItemKind | "" {
+    const item = get(showsCache)[show.id] || show
+    return isKindKnown(item, get(categories)) ? getItemKind(item, get(categories)) : ""
 }
 
 // OVERLAYS

@@ -6,24 +6,30 @@ import type { Category } from "../../types/Tabs"
 import { history } from "../components/helpers/history"
 import { convertOldShowValues } from "../components/helpers/setShow"
 import { checkName } from "../components/helpers/show"
+import { getCategoryKind, getOtherKind } from "../components/library/kinds"
+import { getOpenCategoryForShow } from "../components/library/openKind"
+import { getSecondCategory } from "../components/library/secondCategory"
 import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, shows } from "../stores"
 import { newToast } from "../utils/common"
 import { convertText } from "./txt"
 
 export function createCategory(name: string, icon = "song", { isDefault, isArchive }: { isDefault?: boolean; isArchive?: boolean } = {}) {
+    const kind = icon === "song" ? "song" : "presentation"
+    const isOtherKind = (categoryId: string) => getCategoryKind(categoryId, get(categories)) === getOtherKind(kind)
+
     // return selected category if it is empty
     const selectedCategory = get(drawerTabsData).shows?.activeSubTab || ""
-    if (get(activeDrawerTab) === "shows" && selectedCategory !== "all" && selectedCategory !== "unlabeled") {
+    if (get(activeDrawerTab) === "shows" && selectedCategory !== "all" && selectedCategory !== "unlabeled" && !isOtherKind(selectedCategory)) {
         const categoryCount = Object.values(get(shows)).reduce((count, show) => (count += show.category === selectedCategory ? 1 : 0), 0)
         if (!categoryCount) return selectedCategory
     }
 
     // remove parentheses and replace spaces with underscores to convert name to id
     const id = name.toLowerCase().replace(/[()]/g, "").trim().replace(/\s+/g, "_")
-    if (get(categories)[id]) return id
+    if (get(categories)[id]) return isOtherKind(id) ? getSecondCategory(id, kind) : id
     if (isDefault) name = "category." + name
 
-    const data: Category = { name, icon }
+    const data: Category = { name, icon, kind }
     if (isDefault) data.default = true
     if (isArchive) data.isArchive = true
     history({ id: "UPDATE", newData: { data }, oldData: { id }, location: { page: "drawer", id: "category_shows" } })
@@ -88,9 +94,7 @@ export async function importShow(files: { content: string; name?: string; extens
         show = fixShowIssues(show)
 
         // set to selected category if set category does not exist
-        let categoryId = show.category && get(categories)[show.category] ? show.category : get(drawerTabsData).shows?.activeSubTab
-        if (categoryId === "all" || categoryId === "unlabeled") categoryId = null
-        show.category = categoryId
+        if (!show.category || !get(categories)[show.category]) show.category = getOpenCategoryForShow(show)
 
         show = await convertOldShowValues(show)
         tempShows.push({ id, show: { ...show, name: checkName(show.name, id) } })
@@ -228,10 +232,9 @@ export function importFromClipboard() {
     navigator.clipboard
         .readText()
         .then((text) => {
-            let activeCategory = get(drawerTabsData).shows?.activeSubTab
-            if (activeCategory === "all" || activeCategory === "unlabeled") activeCategory = null
-
-            convertText({ text, noFormatting: true, category: activeCategory })
+            const { id, show } = convertText({ text, noFormatting: true, returnData: true })
+            show.category = getOpenCategoryForShow(show)
+            setTempShows([{ id, show }], { suppressFinishedToast: true })
         })
         .catch((err) => {
             console.error("Failed to read clipboard contents: ", err)
