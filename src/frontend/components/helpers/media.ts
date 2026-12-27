@@ -469,7 +469,8 @@ export async function loadThumbnail(input: string, size: number = mediaSize.draw
     const loadedPath = get(loadedMediaThumbnails)[getThumbnailId({ input, size })]
     if (loadedPath !== undefined) return loadedPath
 
-    const data = await requestMain(Main.GET_THUMBNAIL, { input, size })
+    // they are made a few at a time, so the last one in a big folder has to wait
+    const data = await requestMain(Main.GET_THUMBNAIL, { input, size }, undefined, 10 * 60 * 1000)
     if (!data) return ""
 
     thumbnailLoaded(data)
@@ -618,13 +619,18 @@ export async function convertImagePathToIcon(path: string, size = 64): Promise<s
 
 // const jpegQuality = 90 // 0-100
 const capturing = new Set<string>()
+const CAPTURE_TIMEOUT = 12000 // less than in electron/data/thumbnails.ts
 const retries: { [key: string]: number } = {}
 export function captureCanvas(data: { input: string; output: string; size: any; extension: string; config: any; id: string; seek?: number }) {
     let completed = false
     let mediaElem: HTMLImageElement | HTMLVideoElement | null = null
+    let timeout: NodeJS.Timeout | undefined
 
     if (capturing.has(data.output)) return exit()
     capturing.add(data.output)
+
+    // some videos never load: let go of them before the next ones start
+    timeout = setTimeout(exit, CAPTURE_TIMEOUT)
 
     const canvas = document.createElement("canvas")
 
@@ -688,20 +694,21 @@ export function captureCanvas(data: { input: string; output: string; size: any; 
         const isLessons = data.input.includes("Lessons")
         const loading = isLessons ? 3000 : 0
         await wait(loading)
+        if (completed || !mediaElem) return exit()
         ctx.drawImage(mediaElem, 0, 0, currentMediaSize.width, currentMediaSize.height, 0, 0, canvas.width, canvas.height)
         await new Promise(requestAnimationFrame)
 
         try {
             canvas.toBlob((blob) => {
+                // the picture is taken, so the original is not needed any more
+                unload()
                 if (!blob) return exit()
                 blob.arrayBuffer()
                     .then((buffer) => {
                         sendMain(Main.SAVE_IMAGE, { id: data.id, path: data.output, buffer })
                         completed = true
 
-                        // unload
                         capturing.delete(data.output)
-                        if (mediaElem) mediaElem.src = ""
                     })
                     .catch(() => exit())
             })
@@ -719,12 +726,20 @@ export function captureCanvas(data: { input: string; output: string; size: any; 
         sendMain(Main.SAVE_IMAGE, { id: data.id })
         capturing.delete(data.output)
 
-        // unload
-        if (mediaElem) {
-            mediaElem.onload = null
-            mediaElem.onerror = null
-            mediaElem.src = ""
-        }
+        unload()
+    }
+
+    /** Without this the browser keeps the original in memory for a while. */
+    function unload() {
+        clearTimeout(timeout)
+        if (!mediaElem) return
+
+        const elem = mediaElem
+        mediaElem = null
+        elem.removeAttribute("src")
+        if (elem instanceof HTMLVideoElement) elem.load()
+        canvas.width = 0
+        canvas.height = 0
     }
 }
 

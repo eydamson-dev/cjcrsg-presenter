@@ -15,7 +15,26 @@
         dispatch("open", path)
     }
 
-    const removeBrokenImg = (e: any) => (e.target.style.display = "none")
+    // the small pictures are made a few at a time, so they might not be ready yet: try again, less and less often
+    const MAX_TRIES = 20
+    const tries = new WeakMap<HTMLImageElement, number>()
+    function retryImg(e: Event, imgPath: string) {
+        const img = e.target as HTMLImageElement
+        const count = (tries.get(img) || 0) + 1
+        tries.set(img, count)
+
+        if (count > MAX_TRIES) {
+            img.style.display = "none"
+            return
+        }
+
+        // not "display", because hidden pictures are not loaded
+        img.style.visibility = "hidden"
+        setTimeout(() => {
+            if (img.isConnected) img.src = `${encodeFilePath(imgPath)}?retry=${count}`
+        }, count * 1000)
+    }
+    const showImg = (e: Event) => ((e.target as HTMLImageElement).style.visibility = "")
 </script>
 
 <Card resolution={{ width: 16, height: 9 }} on:click={openFolder} width={100} title={name} label={name} count={folderFilesCount.folder + folderFilesCount.video + folderFilesCount.image} icon={mode === "grid" ? "folder" : null} color={mode === "grid" ? "var(--secondary);" : ""} {mode}>
@@ -25,7 +44,7 @@
                 {#if mode === "grid" && previewPaths.length}
                     <div class="images">
                         {#each previewPaths.slice(0, 4) as path}
-                            <img loading="lazy" src={encodeFilePath(path)} on:error={removeBrokenImg} />
+                            <img loading="lazy" src={encodeFilePath(path)} on:load={showImg} on:error={(e) => retryImg(e, path)} />
                         {/each}
                     </div>
                 {/if}
