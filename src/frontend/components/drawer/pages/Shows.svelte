@@ -18,6 +18,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import ShowButton from "../../inputs/ShowButton.svelte"
     import AddToService from "../../service/AddToService.svelte"
+    import NewItemButtons from "../../service/NewItemButtons.svelte"
     import { canAddToService } from "../../service/openService"
     import Autoscroll from "../../system/Autoscroll.svelte"
     import Center from "../../system/Center.svelte"
@@ -52,6 +53,11 @@
               : showsSorted.filter((s) => profile[s?.category || ""] !== "none" && (active === s.category || (active === "unlabeled" && (s.category === null || !$categories[s.category]))))
 
     export let firstMatch: null | any = null
+
+    // nothing to show: offer to make it, with the searched name
+    $: libraryEmpty = !filteredStored.length && !showsSorted.some((a) => !$categories[a?.category || ""]?.isArchive && profile[a?.category || ""] !== "none")
+    $: showNewButtons = !readOnly && !filteredShows.length && (isSearching || libraryEmpty)
+    $: newName = isSearching ? query.charAt(0).toUpperCase() + query.slice(1) : ""
 
     $: drawerIsClosed = $drawer.height <= 40
     let shouldUpdate = false
@@ -245,7 +251,7 @@
 <Autoscroll style="overflow-y: auto;flex: 1;">
     <!-- bind:this={listElem} -->
     <div class="column {readOnly ? '' : 'context #drawer_show'}" class:canAddToService={$canAddToService} on:mouseup={() => focusedArea.set("show_drawer")}>
-        {#if createFromSearch && isSearching && activeIsSearch}
+        {#if createFromSearch && isSearching && activeIsSearch && !showNewButtons}
             <div class="warning">
                 <!-- role="none" on:click={createNew} -->
                 <p style="padding: 6px 8px;"><T id="show.enter_create" />: <span style="color: var(--secondary);font-weight: bold;">{query[0]?.toUpperCase() + query.slice(1)}</span></p>
@@ -285,6 +291,20 @@
                     </SelectElem>
                 </VirtualList>
             {/key}
+        {:else if showNewButtons}
+            <Center>
+                <p class="message">
+                    {#if isSearching}
+                        <span class="hint"><T id="show.nothing_matches" /></span>
+                        <span class="newName">{newName}</span>
+                    {:else}
+                        <span class="hint"><T id="show.library_empty" /></span>
+                    {/if}
+                </p>
+                <div id="newItemButtons">
+                    <NewItemButtons name={newName} />
+                </div>
+            </Center>
         {:else if isSearching}
             <Center size={1.2} faded><T id="empty.search" /></Center>
         {:else}
@@ -309,13 +329,15 @@
     </FloatingInputs>
 {/if}
 
-<FloatingInputs onlyOne gradient>
-    <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
-        <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
-            {#if !$labelsDisabled}<T id="popup.show" />{/if}
-        </MaterialButton>
-    </div>
-</FloatingInputs>
+{#if !showNewButtons}
+    <FloatingInputs onlyOne gradient>
+        <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
+            <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
+                {#if !$labelsDisabled}<T id="popup.show" />{/if}
+            </MaterialButton>
+        </div>
+    </FloatingInputs>
+{/if}
 
 <style>
     .column {
@@ -339,6 +361,19 @@
 
     .item {
         position: relative;
+    }
+
+    .message {
+        font-size: 1.2em;
+        padding: 0 10px;
+        white-space: normal;
+    }
+    .hint {
+        opacity: 0.6;
+    }
+    .newName {
+        color: var(--secondary);
+        font-weight: bold;
     }
 
     .warning {

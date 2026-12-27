@@ -36,7 +36,7 @@
     let move = false
     let mouse: null | { x: number; y: number; offsetY: number } = null
     function mousedown(e: any) {
-        if (e.target.closest(".search")) return
+        if (e.target.closest(".searchField")) return
 
         startResizing("ns-resize")
 
@@ -82,6 +82,12 @@
 
     $: storeHeight = $drawer.stored
     function click(e: any) {
+        // the search field never opens or closes the drawer (the path still has it after the clear button is gone)
+        if (e?.composedPath().includes(searchField)) {
+            move = false
+            return
+        }
+
         if ((height > minHeight && e?.target?.closest("button")) || move || e?.target instanceof HTMLInputElement) {
             move = false
             return
@@ -114,8 +120,6 @@
     const closeAfterClick = () => setTimeout(closeDrawer)
 
     function mouseup(e: any) {
-        if (!e.target.closest("input") && !e.target.closest(".contextMenu") && !searchValue.length) searchActive = false
-
         if (animFrame) {
             cancelAnimationFrame(animFrame)
             animFrame = null
@@ -164,6 +168,7 @@
 
     let firstMatch: null | any = null
     let searchElem: HTMLInputElement | undefined
+    let searchField: HTMLElement | undefined
     async function keydown(e: KeyboardEvent) {
         if (e.shiftKey || e.altKey) return
 
@@ -231,8 +236,11 @@
 
     function searchKeydown(e: KeyboardEvent) {
         if (e.key === "Escape") {
-            searchActive = false
+            // only leave the field, so nothing else reacts to Escape
+            e.preventDefault()
+            e.stopPropagation()
             searchValue = ""
+            searchElem?.blur()
         }
     }
 
@@ -245,16 +253,13 @@
     $: allowedTabs = tabs.filter((tab) => $drawerTabsData[tab.id]?.enabled !== false && getAccess(tab.id).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab.id)))
     $: visibleTabs = getVisibleTabs(allowedTabs, activeTab, showAllTabs || $focusMode)
 
-    let searchActive = false
-    $: if (searchActive) {
-        setTimeout(() => {
-            searchElem?.focus()
-        }, 10)
-    }
     $: if ($activeTriggerFunction === "drawer_search") focusSearch()
     function focusSearch() {
-        searchActive = false
-        setTimeout(() => (searchActive = true))
+        // the tab might be changing right now
+        setTimeout(() => {
+            searchElem?.focus()
+            searchElem?.select()
+        }, 10)
     }
 
     const hiddenInFocusMode = ["templates", "calendar"]
@@ -299,43 +304,43 @@
             {/if}
         </span>
 
+        <span class="searchField" bind:this={searchField}>
+            <span class="searchIcon" role="none" data-title={translateText("tabs.search_tip [Ctrl+F]", $dictionary)} on:click={() => searchElem?.focus()}>
+                <Icon id="search" size={1.1} white />
+            </span>
+            <input bind:this={searchElem} class="search edit drawer_search" type="text" placeholder={translateText("main.search", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
+            {#if $activeDrawerTab === "scripture"}
+                <span class="autocomplete">
+                    <Icon id="autofill" white />
+                </span>
+                <span class="fieldButton" role="none" on:mousedown|stopPropagation on:mouseup|stopPropagation>
+                    <Button style="height: 100%;padding: 0 6px;" title={translateText("edit.options", $dictionary)} on:click={() => activePopup.set("drawer_search_options")}>
+                        <Icon id="options" white={!$scriptureSettings.enterSwapped} />
+                    </Button>
+                </span>
+            {/if}
+            {#if searchValue.length}
+                <span class="fieldButton">
+                    <Button
+                        style="height: 100%;padding: 0 6px;"
+                        title={translateText("clear.search", $dictionary)}
+                        on:click={() => {
+                            searchValue = ""
+                            searchElem?.focus()
+                        }}
+                    >
+                        <Icon id="clear" white />
+                    </Button>
+                </span>
+            {/if}
+        </span>
+
         {#if height > minHeight && $activePage === "show" && !$focusMode}
             <span class="closeDrawer" role="none" on:click|stopPropagation>
                 <MaterialButton id="closeDrawer" icon="expand" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title="drawer.close_tip [Ctrl+D]" on:click={closeAfterClick}>
                     <T id="actions.close" />
                 </MaterialButton>
             </span>
-        {/if}
-
-        <input bind:this={searchElem} class:hidden={!searchActive && !searchValue.length} class="search edit drawer_search" type="text" placeholder={translateText("main.search...", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
-        {#if !searchActive && !searchValue.length}
-            <Button class="search" style="border-bottom: 2px solid var(--secondary);" on:click={() => (searchActive = true)} title={translateText("tabs.search_tip [Ctrl+F]")} bold={false}>
-                <Icon id="search" size={1.4} white right={!$labelsDisabled && !$focusMode} />
-                {#if !$labelsDisabled && !$focusMode}<p style="opacity: 0.8;font-size: 1.1em;"><T id="main.search" /></p>{/if}
-            </Button>
-        {:else}
-            {#if $activeDrawerTab === "scripture"}
-                <div class="clearSearch autocomplete">
-                    <Icon id="autofill" white />
-                </div>
-                <div class="clearSearch options" on:mousedown|stopPropagation on:mouseup|stopPropagation>
-                    <Button style="height: 100%;" title={translateText("edit.options")} on:click={() => activePopup.set("drawer_search_options")}>
-                        <Icon id="options" white={!$scriptureSettings.enterSwapped} />
-                    </Button>
-                </div>
-            {/if}
-            <div class="clearSearch">
-                <Button
-                    style="height: 100%;"
-                    title={translateText("clear.search")}
-                    on:click={() => {
-                        searchValue = ""
-                        searchElem?.focus()
-                    }}
-                >
-                    <Icon id="clear" white />
-                </Button>
-            </div>
         {/if}
     </div>
 
@@ -401,49 +406,60 @@
         margin-inline-start: auto;
     }
 
-    .search {
+    /* shrinks before the tabs do */
+    .searchField {
+        display: flex;
+        align-items: center;
+        align-self: center;
+        flex: 0 100 340px;
+        min-width: 110px;
+        height: 28px;
+        margin-inline: 24px 8px;
+        overflow: hidden;
+
         background-color: rgb(0 0 0 / 0.2);
+        border: 1px solid var(--secondary);
+        border-radius: 4px;
+    }
+    .searchField:focus-within {
+        box-shadow: 0 0 0 1px var(--secondary);
+    }
+
+    .searchIcon {
+        display: flex;
+        flex-shrink: 0;
+        padding: 0 6px;
+        cursor: text;
+    }
+
+    .search {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0 4px;
+
+        background: transparent;
         color: var(--text);
         font-size: inherit;
         font-family: inherit;
-        width: var(--navigation-width);
-        min-width: var(--navigation-width);
-        /* width: 50%; */
-        padding: 0 8px;
-        padding-right: 40px;
         border: none;
-        border-radius: 4px;
-        border-inline-start: 4px solid var(--primary-darker);
-    }
-    .search:active,
-    .search:focus {
-        outline: 2px solid var(--secondary);
-        outline-offset: -2px;
+        outline: none;
     }
     .search::placeholder {
         color: inherit;
         opacity: 0.4;
     }
 
-    .clearSearch {
-        position: absolute;
-        right: 0;
-        height: calc(100% - 4px);
-        z-index: 1;
-    }
-    .clearSearch.options {
-        right: 40px;
-    }
-    .clearSearch.autocomplete {
-        right: 90px;
+    .fieldButton {
         display: flex;
-        align-items: center;
+        flex-shrink: 0;
+        height: 100%;
+    }
+    .autocomplete {
+        display: flex;
+        flex-shrink: 0;
         opacity: 0.2;
         pointer-events: none;
-    }
-
-    .hidden {
-        display: none;
     }
 
     .content {

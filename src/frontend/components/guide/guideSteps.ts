@@ -82,7 +82,7 @@ export const guideSteps = [
     {
         title: "guide_title.drawer",
         description: "guide_description.drawer_search",
-        query: ".drawer button.search"
+        query: ".drawer .searchField"
     },
     // shows
     {
@@ -94,7 +94,8 @@ export const guideSteps = [
     {
         title: "guide_title.show_create",
         description: "guide_description.create_show_button",
-        query: "#newShowBtn",
+        // an empty library has the two buttons instead
+        query: "#newShowBtn, #newItemButtons",
         pre: () => {
             activeDrawerTab.set("shows")
             activePopup.set(null)

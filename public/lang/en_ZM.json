@@ -780,6 +780,8 @@
         "interaction": "New interaction"
     },
     "show": {
+        "nothing_matches": "Nothing in the library matches",
+        "library_empty": "The library is empty. Make the first one:",
         "name": "Name",
         "category": "Category",
         "new_arrangement": "New arrangement",

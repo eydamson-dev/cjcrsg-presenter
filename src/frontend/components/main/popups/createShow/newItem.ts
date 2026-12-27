@@ -8,7 +8,20 @@ import { clone } from "../../../helpers/array"
 import { history } from "../../../helpers/history"
 import { checkName } from "../../../helpers/show"
 import { getEditorKind } from "../../../present/itemKind"
+import { makeRoomForItem } from "../../../service/drawerSpace"
 import { findCategory, type ItemKind } from "./itemCategory"
+
+let lastCreated = 0
+/** For the "New song" and "New presentation" buttons, which create right away. */
+export function createFromButton(kind: ItemKind, name = "") {
+    // a quick double click must not make two
+    if (Date.now() - lastCreated < 600) return
+    lastCreated = Date.now()
+
+    if (kind === "song") createSong(name)
+    else createPresentation(name)
+    makeRoomForItem()
+}
 
 /** Creates an empty song, and opens it in the lyrics editor. */
 export function createSong(name = "") {
