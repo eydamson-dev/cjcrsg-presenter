@@ -408,6 +408,7 @@ export type Popups =
     | "import"
     | "export"
     | "show"
+    | "search_lyrics"
     | "delete_show"
     | "select_show"
     | "select_template"

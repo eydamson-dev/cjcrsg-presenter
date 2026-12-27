@@ -6,8 +6,10 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import AddToService from "../service/AddToService.svelte"
     import { canAddToService } from "../service/openService"
+    import { createSongWithLyrics } from "../show/lyrics/foundLyrics"
     import { alsoFound, getRowsInView, keepSearch, markQuery, type FoundItem, type FoundTab } from "./alsoFound"
 
     /** room at the end for the buttons on top of the list */
@@ -15,7 +17,7 @@
 
     const ROW_HEIGHT = 28
 
-    $: ({ query, groups, bible, online } = $alsoFound)
+    $: ({ query, groups, bible, online, lyrics } = $alsoFound)
 
     // only the rows in view are drawn
     let lists: HTMLElement[] = []
@@ -78,7 +80,7 @@
 
 <svelte:window on:scroll|capture={updateRows} on:resize={updateRows} />
 
-{#if query && (groups.length || bible || online)}
+{#if query && (groups.length || bible || online || lyrics)}
     <div class="alsoFound" class:room>
         {#if groups.length}
             <div class="title"><T id="drawer.also_found" /></div>
@@ -114,6 +116,13 @@
                 {/each}
             </div>
         {/each}
+
+        {#if lyrics}
+            <MaterialButton id="searchLyrics" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={() => openLyricsSearch(query, createSongWithLyrics)}>
+                <Icon id="web" size={0.9} />
+                <span class="line"><T id="drawer.search_lyrics" index={0} /><b>{query}</b><T id="drawer.search_lyrics" index={1} /></span>
+            </MaterialButton>
+        {/if}
 
         {#if bible}
             <MaterialButton id="searchBible" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={() => changeTab("scripture")}>

@@ -85,6 +85,18 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 - Pressing a sound effect only opens it in the middle. No sound starts.
 - The last line looks for the word in online pictures, and goes online only when it is pressed. Pictures only, no videos.
 
+## Search lyrics online (accepted by the owner 2026-12-27, built 2026-12-27)
+
+[22](22-search-lyrics-link.png), [23](23-search-lyrics-window.png), [24](24-search-lyrics-library.png)
+
+- The link "Search lyrics online" always works while a song is empty. It is hidden once there are words, also words that
+  are only typed, so a search never replaces them.
+- The window has the results, then the words of the pressed song, with "Back to results" and "Use these lyrics". Closing it
+  changes nothing. A song still called "New song" gets the name of the result.
+- The library search has the line `Look for "..." lyrics online`, before the Bible and the online pictures. It goes online only
+  when it is pressed. The song is made only at "Use these lyrics".
+- The search is one part, `components/lyricsSearch/`, that knows nothing about the page around it.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

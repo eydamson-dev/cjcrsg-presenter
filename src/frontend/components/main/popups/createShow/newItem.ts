@@ -23,12 +23,12 @@ export function createFromButton(kind: ItemKind, name = "") {
     makeRoomForItem()
 }
 
-/** Creates an empty song, and opens it in the lyrics editor. */
+/** Creates an empty song, and opens it in the lyrics editor. Returns its id. */
 export function createSong(name = "") {
     const show = newShow("song", name || translateText("new.song"))
     // without a category for songs
     if (getEditorKind(show, get(categories)) !== "song") show.settings.editor = "lyrics"
-    openShow(show)
+    return openShow(show)
 }
 
 /** Creates a presentation with one blank slide, and opens it in the slide editor. */
@@ -54,7 +54,9 @@ function openShow(show: ShowObj) {
     // add to the open service, after the selected item
     const selectedIndex = get(activeShow)?.index
     const index = selectedIndex === undefined ? undefined : selectedIndex + 1
-    history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index } }, location: { page: "show", id: "show" } })
+    const id = uid()
+    history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index } }, oldData: { id }, location: { page: "show", id: "show" } })
 
     if (!get(focusMode)) activePage.set("show")
+    return id
 }

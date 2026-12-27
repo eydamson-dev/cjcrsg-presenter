@@ -27,7 +27,7 @@ const MAX_READ_TIME = 120000
 const MIN_BIBLE_LENGTH = 3
 
 /** What the search finds outside of the open tab. The query is empty when there is nothing to look for. */
-export const alsoFound = writable<{ query: string; groups: FoundGroup[]; bible: boolean; online: boolean }>({ query: "", groups: [], bible: false, online: false })
+export const alsoFound = writable<{ query: string; groups: FoundGroup[]; bible: boolean; online: boolean; lyrics: boolean }>({ query: "", groups: [], bible: false, online: false, lyrics: false })
 
 export const isSearchQuery = (searchValue: string) => formatSearch(searchValue).trim().length > 1
 
@@ -49,7 +49,7 @@ export function searchOtherTabs(openTab: string, searchValue: string) {
 
 async function search(openTab: string, query: string) {
     if (!isSearchQuery(query)) {
-        if (get(alsoFound).query) alsoFound.set({ query: "", groups: [], bible: false, online: false })
+        if (get(alsoFound).query) alsoFound.set({ query: "", groups: [], bible: false, online: false, lyrics: false })
         return
     }
 
@@ -63,9 +63,11 @@ async function search(openTab: string, query: string) {
     // only a line to press, nothing goes online before that
     const isOnlineOpen = openTab === "media" && openData?.activeSubTab === "online" && ["pixabay", "unsplash"].includes(openData.openedSubSubTab?.online || "")
     const online = canOpen("media") && !isOnlineOpen
+    // it can end in a new song, so it needs the same as the "New song" button
+    const lyrics = openTab === "shows" && getAccess("shows").global !== "read"
 
     const found: { [key in FoundTab]?: FoundItem[] } = {}
-    const show = () => alsoFound.set({ query, bible, online, groups: getGroups(tabs, found) })
+    const show = () => alsoFound.set({ query, bible, online, lyrics, groups: getGroups(tabs, found) })
 
     if (tabs.includes("shows")) found.shows = findShows(query, openTab === "shows")
     if (tabs.includes("overlays")) found.overlays = findOverlays(query)

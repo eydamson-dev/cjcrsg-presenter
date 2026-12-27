@@ -11,8 +11,9 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
-    import WebSearch from "../main/popups/createShow/WebSearch.svelte"
+    import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import { getPlainEditorText } from "../show/getTextEditor"
+    import { addFoundLyrics } from "../show/lyrics/foundLyrics"
     import { getLinesPerSlide, hasMultipleTextboxes } from "../show/lyrics/lyricsText"
     import { createLyrics, hasTemporaryName } from "../show/lyrics/newLyrics"
     import { translateText } from "../../utils/language"
@@ -185,20 +186,11 @@
     let orderOpened = false
     $: if (isEmpty) orderOpened = false
 
-    let searching = false
-    $: if (!isEmpty) searching = false
-
     let showOptions = false
 
-    function addFoundLyrics(e: CustomEvent) {
-        searching = false
-
-        const data = e.detail || {}
-        if (!data.lyrics) return
-
-        const metadata = [data.title && `Title=${data.title}`, data.artist && `Artist=${data.artist}`].filter(Boolean)
-        const intro = metadata.length ? `${metadata.join("\n")}\n\n` : ""
-        createLyrics(showId, intro + data.lyrics, (data.source || "").toLowerCase())
+    function searchLyrics() {
+        const name = currentShow?.name || ""
+        openLyricsSearch(hasTemporaryName(name) ? "" : name, (found) => addFoundLyrics(showId, found))
     }
 
     const getPlaceholder = () => {
@@ -232,55 +224,47 @@
 </div>
 
 <div class="content">
-    {#if searching}
-        <div class="hint">
-            <button type="button" on:click={() => (searching = false)}>‹ <T id="actions.back" /></button>
-        </div>
-        <div class="search">
-            <WebSearch query={currentShow?.name || ""} on:update={addFoundLyrics} />
-        </div>
-    {:else}
-        <div class="hint">
-            {#if isLocked}
-                <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
-                {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
-            {:else if orderOpened}
-                <span><T id="present.order_tip" /></span>
-                <button type="button" on:click={() => (orderOpened = false)}>‹ <T id="present.edit_words" /></button>
-            {:else if isEmpty}
-                <span><T id="present.new_song_tip" /></span>
-                <div class="links">
-                    <button type="button" disabled={hasTemporaryName(currentShow?.name)} data-title={translateText("create_show.search_web")} on:click={() => (searching = true)}><T id="create_show.find_lyrics" /></button>
-                    <button type="button" on:click={() => (showOptions = !showOptions)}><T id="create_show.more_options" /></button>
-                </div>
-            {:else}
-                <span><T id="present.type_freely" /></span>
-                <div class="links">
-                    <button type="button" data-title={translateText("actions.find_replace [Ctrl+F]")} on:click={find}><T id="present.find" /></button>
-                    <button type="button" data-title={translateText("present.clean_up_tip")} on:click={cleanUp}><T id="present.clean_up" /></button>
-                    <button
-                        type="button"
-                        on:click={() => {
-                            save()
-                            orderOpened = true
-                        }}><T id="present.change_order" /></button
-                    >
-                </div>
-            {/if}
-        </div>
-
-        {#if isEmpty && showOptions}
-            <div class="options">
-                <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
-                <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
+    <div class="hint">
+        {#if isLocked}
+            <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
+            {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
+        {:else if orderOpened}
+            <span><T id="present.order_tip" /></span>
+            <button type="button" on:click={() => (orderOpened = false)}>‹ <T id="present.edit_words" /></button>
+        {:else if isEmpty}
+            <span><T id="present.new_song_tip" /></span>
+            <div class="links">
+                <!-- typed words are never replaced -->
+                {#if !pageText.trim()}<button type="button" on:click={searchLyrics}><T id="create_show.find_lyrics" /></button>{/if}
+                <button type="button" on:click={() => (showOptions = !showOptions)}><T id="create_show.more_options" /></button>
+            </div>
+        {:else}
+            <span><T id="present.type_freely" /></span>
+            <div class="links">
+                <button type="button" data-title={translateText("actions.find_replace [Ctrl+F]")} on:click={find}><T id="present.find" /></button>
+                <button type="button" data-title={translateText("present.clean_up_tip")} on:click={cleanUp}><T id="present.clean_up" /></button>
+                <button
+                    type="button"
+                    on:click={() => {
+                        save()
+                        orderOpened = true
+                    }}><T id="present.change_order" /></button
+                >
             </div>
         {/if}
+    </div>
 
-        {#if orderOpened && currentShow}
-            <SongOrder {showId} show={currentShow} disabled={isLocked} />
-        {:else if original}
-            <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
-        {/if}
+    {#if isEmpty && showOptions}
+        <div class="options">
+            <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
+            <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
+        </div>
+    {/if}
+
+    {#if orderOpened && currentShow}
+        <SongOrder {showId} show={currentShow} disabled={isLocked} />
+    {:else if original}
+        <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
     {/if}
 </div>
 
@@ -334,21 +318,11 @@
         border: none;
         cursor: pointer;
     }
-    .hint button:hover:not(:disabled) {
+    .hint button:hover {
         text-decoration: underline;
-    }
-    .hint button:disabled {
-        opacity: 0.4;
-        cursor: default;
     }
 
     .options {
         margin-bottom: 8px;
-    }
-
-    .search {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
     }
 </style>
