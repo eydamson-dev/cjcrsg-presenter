@@ -1,5 +1,6 @@
 import { get, writable } from "svelte/store"
 import { Main } from "../../../types/IPC/Main"
+import type { FileFolder } from "../../../types/Main"
 import type { Show, ShowList } from "../../../types/Show"
 import { requestMain } from "../../IPC/main"
 import { activeTagFilter, audioFolders, categories, drawerTabsData, mediaFolders, overlayCategories, overlays, scriptures, showsCache, sortedShowsList } from "../../stores"
@@ -17,6 +18,10 @@ export type FoundGroup = { tab: FoundTab; items: FoundItem[] }
 const GROUPS: FoundTab[] = ["shows", "media", "audio", "overlays"]
 const TYPING_TIME = 200
 const FOLDER_TIME = 5000
+/** Folders inside the added folders, the same as when one folder is open and searched. */
+export const SEARCH_DEPTH = 5
+/** Many files can take longer than the usual 15 seconds. */
+const MAX_READ_TIME = 120000
 /** The search in the Bible needs this many letters. */
 const MIN_BIBLE_LENGTH = 3
 
@@ -76,6 +81,9 @@ export function getGroups(tabs: FoundTab[], found: { [key in FoundTab]?: FoundIt
     return GROUPS.filter((tab) => tabs.includes(tab) && found[tab]?.length).map((tab) => ({ tab, items: found[tab]! }))
 }
 
+/** If the name has the query anywhere in it, without looking at spaces and signs. */
+export const matchesName = (name: string, query: string) => formatSearch(name, true).includes(formatSearch(query, true))
+
 /** Names with the query anywhere in them, the ones that start with it first. */
 export function findByName<T extends { name: string }>(items: T[], query: string): T[] {
     const needle = formatSearch(query, true)
@@ -134,10 +142,16 @@ function findOverlays(query: string): FoundItem[] {
 
 // MEDIA & AUDIO
 
-type Folders = { key: string; files: FoundItem[]; time: number; reading: Promise<boolean> | null }
+type Folders = { key: string; content: FileFolder[]; files: FoundItem[]; time: number; reading: Promise<boolean> | null }
 const folders: { [key in "media" | "audio"]: Folders } = {
-    media: { key: "", files: [], time: 0, reading: null },
-    audio: { key: "", files: [], time: 0, reading: null }
+    media: { key: "", content: [], files: [], time: 0, reading: null },
+    audio: { key: "", content: [], files: [], time: 0, reading: null }
+}
+
+/** Everything in the added folders and the folders inside them, for a search in the "All" list. */
+export async function getSearchFolders(tab: "media" | "audio"): Promise<FileFolder[]> {
+    await readFolders(tab)
+    return folders[tab].content
 }
 
 /** Reads the folders again when it's a while ago, so new files are found. Returns if there is something new. */
@@ -147,13 +161,16 @@ function readFolders(tab: "media" | "audio"): Promise<boolean> {
         .filter(Boolean)
     const key = paths.join("|")
 
-    if (folders[tab].key !== key) folders[tab] = { key, files: [], time: 0, reading: null }
+    if (folders[tab].key !== key) folders[tab] = { key, content: [], files: [], time: 0, reading: null }
     const current = folders[tab]
     if (current.reading) return current.reading
     if (!paths.length || Date.now() - current.time < FOLDER_TIME) return Promise.resolve(false)
 
-    current.reading = requestMain(Main.READ_FOLDER, { path: paths }).then((data) => {
-        if (data) current.files = sortByName(Object.values(data).flatMap((file) => (file.isFolder ? [] : getFile(tab, file.path, file.name))))
+    current.reading = requestMain(Main.READ_FOLDER, { path: paths, depth: SEARCH_DEPTH }, undefined, MAX_READ_TIME).then((data) => {
+        if (data) {
+            current.content = Object.values(data)
+            current.files = sortByName(current.content.flatMap((file) => (file.isFolder ? [] : getFile(tab, file.path, file.name))))
+        }
         current.time = Date.now()
         current.reading = null
         return true

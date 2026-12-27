@@ -20,7 +20,7 @@
     import { clearBackground, clearSlide } from "../../output/clear"
     import { addDrawerTabFolder } from "../../service/addFiles"
     import Center from "../../system/Center.svelte"
-    import { isSearchQuery } from "../alsoFound"
+    import { getSearchFolders, isSearchQuery, matchesName, SEARCH_DEPTH } from "../alsoFound"
     import AlsoFound from "../AlsoFound.svelte"
     import EmptyDrawer from "../EmptyDrawer.svelte"
     import VirtualList from "../VirtualList.svelte"
@@ -180,7 +180,7 @@
             if (active === prevActive) return
             prevActive = active
 
-            requestFiles(Object.values($mediaFolders).map((a) => a.path!))
+            requestAllFiles()
         } else if (path?.length) {
             if (path === prevActive) return
             prevActive = path
@@ -209,6 +209,14 @@
         openAudioFolder()
     }
 
+    /** A search also looks in the folders inside the added ones. */
+    function requestAllFiles() {
+        requestFiles(
+            Object.values($mediaFolders).map((a) => a.path!),
+            searchValue.length > 1 ? SEARCH_DEPTH : 0
+        )
+    }
+
     let foldersList: FileFolder[] = []
     let filesList: FileFolder[] = []
     let allRelevantFiles: FileFolder[] = []
@@ -227,8 +235,9 @@
 
         requesting++
         let currentRequest = requesting
-        const data = await requestMain(Main.READ_FOLDER, { path, depth, captureFolderContent })
-        if (!data || requesting !== currentRequest) return
+        const isAllSearch = Array.isArray(path) && depth > 0
+        const data = isAllSearch ? await getSearchFolders("media") : await requestMain(Main.READ_FOLDER, { path, depth, captureFolderContent })
+        if (!data || requesting !== currentRequest || (Array.isArray(path) && active !== "all")) return
 
         // check if there's any audio files that the user might want to find
         if (!Array.isArray(path)) {
@@ -365,17 +374,20 @@
             return
         }
         if (searchValue.length < 2) {
-            if (active !== "all" && active !== "favourites") requestFiles(path, 0, true)
+            if (active === "all" && currentDepth > 0) requestAllFiles()
+            else if (active !== "all" && active !== "favourites") requestFiles(path, 0, true)
             else searchedFiles = clone(filteredFiles)
             searchFilterActive = false
             return
         }
 
-        if (active !== "all" && active !== "favourites" && currentDepth < 5) {
-            await requestFiles(path, 5)
+        if (currentDepth < SEARCH_DEPTH) {
+            // it filters again when they are read
+            if (active === "all") requestAllFiles()
+            else if (active !== "favourites") await requestFiles(path, SEARCH_DEPTH)
         }
 
-        searchedFiles = clone(filteredFiles).filter((a) => filter(a.name).includes(filter(searchValue)))
+        searchedFiles = clone(filteredFiles).filter((a) => (active === "all" ? matchesName(a.name, searchValue) : filter(a.name).includes(filter(searchValue))))
 
         // scroll to top
         document.querySelector("svelte-virtual-list-viewport")?.scrollTo(0, 0)

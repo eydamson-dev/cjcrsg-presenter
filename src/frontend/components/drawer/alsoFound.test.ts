@@ -37,7 +37,7 @@ vi.mock("../helpers/array", () => ({
 }))
 
 import * as stores from "../../stores"
-import { alsoFound, findByName, getRowsInView, keepSearch, markQuery, searchOtherTabs, takeKeptSearch } from "./alsoFound"
+import { alsoFound, findByName, getRowsInView, getSearchFolders, keepSearch, markQuery, matchesName, SEARCH_DEPTH, searchOtherTabs, takeKeptSearch } from "./alsoFound"
 
 const TYPING_TIME = 200
 const FOLDER_TIME = 5000
@@ -129,6 +129,31 @@ describe("folders", () => {
         expect(found()).toEqual(["media: grace-background.jpg"])
     })
 
+    it("are read with the folders inside them, each file once", async () => {
+        stores.mediaFolders.set({ a: { name: "", icon: "", path: `/in${folderId}` }, b: { name: "", icon: "", path: `/in${folderId}/2026` } } as any)
+        const inner = { isFolder: false, path: `/in${folderId}/2026/easter/Grace deep.png`, name: "Grace deep.png" }
+        requestMain.mockImplementation(async (_id: string, { path }: { path: string[] }) => (path[0].startsWith("/in") ? { [`/in${folderId}/2026`]: { isFolder: true, path: `/in${folderId}/2026`, name: "Grace folder.png", files: [inner.path] }, [inner.path]: inner } : {}))
+
+        await search("shows", "grace")
+        expect(requestMain).toHaveBeenCalledWith("READ_FOLDER", { path: [`/in${folderId}`, `/in${folderId}/2026`], depth: SEARCH_DEPTH }, undefined, expect.any(Number))
+        expect(found()).toEqual(["media: Grace deep.png", "overlays: Grace banner"])
+    })
+
+    it("are shared with the search in the All list, and read once", async () => {
+        await search("shows", "grace")
+        const names = (await getSearchFolders("media")).map((file) => file.name)
+        expect(names).toContain("Grace testimony.mp4")
+        expect(requestMain).toHaveBeenCalledTimes(2)
+    })
+
+    it("keep what was found when they can not be read", async () => {
+        await search("shows", "grace")
+        requestMain.mockImplementation(async () => undefined)
+        await vi.advanceTimersByTimeAsync(FOLDER_TIME)
+        await search("shows", "grace t")
+        expect(found()).toEqual(["media: Grace testimony.mp4"])
+    })
+
     it("are read again after a while, for new files", async () => {
         await search("shows", "grace")
         await search("shows", "new grace")
@@ -142,6 +167,11 @@ describe("folders", () => {
 })
 
 describe("findByName", () => {
+    it("finds the same names as the All list", () => {
+        expect(matchesName("Amazing_Grace.mp3", "amazing grace")).toBe(true)
+        expect(matchesName("other.mp3", "grace")).toBe(false)
+    })
+
     it("ignores spaces and signs, and has names that start with it first", () => {
         const names = ["my grace.jpg", "Amazing_Grace.mp3", "amazing-grace 2.mp3", "other.mp3"].map((name) => ({ name }))
         expect(findByName(names, "amazing grace").map(({ name }) => name)).toEqual(["Amazing_Grace.mp3", "amazing-grace 2.mp3"])
