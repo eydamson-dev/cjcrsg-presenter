@@ -37,7 +37,7 @@ export function moveToKind(ids: string[], kind: ItemKind): Promise<MoveResult> {
     })
 }
 
-/** If "Move to Songs" or "Move to Presentations" can be used on an item: not when it's locked, read-only or of that kind already. */
+/** If "This is a song" or "This is a presentation" can be used on an item: not when it's locked, read-only or of that kind already. */
 export function canMoveToKind(id: string, kind: ItemKind) {
     const item = get(shows)[id]
     return !!item && !item.locked && canWrite(item.category) && getItemKind(item, get(categories)) !== kind

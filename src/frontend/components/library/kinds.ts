@@ -73,6 +73,17 @@ export function getItemKind(item: Show | TrimmedShow, categories: Categories): I
     return getCategoryKind(item.category, categories) || (hasSongParts ? "song" : "presentation")
 }
 
+/**
+ * False if it is surely the right one: the kind was chosen (by the item or its category) and the words agree.
+ * True if it's only guessed from the content, or a presentation has song parts.
+ */
+export function mayBeWrongKind(item: Show | TrimmedShow, categories: Categories) {
+    const { editor, hasSongParts } = "slides" in item ? getKindInfo(item) : item
+
+    if (!editor && !getCategoryKind(item.category, categories)) return true
+    return !!hasSongParts && getItemKind(item, categories) === "presentation"
+}
+
 /** False for an item from an old list, until its file is read again. */
 export const isRead = (item: Show | TrimmedShow) => "slides" in item || item.hasSongParts !== undefined
 

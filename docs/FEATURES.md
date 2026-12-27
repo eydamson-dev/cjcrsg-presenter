@@ -42,7 +42,7 @@ Add a line here when a change people can see is merged.
 
 - "Songs" and "Presentations" are two tabs at the bottom, each with its own categories and counts. ([#15])
 - Each has its own button, "New song" or "New presentation". ([#15])
-- "Move to Songs" or "Move to Presentations" is in the right-click menu. ([#15])
+- "This is a song" or "This is a presentation" in the right-click menu moves an item that is in the wrong tab. ([#15])
 
 ## Presentations and slides
 

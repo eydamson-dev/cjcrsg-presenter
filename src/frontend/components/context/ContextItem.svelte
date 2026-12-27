@@ -50,7 +50,7 @@
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getMediaType } from "../helpers/media"
-    import type { ItemKind } from "../library/kinds"
+    import { mayBeWrongKind, type ItemKind } from "../library/kinds"
     import { canMoveToKind } from "../library/moveItems"
     import { getOpenKind } from "../library/openKind"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
@@ -72,9 +72,9 @@
     let enabled: boolean = menu?.enabled ? true : false
     let customTitle: string = ""
 
-    // "Move to Songs" is for presentations, and the other way around
+    // "This is a song" is for presentations, and the other way around
     const checkMove = (kind: ItemKind) => {
-        if ($selected.id !== "show_drawer" || getOpenKind($special) === kind) hide = true
+        if ($selected.id !== "show_drawer" || getOpenKind($special) === kind || !$selected.data.some((a) => $shows[a.id] && mayBeWrongKind($shows[a.id], $categories))) hide = true
         else disabled = !$selected.data.some((a) => canMoveToKind(a.id, kind))
     }
 

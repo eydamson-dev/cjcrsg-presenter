@@ -106,8 +106,10 @@ Sketches: [25](25-songs-and-presentations-tabs.png) (tabs), [26](26-search-in-ta
 - A category is for songs or for presentations. An old one with both becomes two with the same name, and an empty one goes to
   both tabs. The built-in "Songs" and "Presentations" categories are not listed: those items are in "All".
 - Verse, chorus or bridge makes an unclear item a song. Everything else is a presentation.
-- Items can only be put in a category of their own kind. "Move to Songs" and "Move to Presentations", under "Duplicate", are to fix
-  mistakes: the item is then in "All" of the other tab.
+- Items can only be put in a category of their own kind. "This is a song" and "This is a presentation", under "Duplicate", are to fix
+  mistakes: the item is then in "All" of the other tab. (Renamed after the demo of 2026-12-27; sketch 28 has the old words.)
+- That option is hidden when the item is surely in the right tab: its kind was chosen and the words do not disagree. It shows
+  when the kind was only guessed, or a presentation has verse, chorus or bridge parts.
 - Search: "In Songs" or "In Presentations" first, then "Also found" with the other tab first. When nothing is found, only the
   New button of the tab. The lyrics line is only in Songs.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ShowList } from "../../../types/Show"
 import type { Categories } from "../../../types/Tabs"
-import { canPutInCategory, getCategoryKind, getCounts, getItemKind, getItems, getOwnCategories, isKindKnown } from "./kinds"
+import { canPutInCategory, getCategoryKind, getCounts, getItemKind, getItems, getOwnCategories, isKindKnown, mayBeWrongKind } from "./kinds"
 
 const categories: Categories = {
     song: { name: "category.song", icon: "song", default: true },
@@ -39,6 +39,27 @@ describe("the kind of an item", () => {
     it("is not known from an old list, if the category does not tell", () => {
         expect(isKindKnown(item("a", "old", { hasSongParts: undefined }), categories)).toBe(false)
         expect(isKindKnown(item("a", "hymns", { hasSongParts: undefined }), categories)).toBe(true)
+    })
+})
+
+describe("an item that may be of the other kind", () => {
+    const mayBeWrong = (category: string | null, data: Partial<ShowList> = {}) => mayBeWrongKind(item("a", category, data), categories)
+
+    it("is one that is only guessed from the content", () => {
+        expect(mayBeWrong(null)).toBe(true)
+        expect(mayBeWrong("old", { hasSongParts: true })).toBe(true)
+        expect(mayBeWrong("deleted")).toBe(true)
+    })
+    it("is not one that was chosen", () => {
+        expect(mayBeWrong(null, { editor: "lyrics" })).toBe(false)
+        expect(mayBeWrong(null, { editor: "slides" })).toBe(false)
+        expect(mayBeWrong("hymns")).toBe(false)
+        expect(mayBeWrong("news")).toBe(false)
+    })
+    it("is a presentation with verse or chorus parts, even if chosen", () => {
+        expect(mayBeWrong(null, { editor: "slides", hasSongParts: true })).toBe(true)
+        expect(mayBeWrong("news", { hasSongParts: true })).toBe(true)
+        expect(mayBeWrong("hymns", { hasSongParts: true })).toBe(false)
     })
 })
 
