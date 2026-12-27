@@ -35,6 +35,10 @@ jobs:
               run: npm run test:svelte
               continue-on-error: true
 
+            # Only our own folders, which have no backlog.
+            - name: Check that songs and presentations are kept apart
+              run: npm run lint:library
+
             # Blocking gate: a broken build fails this run.
             - name: Build
               run: npm run build

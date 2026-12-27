@@ -1,6 +1,7 @@
 import { derived, get, writable } from "svelte/store"
 import type { Show } from "../../../types/Show"
 import { activePage, activeShow, categories, focusMode, showsCache } from "../../stores"
+import { getKindSource } from "../library/kinds"
 import { getEditorKind, type EditorKind } from "./itemKind"
 
 export type PresentScreen = "none" | "loading" | EditorKind
@@ -16,7 +17,7 @@ export const presentScreen = derived([activePage, activeShow, focusMode, showsCa
     if (!show) return "loading"
     if (show.reference?.type === "lessons") return "none"
 
-    const source = JSON.stringify([show.settings?.editor, show.category, allCategories[show.category || ""]?.icon, show.reference?.type])
+    const source = getKindSource(show, allCategories)
     const opened = openedKinds.get(active.id)
     if (opened?.source === source) return opened.kind
 

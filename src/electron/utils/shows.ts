@@ -1,6 +1,7 @@
 import path from "path"
 import { ToMain } from "../../types/IPC/ToMain"
 import type { Show, Shows, TrimmedShow, TrimmedShows } from "../../types/Show"
+import { getKindInfo } from "../../types/ShowKind"
 import { sendToMain } from "../IPC/main"
 import { deleteFile, getDataFolderPath, parseShow, readFile, readFileAsync, readFolder, readFolderAsync, renameFileAsync } from "./files"
 
@@ -34,6 +35,7 @@ export function trimShow(showCache: Show) {
     if (showCache.origin) show.origin = showCache.origin
     if (showCache.private) show.private = true
     if (showCache.locked) show.locked = true
+    Object.assign(show, getKindInfo(showCache))
 
     return show
 }

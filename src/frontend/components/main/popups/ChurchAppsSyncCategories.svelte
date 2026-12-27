@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { labelTwins } from "../../library/twinNames"
     import { categories, contentProviderData, shows } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { contentProviderSync } from "../../../utils/startup"
@@ -14,7 +15,7 @@
             return { id: category.id, name, icon: category.icon, count }
         })
 
-    const categoryOptions = sortByName(mappedCategories)
+    const categoryOptions = labelTwins(sortByName(mappedCategories), $categories)
 
     $: currentlySelected = $contentProviderData.churchApps?.syncCategories || []
 

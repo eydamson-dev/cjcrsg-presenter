@@ -123,6 +123,8 @@ import { changeSongWords } from "../present/songActions"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import type { ContextMenuItem } from "./contextMenus"
+import type { ItemKind } from "../library/kinds"
+import { moveToKind } from "../library/moveItems"
 
 interface ObjData {
     sel: Selected | null
@@ -141,6 +143,14 @@ export function menuClick(id: string, enabled = true, menu: ContextMenuItem | nu
     console.info("MENU CLICK: " + id, obj)
 
     clickActions[id](obj)
+}
+
+function moveSelected(obj: ObjData, kind: ItemKind) {
+    if (obj.sel?.id !== "show_drawer") return
+    moveToKind(
+        obj.sel.data.map(({ id }) => id),
+        kind
+    )
 }
 
 const clickActions = {
@@ -437,6 +447,8 @@ const clickActions = {
     copy_item_to_following: (obj: ObjData) => copyItemToSlides(Number(obj.contextElem?.id?.slice(1)), "following"),
     delete_item_from_other: (obj: ObjData) => deleteLinkedItemFromSlides(Number(obj.contextElem?.id?.slice(1)), "other"),
     delete_item_from_following: (obj: ObjData) => deleteLinkedItemFromSlides(Number(obj.contextElem?.id?.slice(1)), "following"),
+    move_to_songs: (obj: ObjData) => moveSelected(obj, "song"),
+    move_to_presentations: (obj: ObjData) => moveSelected(obj, "presentation"),
     duplicate: (obj: ObjData) => {
         if (duplicate(obj.sel)) return
 

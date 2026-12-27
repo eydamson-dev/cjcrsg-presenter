@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import type { Item, Show, ShowList, Shows, Slide, TrimmedShow, TrimmedShows } from "../../../types/Show"
+import { getKindInfo } from "../../../types/ShowKind"
 import { activeEdit, activeFocus, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
 import { translateText } from "../../utils/language"
 import { isEditingSlides } from "../present/presentScreen"
@@ -275,7 +276,8 @@ export function syncCachedShows(cacheData: Shows = get(showsCache)) {
             quickAccess: show.quickAccess || {},
             ...(show.origin ? { origin: show.origin } : {}),
             ...(show.private ? { private: true } : {}),
-            ...(show.locked ? { locked: true } : {})
+            ...(show.locked ? { locked: true } : {}),
+            ...getKindInfo(show)
         }
 
         if (JSON.stringify(current[id]) !== JSON.stringify(trimmed)) updates[id] = trimmed

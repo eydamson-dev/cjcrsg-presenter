@@ -1,17 +1,14 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import type { DrawerTabIds } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache, special } from "../../stores"
     import { DEFAULT_DRAWER_HEIGHT, DEFAULT_WIDTH, MENU_BAR_HEIGHT } from "../../utils/common"
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { getNormalizedKey, shouldOpenReplace } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
-    import { drawerTabs } from "../../values/tabs"
     import Content from "../drawer/Content.svelte"
     import Navigation from "../drawer/Navigation.svelte"
-    import { keysToID } from "../helpers/array"
     import { history } from "../helpers/history"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import Icon from "../helpers/Icon.svelte"
@@ -23,6 +20,8 @@
     import T from "../helpers/T.svelte"
     import Button from "../inputs/Button.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getOpenKind } from "../library/openKind"
+    import { getOpenButtonId, getTabButtons, openTabButton, type TabButton } from "../library/tabButtons"
     import { getOpenHeight } from "../service/drawerSpace"
     import { getVisibleTabs } from "../service/drawerTabs"
     import Resizeable from "../system/Resizeable.svelte"
@@ -137,17 +136,18 @@
         if (mouse) stopResizing()
     })
 
-    $: activeTab = $activeDrawerTab
-    function openDrawerTab(tab: { id: string; name: string; icon: string }) {
-        const newId = tab.id as DrawerTabIds
-        if ($activeDrawerTab === newId) return
+    // songs and presentations are two buttons for one tab
+    $: openButton = getOpenButtonId($activeDrawerTab, getOpenKind($special))
+    $: activeTab = openButton
+    function openDrawerTab(button: TabButton) {
+        if (openButton === button.id) return
 
         // open visually immediately
-        activeTab = newId
+        activeTab = button.id
 
         // allow click event first
         setTimeout(() => {
-            activeDrawerTab.set(newId)
+            openTabButton(button)
 
             // remove focus for search function to work
             setTimeout(() => (document.activeElement as any)?.blur(), 10)
@@ -155,7 +155,7 @@
     }
 
     let searchValue = ""
-    $: if ($activeDrawerTab) searchValue = takeKeptSearch()
+    $: if (openButton) searchValue = takeKeptSearch()
     // single space normalization for search input
     const removeWhitespace = (v: string) => v.trim().replace(/\s+/g, " ")
     $: searchValue = removeWhitespace(searchValue) + (searchValue.endsWith(" ") ? " " : "")
@@ -247,11 +247,11 @@
 
     $: if ($activeShow?.type === undefined || $activeShow?.type === "show") previousShow.set(JSON.stringify($activeShow))
 
-    $: tabs = keysToID(drawerTabs)
+    const tabs = getTabButtons()
 
     // the tabs that are not used every week are behind "More"
     let showAllTabs = false
-    $: allowedTabs = tabs.filter((tab) => $drawerTabsData[tab.id]?.enabled !== false && getAccess(tab.id).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab.id)))
+    $: allowedTabs = tabs.filter(({ tab }) => $drawerTabsData[tab]?.enabled !== false && getAccess(tab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab)))
     $: visibleTabs = getVisibleTabs(allowedTabs, activeTab, showAllTabs || $focusMode)
 
     $: if ($activeTriggerFunction === "drawer_search") focusSearch()

@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { activeProfile, activeTagFilter, audioFolders, audioPlaylists, drawer, drawerTabsData, effectsLibrary, media, mediaFolders, overlays, sortedShowsList } from "../../stores"
+    import { activeProfile, activeTagFilter, audioFolders, audioPlaylists, categories, drawer, drawerTabsData, effectsLibrary, media, mediaFolders, overlays, sortedShowsList, special } from "../../stores"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getOpenCategory, getOpenKind } from "../library/openKind"
     import { alsoFound, searchOtherTabs } from "./alsoFound"
     import AlsoFound from "./AlsoFound.svelte"
     import Audio from "./audio/Audio.svelte"
@@ -21,7 +22,10 @@
     export let id: string
     export let searchValue: string
     export let firstMatch: null | string
-    $: active = $drawerTabsData[id]?.activeSubTab || null
+    $: subTab = $drawerTabsData[id]?.activeSubTab || null
+    // songs and presentations have their own categories
+    $: active = id === "shows" ? getOpenCategory($special, subTab, $categories) : subTab
+    $: openKind = getOpenKind($special)
 
     // search active warning
     let searchTab: string | null = null
@@ -37,7 +41,7 @@
         .filter(([_, data]) => data.favourite === true)
         .map(([path, data]) => `${path}_${!!data.audio}`)
         .join("|")
-    $: if (!isClosed && [$drawerTabsData, $sortedShowsList, $activeTagFilter, $overlays, $mediaFolders, $audioFolders, favorites, $effectsLibrary, $audioPlaylists, $activeProfile]) searchOtherTabs(id, searchValue)
+    $: if (!isClosed && [openKind, $drawerTabsData, $sortedShowsList, $activeTagFilter, $overlays, $mediaFolders, $audioFolders, favorites, $effectsLibrary, $audioPlaylists, $activeProfile]) searchOtherTabs(id, searchValue)
     // lists have it at the end, for the rest it's below
     $: folder = id === "media" ? $mediaFolders[active || ""] : $audioFolders[active || ""]
     $: isList = id === "shows" || (id === "overlays" && active !== "effects") || (["media", "audio"].includes(id) && (!active || active === "all" || active === "favourites" || !!folder))

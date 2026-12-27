@@ -7,6 +7,7 @@ vi.mock("../../IPC/main", () => ({ requestMain, sendMain: vi.fn() }))
 vi.mock("../../stores", async () => {
     const { writable } = await import("svelte/store")
     return {
+        activeDrawerTab: writable("shows"),
         activeTagFilter: writable([]),
         audioFolders: writable({}),
         audioPlaylists: writable({}),
@@ -19,7 +20,8 @@ vi.mock("../../stores", async () => {
         overlays: writable({}),
         scriptures: writable({}),
         showsCache: writable({}),
-        sortedShowsList: writable([])
+        sortedShowsList: writable([]),
+        special: writable({})
     }
 })
 const access = vi.hoisted(() => ({}) as { [key: string]: { [key: string]: string } })
@@ -81,19 +83,45 @@ beforeEach(() => {
     stores.effectsLibrary.set([])
     stores.audioPlaylists.set({})
     stores.drawerTabsData.set({ shows: { enabled: true, activeSubTab: "all" } } as any)
+    stores.special.set({})
 })
 afterEach(() => {
     vi.useRealTimers()
 })
 
 describe("groups", () => {
+    const tabs = () => get(alsoFound).groups.map(({ tab }) => tab)
+
     it("are in the order of the tabs, without the open one", async () => {
         await search("calendar", "grace")
-        expect(found()).toEqual(["shows: Amazing grace, Saved by grace", "media: Grace testimony.mp4, grace-background.jpg", "audio: Amazing grace.mp3", "overlays: Grace banner"])
+        expect(found()).toEqual(["songs: Amazing grace", "presentations: Saved by grace", "media: Grace testimony.mp4, grace-background.jpg", "audio: Amazing grace.mp3", "overlays: Grace banner"])
         await search("media", "grace")
-        expect(get(alsoFound).groups.map(({ tab }) => tab)).toEqual(["shows", "audio", "overlays"])
+        expect(tabs()).toEqual(["songs", "presentations", "audio", "overlays"])
+    })
+
+    it("have the other of songs and presentations first, when one is open", async () => {
         await search("shows", "grace")
-        expect(get(alsoFound).groups.map(({ tab }) => tab)).toEqual(["media", "audio", "overlays"])
+        expect(tabs()).toEqual(["songs", "media", "audio", "overlays"])
+        expect(get(alsoFound).lyrics).toBe(false)
+
+        stores.special.set({ libraryTab: "song" })
+        await search("shows", "grace")
+        expect(found()[0]).toBe("presentations: Saved by grace")
+        expect(tabs()).toEqual(["presentations", "media", "audio", "overlays"])
+        expect(get(alsoFound).lyrics).toBe(true)
+    })
+
+    it("have the rest of the open one after the other, when its category leaves some out", async () => {
+        stores.categories.set({ own: { name: "", icon: "song", kind: "song" } } as any)
+        stores.sortedShowsList.set([
+            { id: "1", name: "Amazing grace", category: "own" },
+            { id: "2", name: "Saved by grace", category: null },
+            { id: "3", name: "Grace alone", category: null, editor: "lyrics" }
+        ] as any)
+        stores.special.set({ libraryTab: "song" })
+        stores.drawerTabsData.set({ shows: { enabled: true, activeSubTab: "own" } } as any)
+        await search("shows", "grace")
+        expect(found().slice(0, 2)).toEqual(["presentations: Saved by grace", "songs: Grace alone"])
     })
 
     it("are left out when empty", async () => {
@@ -109,19 +137,13 @@ describe("groups", () => {
         expect(get(alsoFound)).toEqual({ query: "", groups: [], bible: false, online: false, lyrics: false })
     })
 
-    it("have the library when its open category leaves some out", async () => {
-        stores.drawerTabsData.set({ shows: { enabled: true, activeSubTab: "song" } } as any)
-        await search("shows", "grace")
-        expect(found()[0]).toBe("shows: Saved by grace")
-    })
-
     it("follow the profile and the tabs that are off", async () => {
         access.shows = { song: "none" }
         access.audio = { global: "none" }
         access.scripture = { global: "none" }
         stores.drawerTabsData.set({ media: { enabled: false, activeSubTab: "all" } } as any)
         await search("calendar", "grace")
-        expect(found()).toEqual(["shows: Saved by grace", "overlays: Grace banner"])
+        expect(found()).toEqual(["presentations: Saved by grace", "overlays: Grace banner"])
         expect(get(alsoFound)).toMatchObject({ bible: false, online: false })
     })
 })
@@ -148,7 +170,7 @@ describe("folders", () => {
 
         await search("shows", "grace")
         expect(requestMain).toHaveBeenCalledWith("READ_FOLDER", { path: [`/in${folderId}`, `/in${folderId}/2026`], depth: SEARCH_DEPTH }, undefined, expect.any(Number))
-        expect(found()).toEqual(["media: Grace deep.png", "overlays: Grace banner"])
+        expect(found()).toEqual(["songs: Amazing grace", "media: Grace deep.png", "overlays: Grace banner"])
     })
 
     it("are shared with the search in the All list, and read once", async () => {
@@ -277,7 +299,8 @@ describe("online pictures", () => {
 })
 
 describe("lyrics online", () => {
-    it("is offered in the library, to those who can make songs", async () => {
+    it("is offered in Songs, to those who can make songs", async () => {
+        stores.special.set({ libraryTab: "song" })
         await search("shows", "grace")
         expect(get(alsoFound).lyrics).toBe(true)
         await search("media", "grace")

@@ -5,6 +5,7 @@ import { Main } from "../../types/IPC/Main"
 import { checkStartupActions } from "../components/actions/actions"
 import { syncIcsCalendars } from "../components/drawer/calendar/calendars"
 import { getTimeFromInterval } from "../components/helpers/time"
+import { keepCategoriesSplit } from "../components/library/splitCategories"
 import { requestMain, requestMainMultiple, sendMain, sendMainMultiple } from "../IPC/main"
 import { cameraManager } from "../media/cameraManager"
 import { activePopup, activeProfile, alertMessage, cachePath, cloudSyncData, contentProviderData, currentWindow, dataPath, deviceId, driveKeys, isDev, isOptimizedMode, loaded, loadedState, os, outputs, profiles, providerConnections, shows, special, version, windowState } from "../stores"
@@ -93,6 +94,7 @@ async function startupMain() {
     await wait(3000)
 
     unsavedUpdater()
+    keepCategoriesSplit()
     windowFocusListener()
     cameraManager.initializeCameraWarming()
     syncIcsCalendars()

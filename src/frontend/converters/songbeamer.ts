@@ -6,7 +6,8 @@ import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 import { history } from "../components/helpers/history"
 import { setQuickAccessMetadata } from "../components/helpers/setShow"
 import { checkName, getGlobalGroup } from "../components/helpers/show"
-import { activePopup, alertMessage, categories, drawerTabsData, globalTags } from "../stores"
+import { getOpenCategoryFor } from "../components/library/openKind"
+import { activePopup, alertMessage, globalTags } from "../stores"
 import { translateText } from "../utils/language"
 import { createCategory, setTempShows } from "./importHelpers"
 
@@ -61,9 +62,7 @@ export function convertSongbeamerFiles(data: any) {
     activePopup.set("alert")
     alertMessage.set("popup.importing")
 
-    const activeCategory = get(drawerTabsData).shows?.activeSubTab
-    const defaultCategory = activeCategory && activeCategory !== "all" && activeCategory !== "unlabeled" ? activeCategory : "songbeamer"
-    const categoryId = get(categories)[defaultCategory] ? defaultCategory : createCategory("Songbeamer")
+    const categoryId = getOpenCategoryFor("song") || createCategory("Songbeamer")
 
     const files = Array.isArray(data) ? data : data?.files || []
     const tempShows: { id: string; show: Show }[] = []

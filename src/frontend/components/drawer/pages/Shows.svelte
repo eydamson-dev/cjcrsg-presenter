@@ -1,21 +1,23 @@
 <script lang="ts">
-    import { onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     // import VirtualList from "@sveltejs/svelte-virtual-list"
     // import VirtualList from "./VirtualList2.svelte"
     import type { ShowList } from "../../../../types/Show"
-    import { ShowObj } from "../../../classes/Show"
-    import { activeEdit, activeFocus, activePopup, activeProfile, activeProject, activeShow, activeTagFilter, categories, dictionary, drawer, focusedArea, focusMode, labelsDisabled, shows, sorted, sortedShowsList } from "../../../stores"
+    import { activeEdit, activeFocus, activePopup, activeProfile, activeShow, activeTagFilter, categories, drawer, focusedArea, focusMode, labelsDisabled, shows, sorted, sortedShowsList, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
     import { formatSearch, showSearch } from "../../../utils/search"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone } from "../../helpers/array"
-    import { history } from "../../helpers/history"
     import { updateShowsList } from "../../helpers/show"
     import { dateToString } from "../../helpers/time"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import { getItems } from "../../library/kinds"
+    import { getOpenKind } from "../../library/openKind"
+    import { visibleItemIds } from "../../library/visibleItems"
+    import { createFromButton } from "../../main/popups/createShow/newItem"
     import ShowButton from "../../inputs/ShowButton.svelte"
     import AddToService from "../../service/AddToService.svelte"
     import NewItemButtons from "../../service/NewItemButtons.svelte"
@@ -23,7 +25,6 @@
     import Autoscroll from "../../system/Autoscroll.svelte"
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
-    import { getShowKind } from "../alsoFound"
     import AlsoFound from "../AlsoFound.svelte"
     import VirtualList from "../VirtualList.svelte"
 
@@ -32,7 +33,9 @@
 
     $: query = searchValue.trim()
     $: isSearching = formatSearch(query).trim().length > 1
-    $: showsSorted = $sortedShowsList
+    // only the songs, or only the presentations
+    $: openKind = getOpenKind($special)
+    $: showsSorted = getItems(openKind, $sortedShowsList, $categories) as ShowList[]
 
     // // don't update unless it's changed
     // let updatedSorted: typeof showsSorted = []
@@ -184,6 +187,9 @@
         }
     }
 
+    $: visibleItemIds.set(filteredShows.map((a) => a.id))
+    onDestroy(() => visibleItemIds.set([]))
+
     $: showWithNumber = filteredShows.some((a) => a.quickAccess?.number)
     $: sortType = $sorted.shows?.type || "name"
     $: modifiedType = ["modified", "created", "used"].includes(sortType.replace("_old", "")) ? sortType.replace("_old", "") : "modified"
@@ -208,19 +214,6 @@
         updateShowsList($shows)
     }
 
-    function createShow(e: any, border = false) {
-        if (border && e.target?.closest("button")) return
-
-        const { ctrl } = e.detail
-        if (ctrl) {
-            let show = new ShowObj()
-            const selectedIndex = $activeShow?.index === undefined ? undefined : $activeShow.index + 1
-            history({ id: "UPDATE", newData: { data: show, remember: { project: $activeProject, index: selectedIndex } }, location: { page: "show", id: "show" } })
-        } else {
-            activePopup.set("show")
-        }
-    }
-
     // let listElem: HTMLElement | null = null
     // let scrollElem: HTMLElement | null = null
     // $: if (listElem && active) setTimeout(updateScrollElem)
@@ -239,11 +232,6 @@
             })
             return a
         })
-    }
-
-    function getKindName(show: ShowList, _updater: any) {
-        const kind = getShowKind(show)
-        return kind ? translateText(`create_show.${kind}`) : ""
     }
 
     let activeIsSearch = true
@@ -270,7 +258,7 @@
             {#if isSearching}
                 <!-- the best match is first, whatever the sorting is -->
                 <div class="found-header">
-                    <b><T id="show.{active === 'all' ? 'in_library' : 'in_category'}" /></b>
+                    <b><T id="show.{active === 'all' ? `in_${openKind}s` : 'in_category'}" /></b>
                     <span class="hint">{filteredShows.length}</span>
                 </div>
             {:else}
@@ -292,12 +280,12 @@
             {/if}
 
             <!-- reload list when changing category or sort -->
-            {#key `${active}_${sortType}`}
+            {#key `${openKind}_${active}_${sortType}`}
                 <VirtualList items={filteredShows} let:item={show} activeIndex={!isSearching || $activeShow?.data?.searchInput ? filteredShows.findIndex((a) => a.id === $activeShow?.id) : -1}>
                     <SelectElem id="show_drawer" data={{ id: show.id }} shiftRange={filteredShows} draggable>
                         {#if !isSearching || show.match}
                             <div class="item">
-                                <ShowButton id={show.id} {show} icon data={isSearching ? getKindName(show, $dictionary) : dateToString(show.timestamps?.[sortType.replace("_old", "")] || show.timestamps?.modified || show.timestamps?.created || "", true)} class="#drawer_show_button" match={show.match || null} searchValue={query} isFirst={firstMatch?.id === show.id && activeIsSearch} />
+                                <ShowButton id={show.id} {show} icon data={isSearching ? "" : dateToString(show.timestamps?.[sortType.replace("_old", "")] || show.timestamps?.modified || show.timestamps?.created || "", true)} class="#drawer_show_button" match={show.match || null} searchValue={query} isFirst={firstMatch?.id === show.id && activeIsSearch} />
 
                                 {#if $canAddToService}
                                     <AddToService item={{ id: show.id }} />
@@ -313,14 +301,14 @@
             <Center style={isSearching ? "height: auto;flex-shrink: 0;padding: 20px 0;" : ""}>
                 <p class="message">
                     {#if isSearching}
-                        <span class="hint"><T id="show.{active === 'all' ? 'nothing_matches' : 'nothing_in_category'}" /></span>
+                        <span class="hint"><T id="show.{active === 'all' ? `nothing_in_${openKind}s` : 'nothing_in_category'}" /></span>
                         <span class="newName">{newName}</span>
                     {:else}
-                        <span class="hint"><T id="show.library_empty" /></span>
+                        <span class="hint"><T id="show.no_{openKind}s" /></span>
                     {/if}
                 </p>
                 <div id="newItemButtons">
-                    <NewItemButtons name={newName} />
+                    <NewItemButtons kind={openKind} name={newName} />
                 </div>
             </Center>
             <AlsoFound room />
@@ -351,9 +339,9 @@
 
 {#if !showNewButtons}
     <FloatingInputs onlyOne gradient>
-        <div role="none" class="overflow-interact" on:click={(e) => createShow(e, true)}>
-            <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="tooltip.show [Ctrl+N]" disabled={readOnly} on:click={createShow} white>
-                {#if !$labelsDisabled}<T id="popup.show" />{/if}
+        <div class="overflow-interact">
+            <MaterialButton id="newShowBtn" icon="add" class="context #drawer_new_show" title="new.{openKind}" disabled={readOnly} on:click={() => createFromButton(openKind)} white>
+                {#if !$labelsDisabled}<T id="new.{openKind}" />{/if}
             </MaterialButton>
         </div>
     </FloatingInputs>

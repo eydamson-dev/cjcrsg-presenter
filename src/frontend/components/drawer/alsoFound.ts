@@ -1,22 +1,25 @@
 import { get, writable } from "svelte/store"
 import { Main } from "../../../types/IPC/Main"
 import type { FileFolder } from "../../../types/Main"
-import type { Show, ShowList } from "../../../types/Show"
+import type { ShowList } from "../../../types/Show"
 import { requestMain } from "../../IPC/main"
-import { activeTagFilter, audioFolders, audioPlaylists, categories, drawerTabsData, effectsLibrary, media, mediaFolders, overlayCategories, overlays, scriptures, showsCache, sortedShowsList } from "../../stores"
+import { activeTagFilter, audioFolders, audioPlaylists, categories, drawerTabsData, effectsLibrary, media, mediaFolders, overlayCategories, overlays, scriptures, sortedShowsList, special } from "../../stores"
 import { getAccess } from "../../utils/profile"
 import { formatSearch, showSearch } from "../../utils/search"
 import { audioExtensions, imageExtensions, videoExtensions } from "../../values/extensions"
 import { keysToID, sortByName } from "../helpers/array"
 import { getExtension, getFileName, getMediaType } from "../helpers/media"
-import { getEditorKind } from "../present/itemKind"
+import { getItems, KINDS, type ItemKind } from "../library/kinds"
+import { getOpenCategory, getOpenKind } from "../library/openKind"
+import { KIND_TABS } from "../library/tabButtons"
 import { highlightText } from "../quicksearch/searchHighlight"
 
-export type FoundTab = "shows" | "media" | "audio" | "overlays"
+export type FoundTab = "songs" | "presentations" | "media" | "audio" | "overlays"
 export type FoundItem = { id: string; type: "show" | "image" | "video" | "audio" | "overlay" | "playlist"; name: string; icon: string; kind: string; replace?: string[] }
 export type FoundGroup = { tab: FoundTab; items: FoundItem[] }
 
-const GROUPS: FoundTab[] = ["shows", "media", "audio", "overlays"]
+const GROUPS: FoundTab[] = ["songs", "presentations", "media", "audio", "overlays"]
+const LIBRARY_GROUPS = { song: "songs", presentation: "presentations" } as const
 const TYPING_TIME = 200
 const FOLDER_TIME = 5000
 /** Folders inside the added folders, the same as when one folder is open and searched. */
@@ -38,7 +41,7 @@ let lastPlace = ""
 /** Looks in the other tabs, a moment after the last change. */
 export function searchOtherTabs(openTab: string, searchValue: string) {
     const query = searchValue.trim()
-    const place = `${openTab}_${get(drawerTabsData)[openTab]?.activeSubTab}`
+    const place = `${openTab}_${getOpenKind(get(special))}_${get(drawerTabsData)[openTab]?.activeSubTab}`
     const isTyping = isSearchQuery(query) && place === lastPlace
     lastPlace = place
 
@@ -57,19 +60,24 @@ async function search(openTab: string, query: string) {
     const canOpen = (tab: string) => get(drawerTabsData)[tab]?.enabled !== false && getAccess(tab).global !== "none"
     const openData = get(drawerTabsData)[openTab]
     // the "All" list of media and audio only has the files in the folders
-    const lacksSome = (tab: FoundTab) => tab === "shows" || ((tab === "media" || tab === "audio") && openData?.activeSubTab === "all")
-    const tabs = GROUPS.filter((tab) => canOpen(tab) && (tab !== openTab || lacksSome(tab)))
+    const openKind = openTab === "shows" ? getOpenKind(get(special)) : null
+    const isLibrary = (tab: FoundTab) => tab === "songs" || tab === "presentations"
+    const lacksSome = (tab: FoundTab) => (tab === "media" || tab === "audio") && openData?.activeSubTab === "all"
+    const tabs = getGroupOrder(openKind).filter((tab) => canOpen(isLibrary(tab) ? "shows" : tab) && (tab !== openTab || lacksSome(tab)))
     const bible = openTab !== "scripture" && query.length >= MIN_BIBLE_LENGTH && canOpen("scripture") && Object.keys(get(scriptures)).length > 0
     // only a line to press, nothing goes online before that
     const isOnlineOpen = openTab === "media" && openData?.activeSubTab === "online" && ["pixabay", "unsplash"].includes(openData.openedSubSubTab?.online || "")
     const online = canOpen("media") && !isOnlineOpen
     // it can end in a new song, so it needs the same as the "New song" button
-    const lyrics = openTab === "shows" && getAccess("shows").global !== "read"
+    const lyrics = openKind === "song" && getAccess("shows").global !== "read"
 
     const found: { [key in FoundTab]?: FoundItem[] } = {}
     const show = () => alsoFound.set({ query, bible, online, lyrics, groups: getGroups(tabs, found) })
 
-    if (tabs.includes("shows")) found.shows = findShows(query, openTab === "shows")
+    KINDS.forEach((kind) => {
+        const group = LIBRARY_GROUPS[kind]
+        if (tabs.includes(group)) found[group] = findShows(query, kind, kind === openKind)
+    })
     if (tabs.includes("overlays")) found.overlays = findOverlays(query)
 
     const folderTabs = tabs.filter((tab): tab is "media" | "audio" => tab === "media" || tab === "audio")
@@ -92,9 +100,15 @@ async function search(openTab: string, query: string) {
     show()
 }
 
-/** The groups in the order of the tabs, without the empty ones. */
+/** The order of the tabs, but when songs or presentations are open the other one is first. */
+export function getGroupOrder(openKind: ItemKind | null): FoundTab[] {
+    if (openKind !== "song") return GROUPS
+    return ["presentations", "songs", ...GROUPS.slice(2)]
+}
+
+/** The groups in the given order, without the empty ones. */
 export function getGroups(tabs: FoundTab[], found: { [key in FoundTab]?: FoundItem[] }): FoundGroup[] {
-    return GROUPS.filter((tab) => tabs.includes(tab) && found[tab]?.length).map((tab) => ({ tab, items: found[tab]! }))
+    return tabs.filter((tab) => found[tab]?.length).map((tab) => ({ tab, items: found[tab]! }))
 }
 
 /** If the name has the query anywhere in it, without looking at spaces and signs. */
@@ -115,20 +129,19 @@ export function findByName<T extends { name: string }>(items: T[], query: string
 
 // LIBRARY
 
-function findShows(query: string, isLibraryOpen: boolean): FoundItem[] {
+/** The songs or the presentations. From the open one only what its list leaves out. */
+function findShows(query: string, kind: ItemKind, isOpen: boolean): FoundItem[] {
     const access = getAccess("shows")
-    const category = get(drawerTabsData).shows?.activeSubTab ?? null
+    const allCategories = get(categories)
+    const category = getOpenCategory(get(special), get(drawerTabsData).shows?.activeSubTab, allCategories)
     const tags = get(activeTagFilter)
     // the open list already has them all
-    if (isLibraryOpen && category === "all" && !tags.length) return []
+    if (isOpen && category === "all" && !tags.length) return []
 
-    const allCategories = get(categories)
-    const list = get(sortedShowsList).filter((show) => !allCategories[show.category || ""]?.isArchive && access[show.category || ""] !== "none" && !(isLibraryOpen && isInOpenList(show, category, tags)))
+    const items = getItems(kind, get(sortedShowsList), allCategories) as ShowList[]
+    const list = items.filter((show) => !allCategories[show.category || ""]?.isArchive && access[show.category || ""] !== "none" && !(isOpen && isInOpenList(show, category, tags)))
 
-    return showSearch(query, list).map((show) => {
-        const kind = getShowKind(show)
-        return { id: show.id, type: "show", name: show.name, icon: kind || "shows", kind: kind && `create_show.${kind}` }
-    })
+    return showSearch(query, list).map((show) => ({ id: show.id, type: "show", name: show.name, icon: KIND_TABS[kind].icon, kind: "" }))
 }
 
 /** If the category and tags that are open in the library include it. */
@@ -138,14 +151,6 @@ export function isInOpenList(show: ShowList, category: string | null, tags: stri
     if (category === "locked") return !!show.locked
     if (category === "unlabeled") return show.category === null || !get(categories)[show.category]
     return show.category === category
-}
-
-/** Nothing if it's not opened yet and the category does not tell. */
-export function getShowKind(show: ShowList): "song" | "presentation" | "" {
-    const loaded = get(showsCache)[show.id]
-    if (getEditorKind(loaded || (show as unknown as Show), get(categories)) === "song") return "song"
-    if (loaded || show.category === "presentation" || get(categories)[show.category || ""]?.icon === "presentation") return "presentation"
-    return ""
 }
 
 // OVERLAYS

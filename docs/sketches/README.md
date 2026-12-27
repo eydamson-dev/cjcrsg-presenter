@@ -97,6 +97,22 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   when it is pressed. The song is made only at "Use these lyrics".
 - The search is one part, `components/lyricsSearch/`, that knows nothing about the page around it.
 
+## Songs and Presentations tabs (accepted 2026-12-27)
+
+Sketches: [25](25-songs-and-presentations-tabs.png) (tabs), [26](26-search-in-tabs.png) (search), [27](27-nothing-found.png) (nothing found), [28](28-move-to-songs.png) (right-click).
+
+- "Songs" and "Presentations" replace the "Library" tab. Each has its own button, "New song" or "New presentation".
+- The first tab after the update is Presentations, then the last used one.
+- A category is for songs or for presentations. An old one with both becomes two with the same name, and an empty one goes to
+  both tabs. The built-in "Songs" and "Presentations" categories are not listed: those items are in "All".
+- Verse, chorus or bridge makes an unclear item a song. Everything else is a presentation.
+- Items can only be put in a category of their own kind. "This is a song" and "This is a presentation", under "Duplicate", are to fix
+  mistakes: the item is then in "All" of the other tab. (Renamed after the demo of 2026-12-27; sketch 28 has the old words.)
+- That option is hidden when the item is surely in the right tab: its kind was chosen and the words do not disagree. It shows
+  when the kind was only guessed, or a presentation has verse, chorus or bridge parts.
+- Search: "In Songs" or "In Presentations" first, then "Also found" with the other tab first. When nothing is found, only the
+  New button of the tab. The lyrics line is only in Songs.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

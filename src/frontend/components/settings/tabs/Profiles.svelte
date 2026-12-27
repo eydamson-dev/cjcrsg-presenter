@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { labelTwins } from "../../library/twinNames"
     import type { AccessType, Profile } from "../../../../types/Main"
     import { actions, actionTags, activePopup, activeProfile, categories, folders, groups, overlayCategories, popupData, profiles, scenes, selectedProfile, stageShows, templateCategories, timerTags, variableTags } from "../../../stores"
     import { translateText } from "../../../utils/language"
@@ -109,9 +110,10 @@
     $: projectsList = sortByName(keysToID($folders).filter((a) => a.name && a.parent === "/")).map((a) => ({ ...a, icon: "folder" }))
     $: projectsAccess = currentProfile.access.projects || {}
 
-    $: showsCategoryList = sortByName(keysToID($categories))
-        .filter((a) => a.name && !a.isArchive)
-        .map((a) => ({ ...a, color: customIconsColors[a.icon || ""] })) //  && !a.default
+    $: showsCategoryList = labelTwins(
+        sortByName(keysToID($categories)).filter((a) => a.name && !a.isArchive),
+        $categories
+    ).map((a) => ({ ...a, color: customIconsColors[a.icon || ""] })) //  && !a.default
     $: showsCategoryAccess = currentProfile.access.shows || {}
 
     $: overlayCategoryList = sortByName(keysToID($overlayCategories))

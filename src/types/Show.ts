@@ -79,6 +79,9 @@ export interface TrimmedShow {
     quickAccess?: any
     private?: boolean
     locked?: boolean
+    // to tell songs and presentations apart, see ShowKind.ts
+    editor?: "lyrics" | "slides"
+    hasSongParts?: boolean // not set = not read from the file yet
 }
 
 export interface ShowList extends TrimmedShow {

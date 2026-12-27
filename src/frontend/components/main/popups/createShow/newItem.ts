@@ -7,9 +7,9 @@ import { EMPTY_SHOW_SLIDE } from "../../../../values/empty"
 import { clone } from "../../../helpers/array"
 import { history } from "../../../helpers/history"
 import { checkName } from "../../../helpers/show"
-import { getEditorKind } from "../../../present/itemKind"
+import { getItemKind, getKindSettings, type ItemKind } from "../../../library/kinds"
 import { makeRoomForItem } from "../../../service/drawerSpace"
-import { findCategory, type ItemKind } from "./itemCategory"
+import { findCategory } from "./itemCategory"
 
 let lastCreated = 0
 /** For the "New song" and "New presentation" buttons, which create right away. */
@@ -26,8 +26,6 @@ export function createFromButton(kind: ItemKind, name = "") {
 /** Creates an empty song, and opens it in the lyrics editor. Returns its id. */
 export function createSong(name = "") {
     const show = newShow("song", name || translateText("new.song"))
-    // without a category for songs
-    if (getEditorKind(show, get(categories)) !== "song") show.settings.editor = "lyrics"
     return openShow(show)
 }
 
@@ -39,13 +37,14 @@ export function createPresentation(name = "") {
     show.slides = { [slideId]: { ...clone(EMPTY_SHOW_SLIDE), group: translateText("tools.slide") } }
     show.layouts[show.settings.activeLayout].slides = [{ id: slideId }]
 
-    if (getEditorKind(show, get(categories)) !== "slides") show.settings.editor = "slides"
     openShow(show)
 }
 
 function newShow(kind: ItemKind, name: string) {
     const show = new ShowObj(false, findCategory(kind, get(categories), get(drawerTabsData).shows?.activeSubTab))
     show.name = checkName(name)
+    // without a category for this kind
+    if (getItemKind(show, get(categories)) !== kind) show.settings = getKindSettings(show, kind)
     return show
 }
 

@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { REMOTE } from "../../../types/Channels"
+import { getKindInfo } from "../../../types/ShowKind"
 import type { DrawerTabIds } from "../../../types/Tabs"
 import { ShowObj } from "../../classes/Show"
 import { actions, activeDrawerTab, activeEdit, activeProject, activeRename, activeShow, activeStage, activeTagFilter, audioPlaylists, currentOutputSettings, drawerTabsData, editingProjectTemplate, effects, events, focusMode, folders, globalTags, groups, interactions, language, notFound, openedFolders, overlays, playerVideos, profiles, projects, projectTemplates, projectView, scenes, shows, showsCache, special, stageShows, styles, theme, themes } from "../../stores"
@@ -11,6 +12,7 @@ import { EMPTY_CATEGORY, EMPTY_EFFECT, EMPTY_EVENT, EMPTY_LAYOUT, EMPTY_PLAYER_V
 import { getWeekNumber } from "../drawer/calendar/calendar"
 import { audioFolders, categories, mediaFolders, outputs, overlayCategories, templateCategories, templates } from "./../../stores"
 import { clone, keysToID, sortByName } from "./array"
+import { getOpenCategoryForShow, getOpenKind, openCategoryOfItem } from "../library/openKind"
 import { suggestServiceName } from "../service/serviceName"
 import { addToPos } from "./mover"
 import { isOutCleared } from "./output"
@@ -241,6 +243,10 @@ export const _updaters = {
     category_shows: {
         store: categories,
         ...getDefaultCategoryUpdater("shows"),
+        get empty() {
+            const kind = getOpenKind(get(special))
+            return { ...EMPTY_CATEGORY, icon: kind, kind }
+        },
         select: (id: string, data, initializing: boolean) => {
             if (!initializing || data.data?.name) return
 
@@ -372,7 +378,7 @@ export const _updaters = {
             if (template) replacer.template = clone(template)
 
             // category
-            if (get(drawerTabsData).shows?.activeSubTab !== "all") replacer.category = get(drawerTabsData).shows?.activeSubTab
+            replacer.category = getOpenCategoryForShow(data)
 
             // name
             replacer.name = checkName(translateText("main.unnamed"))
@@ -426,18 +432,13 @@ export const _updaters = {
                 if (data.data.origin) a[id].origin = data.data.origin
                 if (data.data.private) a[id].private = true
                 if (data.data.locked) a[id].locked = true
+                Object.assign(a[id], getKindInfo(data.data))
 
                 return a
             })
 
             // open selected drawer tab
-            const activeCategory = get(drawerTabsData).shows?.activeSubTab
-            if (activeCategory !== "all" && activeCategory !== "unlabeled") {
-                drawerTabsData.update((a) => {
-                    a.shows = { enabled: true, activeSubTab: data.data.category }
-                    return a
-                })
-            }
+            openCategoryOfItem(data.data)
 
             // remove from "not found" (should not be nessesary)
             setTimeout(() => {

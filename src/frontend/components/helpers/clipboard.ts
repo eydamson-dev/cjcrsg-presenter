@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import { visibleItemIds } from "../library/visibleItems"
 import { uid } from "uid"
 import { Main } from "../../../types/IPC/Main"
 import type { Clipboard } from "../../../types/Main"
@@ -276,26 +277,9 @@ const getDaysInMonth = (year: number, month: number) => new Date(year, getMonthI
 
 const selectActions = {
     show_drawer: () => {
-        let data: string[] = []
-
-        const activeTab = get(drawerTabsData).shows?.activeSubTab
-        if (!activeTab) return
-
-        const showsList: string[] = Object.keys(get(shows)).filter((id) => !get(shows)[id].private)
-        if (!showsList.length) return
-
-        if (activeTab === "all") {
-            data = showsList
-        } else {
-            data = showsList.filter((id) => {
-                const show = get(shows)[id]
-                if (!show) return false
-                if (activeTab === show.category) return true
-                if (activeTab !== "unlabeled") return false
-                if (show.category === null || !get(categories)[show.category]) return true
-                return false
-            })
-        }
+        // only what the open list of songs or presentations shows
+        const data = get(visibleItemIds).filter((id) => get(shows)[id] && !get(shows)[id].private)
+        if (!data.length) return
 
         selected.set({ id: "show_drawer", data: data.map((id) => ({ id })) })
     },
