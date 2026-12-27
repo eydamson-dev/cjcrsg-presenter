@@ -26,6 +26,7 @@
     import { getOpenHeight } from "../service/drawerSpace"
     import { getVisibleTabs } from "../service/drawerTabs"
     import Resizeable from "../system/Resizeable.svelte"
+    import { takeKeptSearch } from "./alsoFound"
     import Info from "./info/Info.svelte"
 
     const minHeight = 40
@@ -154,7 +155,7 @@
     }
 
     let searchValue = ""
-    $: if ($activeDrawerTab) searchValue = ""
+    $: if ($activeDrawerTab) searchValue = takeKeptSearch()
     // single space normalization for search input
     const removeWhitespace = (v: string) => v.trim().replace(/\s+/g, " ")
     $: searchValue = removeWhitespace(searchValue) + (searchValue.endsWith(" ") ? " " : "")
@@ -374,7 +375,6 @@
         position: relative;
         height: 40px;
         display: flex;
-        justify-content: space-between;
         padding-top: 4px;
 
         box-shadow: 0 -1.8px 8px rgb(0 0 0 / 0.2);

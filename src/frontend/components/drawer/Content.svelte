@@ -1,7 +1,9 @@
 <script lang="ts">
-    import { drawerTabsData } from "../../stores"
+    import { activeProfile, activeTagFilter, audioFolders, drawer, drawerTabsData, mediaFolders, overlays, sortedShowsList } from "../../stores"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { alsoFound, searchOtherTabs } from "./alsoFound"
+    import AlsoFound from "./AlsoFound.svelte"
     import Audio from "./audio/Audio.svelte"
     import Scripture from "./bible/Scripture.svelte"
     import Calendar from "./calendar/Calendar.svelte"
@@ -28,6 +30,13 @@
         searchTab = id + active
     }
 
+    // what the search finds in the other tabs
+    $: isClosed = $drawer.height <= 40
+    $: if (!isClosed && [$drawerTabsData, $sortedShowsList, $activeTagFilter, $overlays, $mediaFolders, $audioFolders, $activeProfile]) searchOtherTabs(id, searchValue)
+    // lists have it at the end, for the rest it's below
+    $: folder = id === "media" ? $mediaFolders[active || ""] : $audioFolders[active || ""]
+    $: isList = id === "shows" || (id === "overlays" && active !== "effects") || (["media", "audio"].includes(id) && (!active || active === "all" || active === "favourites" || !!folder))
+
     let streams: MediaStream[] = []
     $: if (id !== "media" || active) stopStreams()
 
@@ -51,39 +60,48 @@
         </div>
     {/if}
 
-    {#if id === "shows"}
-        <Shows {active} {searchValue} bind:firstMatch />
-    {:else if id === "media"}
-        <Media {active} {searchValue} bind:streams />
-    {:else if id === "audio"}
-        <Audio {active} {searchValue} />
-    {:else if id === "overlays"}
-        <Overlays {active} {searchValue} />
-    {:else if id === "templates"}
-        <Templates {active} {searchValue} />
-    {:else if id === "scripture"}
-        <Scripture {active} bind:searchValue />
-    {:else if id === "calendar"}
-        <Calendar {active} {searchValue} />
-    {:else if id === "functions"}
-        {#if active === "actions"}
-            <Actions {searchValue} />
-        {:else if active === "timer"}
-            <Timers {searchValue} />
-        {:else if active === "variables"}
-            <Variables {searchValue} />
-        {:else if active === "scenes"}
-            <Scenes {searchValue} />
-        {:else if active === "interactions"}
-            <Interactions {searchValue} />
-        {:else if active === "obs"}
-            <OBS {searchValue} />
+    <div class="tab">
+        {#if id === "shows"}
+            <Shows {active} {searchValue} bind:firstMatch />
+        {:else if id === "media"}
+            <Media {active} {searchValue} bind:streams />
+        {:else if id === "audio"}
+            <Audio {active} {searchValue} />
+        {:else if id === "overlays"}
+            <Overlays {active} {searchValue} />
+        {:else if id === "templates"}
+            <Templates {active} {searchValue} />
+        {:else if id === "scripture"}
+            <Scripture {active} bind:searchValue />
+        {:else if id === "calendar"}
+            <Calendar {active} {searchValue} />
+        {:else if id === "functions"}
+            {#if active === "actions"}
+                <Actions {searchValue} />
+            {:else if active === "timer"}
+                <Timers {searchValue} />
+            {:else if active === "variables"}
+                <Variables {searchValue} />
+            {:else if active === "scenes"}
+                <Scenes {searchValue} />
+            {:else if active === "interactions"}
+                <Interactions {searchValue} />
+            {:else if active === "obs"}
+                <OBS {searchValue} />
+            {/if}
         {/if}
+    </div>
+
+    {#if !isList && ($alsoFound.groups.length || $alsoFound.bible)}
+        <div class="below">
+            <AlsoFound />
+        </div>
     {/if}
 </div>
 
 <style>
-    .main {
+    .main,
+    .tab {
         position: relative;
 
         overflow-y: auto;
@@ -93,6 +111,13 @@
         flex: 1;
 
         background-color: var(--primary-darker);
+    }
+
+    .below {
+        flex-shrink: 0;
+        max-height: 45%;
+        overflow-y: auto;
+        border-top: 1px solid var(--primary-lighter);
     }
 
     .warning {

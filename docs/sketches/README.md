@@ -61,6 +61,21 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   tools, and a change is for the whole song.
 - No control is shown twice.
 
+## New buttons and search field (accepted by the owner 2026-12-27)
+
+[14](14-new-buttons-start.png), [15](15-new-buttons-add-to-service.png), [16](16-search-no-match.png),
+[17](17-library-empty.png), [18](18-search-field.png), [19](19-search-also-found.png),
+[20](20-start-without-quick-search.png)
+
+- "New song" and "New presentation" are two buttons on the start screen and in "Add to service". A press opens the
+  editor at once, with no window. Ctrl+N still asks which one.
+- The library keeps one "New" button. When it is empty, or a search finds nothing, the two buttons are in the middle and
+  "New" is hidden. After a search, the typed words are the name.
+- The search field is always open, right after "More…", also when the library is closed.
+- The open tab's results come first. "Also found" below lists all the results of the other tabs, with the Bible as the
+  last line. Pressing one opens it in the middle and changes nothing on the screen.
+- The start screen has no "Quick search" button (20 is newer than 14). Ctrl+G still opens it.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

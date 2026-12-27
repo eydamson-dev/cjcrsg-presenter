@@ -179,6 +179,17 @@ test("Launch electron app", async () => {
         await expect(newButtons.getByText("New presentation", { exact: true })).toBeVisible({ timeout: timeoutMs })
         await expect(drawer.getByText("Qqzzxxjj", { exact: true })).toBeVisible({ timeout: timeoutMs })
         await expect(window.locator("#newShowBtn")).toHaveCount(0)
+
+        // It also shows what the other tabs have, and opens that tab with the same search
+        await librarySearch.fill("clock", { timeout: timeoutMs })
+        const alsoFound = drawer.locator(".alsoFound")
+        await expect(alsoFound.locator(".item", { hasText: "Clock" }).first()).toBeVisible({ timeout: timeoutMs })
+        await alsoFound.getByText("Open Overlays", { exact: true }).click({ timeout: timeoutMs })
+        await expect(drawer.locator("button#overlays")).toHaveClass(/isActive/, { timeout: timeoutMs })
+        await expect(librarySearch).toHaveValue("clock", { timeout: timeoutMs })
+        await drawer.locator("button#shows").click({ timeout: timeoutMs })
+        await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
+        await librarySearch.fill("qqzzxxjj", { timeout: timeoutMs })
         await librarySearch.press("Escape")
         await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
 

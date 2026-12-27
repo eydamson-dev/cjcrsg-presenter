@@ -146,6 +146,8 @@
             </div>
         {/if}
     {/each}
+    <!-- it gets the values of the rows if it has none -->
+    <slot name="end" item={null} />
 </div>
 
 <style>

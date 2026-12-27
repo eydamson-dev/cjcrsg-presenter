@@ -123,6 +123,12 @@
             i += 1
         }
 
+        // scrolled past the rows, to what is after them
+        if (i >= items.length && items.length) {
+            start = items.length - 1
+            top = y - (height_map[start] || average_height)
+        }
+
         while (i < items.length) {
             y += height_map[i] || average_height
             i += 1
@@ -176,6 +182,8 @@
             </svelte-virtual-list-row>
         {/each}
     </svelte-virtual-list-contents>
+    <!-- it gets the values of the rows if it has none -->
+    <slot name="end" item={null} />
 </svelte-virtual-list-viewport>
 
 <style>

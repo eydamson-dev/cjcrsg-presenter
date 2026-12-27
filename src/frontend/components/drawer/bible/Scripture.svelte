@@ -3,7 +3,7 @@
     import { ApiBible } from "json-bible/lib/api"
     import type { Verse } from "json-bible/lib/Bible"
     import type { VerseReference } from "json-bible/lib/reference"
-    import { onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
     import { activeEdit, activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { escapeRegExp, wait } from "../../../utils/common"
@@ -843,6 +843,44 @@
             console.error(err)
         }
     }
+
+    // words looked for from another tab: show the verses with them, and follow the search field until it's emptied
+    let hasWords = searchValue.trim().length > 0
+    let lastWords = ""
+    let wordsTimeout: NodeJS.Timeout | null = null
+    $: if (hasWords && currentBibleData?.chapterData) wordsChanged(searchValue.trim())
+    function wordsChanged(words: string) {
+        if (wordsTimeout) clearTimeout(wordsTimeout)
+        if (words !== lastWords) wordsTimeout = setTimeout(() => searchWords(words), 200)
+    }
+
+    async function searchWords(words: string) {
+        const isFirst = !lastWords
+        lastWords = words
+        hasWords = !!words
+
+        // the chapter is only found when the book is loaded
+        const bible = words ? currentBibleData?.bibleData : null
+        const bookNumber = bible?.bookSearch(words).book
+        if (bookNumber) await bible?.getBook(bookNumber)
+        if (words !== lastWords) return
+
+        const result = bible?.bookSearch(words)
+        const bookName = books?.find((book) => Number(book.number) === Number(result?.book))?.name || ""
+        const isReference = !!result?.book && (!!result.chapter || bookName.toLowerCase() === words.toLowerCase())
+        if (!words || isReference) {
+            resetContentSearch()
+            // the Bible was not loaded the first time
+            if (isReference && isFirst) referenceSearch()
+            return
+        }
+
+        contentSearchValue = words
+        searchInBible()
+    }
+    onDestroy(() => {
+        if (wordsTimeout) clearTimeout(wordsTimeout)
+    })
 
     // reset if another reference is loaded
     $: if (activeReference) resetContentSearch()
