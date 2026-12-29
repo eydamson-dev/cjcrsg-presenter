@@ -1,6 +1,6 @@
 import type { LLMCompletionOptions } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
-import { APIModel, buildMessages, type ModelOption } from "./APIProvider"
+import { APIModel, buildMessages, LLM_COMPLETE_TIMEOUT, LLMError, type ModelOption } from "./APIProvider"
 
 const API_URL = "http://127.0.0.1:11434"
 
@@ -40,8 +40,9 @@ class OllamaProvider extends APIModel {
         if (options.jsonSchema) body.format = options.jsonSchema
 
         try {
-            const { data } = await fetchRequest(`${API_URL}/api/chat`, { method: "POST", body, timeout: 30000, signal: options.signal })
-            return data?.message?.content || ""
+            const { data } = await fetchRequest(`${API_URL}/api/chat`, { method: "POST", body, timeout: LLM_COMPLETE_TIMEOUT, signal: options.signal })
+            if (!data || typeof data !== "object") throw new LLMError("This is not Ollama", { kind: "address" })
+            return data.message?.content || ""
         } catch (err) {
             throw this.toLLMError(err)
         }

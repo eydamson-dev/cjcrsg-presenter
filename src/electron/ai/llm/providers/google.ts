@@ -1,6 +1,6 @@
 import type { LLMCompletionOptions } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
-import { APIModel, type ModelOption } from "./APIProvider"
+import { APIModel, conversation, LLM_COMPLETE_TIMEOUT, type ModelOption } from "./APIProvider"
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -53,7 +53,7 @@ class GoogleProvider extends APIModel {
         }
 
         const body: any = {
-            contents: [{ role: "user", parts: [{ text: options.prompt }] }],
+            contents: conversation(options).map(({ role, content }) => ({ role: role === "assistant" ? "model" : "user", parts: [{ text: content }] })),
             generationConfig
         }
         if (options.systemPrompt) {
@@ -65,7 +65,7 @@ class GoogleProvider extends APIModel {
                 method: "POST",
                 body,
                 headers: this.getHeaders(apiKey),
-                timeout: this.REQUEST_TIMEOUT,
+                timeout: LLM_COMPLETE_TIMEOUT,
                 signal: options.signal
             })
 

@@ -1,11 +1,11 @@
-import type { EngineStatus } from "../../../types/ai/Ai"
+import type { AIProviderId, EngineStatus } from "../../../types/ai/Ai"
 import { getLLMProvider } from "../llm/llmProviders"
-import { getAiKey } from "./aiKeys"
+import { getAiKey, hasAiKey, hideKey } from "./aiKeys"
 import { LocalModelManager } from "./LocalModelManager"
 
-async function checkConnectionStatus(providerId: "ollama" | "anthropic" | "openai" | "google", key: string, modelId: string): Promise<EngineStatus> {
+async function checkConnectionStatus(providerId: AIProviderId, key: string, modelId: string): Promise<EngineStatus> {
     const result = await getLLMProvider(providerId).testConnection(key, modelId)
-    return "error" in result ? { ready: false, error: result.error } : { ready: result.ok }
+    return "error" in result ? { ready: false, error: hideKey(result.error, key) } : { ready: result.ok }
 }
 
 export async function aiGetModelStatus(data?: { engineId?: string; modelId?: string; customPath?: string }) {
@@ -30,6 +30,10 @@ export async function aiGetModelStatus(data?: { engineId?: string; modelId?: str
             status[providerId] = await checkConnectionStatus(providerId, key, modelId)
         }
     }
+
+    // these were tested when they were connected, so their servers are not asked again
+    if (id === "opencode") status.opencode = { ready: hasAiKey("opencode") }
+    if (id === "custom") status.custom = { ready: true } // can work without a key
 
     return status
 }

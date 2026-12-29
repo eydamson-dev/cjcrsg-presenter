@@ -93,7 +93,7 @@ async function cleanupStaleTempFiles(dataPath: string) {
     }
 }
 
-function safeCreateStore(storeConfig: { name: string; defaults: any; cwd?: string; serialize?: (v: any) => string; accessPropertiesByDotNotation: boolean }): Store<any> {
+function safeCreateStore(storeConfig: { name: string; defaults: any; cwd?: string; serialize?: (v: any) => string; accessPropertiesByDotNotation: boolean; configFileMode?: number }): Store<any> {
     try {
         return new Store(storeConfig)
     } catch (err) {
@@ -121,7 +121,9 @@ export function createStores(previousLocation?: string | null, setup = false) {
             defaults: data.defaults,
             cwd: mockStorePath ?? (useCwd && data.portable ? configFolderPath : undefined),
             serialize: (data as any).minify ? (v: any) => JSON.stringify(v) : undefined,
-            accessPropertiesByDotNotation: key === "MEDIA" ? false : true
+            accessPropertiesByDotNotation: key === "MEDIA" ? false : true,
+            // holds keys and logins, so every save keeps it for this user of the computer only
+            ...(key === "ACCESS" ? { configFileMode: 0o600 } : {})
         })
 
         try {

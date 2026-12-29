@@ -33,6 +33,8 @@ export interface SttEngineOptions {
 interface LlmSettings {
     provider?: string
     model?: string
+    address?: string // custom
+    plan?: "go" | "zen" // opencode
 }
 
 export type ConfidenceLevels = "ask" | "highest" | "high" | "medium"

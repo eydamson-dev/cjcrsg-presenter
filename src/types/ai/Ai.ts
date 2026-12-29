@@ -1,4 +1,8 @@
-export type AIProviderId = "ollama" | "anthropic" | "openai" | "google"
+export type AIProviderId = "ollama" | "anthropic" | "openai" | "google" | "opencode" | "custom"
+export type OpenCodePlan = "go" | "zen"
+/** why an AI did not answer, so the window can say it in plain words */
+export type AiFailReason = "key" | "plan" | "model" | "busy" | "address" | "internet" | "time" | "other"
+export type AiConnectResult = { ok: true; plan?: OpenCodePlan } | { ok: false; reason: AiFailReason }
 export type AiFeatureState = "starting" | "listening" | "stopped" | "error" | "llm_paused"
 
 export interface AiFeatureStatus {
@@ -53,4 +57,7 @@ export interface LLMCompletionOptions {
     temperature?: number
     maxTokens?: number
     signal?: AbortSignal
+    /** the whole conversation with the last question in it, "prompt" is not used when this is set */
+    messages?: { role: "user" | "assistant"; content: string }[]
+    sessionId?: string
 }
