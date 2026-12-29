@@ -897,6 +897,11 @@
         }
     }
 
+    /* the buttons need this room, also when more columns are chosen (like in "MediaGrid") */
+    .gridgap :global(.main:has(.over)) {
+        min-width: 100px;
+    }
+
     .gridgap {
         display: flex;
         flex-wrap: wrap;

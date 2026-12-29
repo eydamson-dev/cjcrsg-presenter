@@ -11,7 +11,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { history } from "../../helpers/history"
-    import { getExtension, getMedia, getMediaFileFromClipboard, getMediaLayerType, getMediaStyle, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { getExtension, getMedia, getMediaFileFromClipboard, getMediaLayerType, getMediaStyle, getMediaType, mediaSize } from "../../helpers/media"
     import { getFirstActiveOutput, getResolution, getSlideFilter } from "../../helpers/output"
     import { getLayoutRef, isSlideLocked } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
@@ -22,6 +22,7 @@
     import { formatText } from "../../show/formatTextEditor"
     import { getPlainEditorText } from "../../show/getTextEditor"
     import Notes from "../../show/tools/Notes.svelte"
+    import BackgroundName from "../../slide/BackgroundName.svelte"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { getStyleResolution } from "../../slide/getStyleResolution"
@@ -95,24 +96,30 @@
     $: bgPath = backgroundPath || background?.id || ""
     $: if (bgPath) loadBackground()
     async function loadBackground() {
-        mediaPath = bgPath
-        thumbnailPath = getThumbnailPath(mediaPath, mediaSize.slideSize)
+        const path = bgPath
 
         if (background?.type === "player" || $playerVideos[bgPath]) {
             const playerVid = $playerVideos[bgPath] || (background as any)?.data || background
             if (playerVid?.id) {
+                thumbnailPath = ""
                 if (playerVid.type === "youtube") thumbnailPath = `https://i.ytimg.com/vi/${playerVid.id}/sddefault.jpg`
                 else if (playerVid.type === "vimeo") thumbnailPath = `https://vumbnail.com/${playerVid.id}_medium.jpg`
+                mediaPath = path
                 return
             }
         }
 
-        const media = await getMedia(bgPath, mediaSize.slideSize)
-        if (!media) return
+        // the small picture might not be made yet, so nothing is shown before it is there
+        const media = await getMedia(path, mediaSize.slideSize)
+        if (path !== bgPath) return
 
-        mediaPath = media.path
-        thumbnailPath = media.thumbnail
+        mediaPath = media?.path || path
+        thumbnailPath = media?.thumbnail || ""
     }
+
+    // a website has no small picture
+    $: player = background?.type === "player" || $playerVideos[bgPath] ? $playerVideos[bgPath] || (background as any)?.data : null
+    $: websiteName = player?.type === "website" ? (background && "name" in background ? background.name : "") || player.name || player.id || bgPath : ""
 
     $: currentOutput = getFirstActiveOutput($outputs)
     $: transparentOutput = !!currentOutput?.transparent
@@ -350,9 +357,13 @@
             <DropArea id="edit" title={dropTitle} subtitle={dropSubtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
                 <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
-                    {#if !altKeyPressed && background}
-                        <div class="background" style="zoom: {1 / ratio};opacity: 0.5;{slideFilter};height: 100%;width: 100%;">
-                            <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} {mediaStyle} />
+                    {#if !altKeyPressed && background && mediaPath}
+                        <div class="background" style="zoom: {1 / ratio};opacity: {embedded ? 1 : 0.5};{slideFilter};height: 100%;width: 100%;">
+                            {#if websiteName}
+                                <BackgroundName icon="web" name={websiteName} />
+                            {:else}
+                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} {mediaStyle} />
+                            {/if}
                         </div>
                     {/if}
 

@@ -5,6 +5,7 @@
 
     /** an online player or an input, which would be too heavy to open in every template */
     export let background: Media
+    export let size = 20
 
     $: player = background.type === "player" ? $playerVideos[background.path || ""] || background.data : null
     $: thumbnail = player?.type === "youtube" ? `https://i.ytimg.com/vi/${player.id}/sddefault.jpg` : player?.type === "vimeo" ? `https://vumbnail.com/${player.id}_medium.jpg` : ""
@@ -15,7 +16,7 @@
     {#if thumbnail}
         <img class="thumbnail" src={thumbnail} alt={background.name} loading="lazy" />
     {:else}
-        <Icon id={icon} size={20} white />
+        <Icon id={icon} {size} white />
     {/if}
 </div>
 

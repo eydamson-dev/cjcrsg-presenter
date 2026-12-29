@@ -67,6 +67,10 @@ describe("background for a template", () => {
         await setTemplateBackground("custom", { type: "media", media: { path: "https://a.com/1", type: "image" } })
         expect(changes().data).toEqual({ backgroundPath: "https://a.com/1" })
     })
+    it("is one step to undo each time", async () => {
+        await setTemplateBackground("custom", PICTURE)
+        expect(mocks.history.mock.calls[0][0].location.override).toBe(undefined)
+    })
     it("does nothing without a template", async () => {
         expect(await setTemplateBackground("missing", PICTURE)).toBe(false)
     })

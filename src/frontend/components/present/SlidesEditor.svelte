@@ -78,6 +78,10 @@
     const selection = trackTextSelection(".editArea.embedded")
     onDestroy(() => selection.stop())
 
+    // an item that was selected can be gone, like after an undo
+    $: if (slide && $activeEdit.items.some((i) => !items[i])) setTimeout(deselectMissing)
+    const deselectMissing = () => activeEdit.update((a) => ({ ...a, items: a.items.filter((i) => items[i]) }))
+
     // change all of the text when nothing is selected
     $: targets = $activeEdit.items.length ? textItems.filter((i) => $activeEdit.items.includes(i)) : textItems
     $: textStyles = readTextStyles(items[targets[0]], $selection)
@@ -278,6 +282,14 @@
         min-height: 90px;
         padding: 12px 14px;
         overflow: hidden;
+    }
+
+    /* the slides under it stay in view, with their tick boxes */
+    @media screen and (max-height: 700px) {
+        .editor {
+            min-height: 60px;
+            padding-block: 5px;
+        }
     }
 
     .space {

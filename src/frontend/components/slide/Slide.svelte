@@ -34,6 +34,8 @@
     export let show: Show
     export let color: string | null = slide.color
     export let index: number
+    /** the size of the icons, when it's not decided by the columns */
+    export let iconColumns = 0
     export let columns = 1
     export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null = null
     export let active = false
@@ -45,7 +47,7 @@
     export let altKeyPressed = false
     export let disableThumbnails = false
     export let centerPreview = false
-    /** no live pictures of inputs and websites, only their name */
+    /** no live pictures of inputs, only their name */
     export let stillBackground = false
 
     $: isLessons = show?.reference?.type === "lessons"
@@ -88,7 +90,7 @@
     $: bgPath = bg?.path || bg?.id || ""
 
     const INPUTS = ["camera", "screen", "ndi", "omt", "blackmagic", "vdo"]
-    $: player = stillBackground && bg ? $playerVideos[bgPath] || (bg.type === "player" ? (bg as any).data || {} : null) : null
+    $: player = bg ? $playerVideos[bgPath] || (bg.type === "player" ? (bg as any).data || {} : null) : null
     $: isInput = stillBackground && INPUTS.includes(bg?.type || "")
     // YouTube and Vimeo keep their small picture, on top of the name
     $: stillIcon = isInput ? bg?.type || "" : player ? (player.type === "youtube" || player.type === "vimeo" ? player.type : "web") : ""
@@ -291,8 +293,8 @@
     {/if}
     <!-- icons -->
     {#if icons && !altKeyPressed && viewMode !== "simple" && !$focusMode}
-        <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} {columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
-        <Actions {slide} {columns} {index} actions={layoutSlide.actions || {}} />
+        <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} columns={iconColumns || columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
+        <Actions {slide} columns={iconColumns || columns} {index} actions={layoutSlide.actions || {}} />
     {/if}
     <!-- content -->
     <div class="slide context #{isFake ? 'slideFake' : isLocked ? 'default' : $focusMode ? 'slideFocus' : name === null ? 'slideChild' : 'slide'}" class:disabled={layoutSlide.disabled} class:afterEnd={endIndex !== null && index > endIndex} class:isDeleteHighlighted style="{style};{isDeleteHighlighted ? `--highlight-color: ${highlightColor};--highlight-bg: ${fadeColor(highlightColor, 0.35)};` : ''}" role="none" on:click>
@@ -328,7 +330,7 @@
                     <!-- backgrounds -->
                     {#if !altKeyPressed && bg && (viewMode !== "lyrics" || noQuickEdit) && (background || layers.includes("background"))}
                         {#key $refreshSlideThumbnails}
-                            <div class="background" style="zoom: {1 / ratio};{slideFilter}" class:ghost={!background}>
+                            <div class="background" style="zoom: {1 / ratio};{slideFilter}">
                                 {#if stillIcon}
                                     <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
                                     {#if (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath && thumbnailPath !== failedThumbnail}
@@ -612,9 +614,6 @@
         position: absolute;
         top: 0;
         left: 0;
-    }
-    .background.ghost {
-        opacity: 0.4;
     }
     .background :global(img) {
         width: 100%;

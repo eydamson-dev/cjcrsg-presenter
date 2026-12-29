@@ -21,7 +21,8 @@ export async function setTemplateBackground(templateId: string, source: Backgrou
     if (!canChangeTemplate(templateId)) return false
 
     const settings = changeTemplateBackground(clone(get(templates)[templateId].settings), saved)
-    history({ id: "UPDATE", newData: { key: "settings", data: settings }, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
+    // no "override", as that would make several backgrounds one step to undo
+    history({ id: "UPDATE", newData: { key: "settings", data: settings }, oldData: { id: templateId }, location: { page: "edit", id: "template_settings" } })
     return true
 }
 

@@ -202,12 +202,12 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     type_background: { label: "preview.backdrop", icon: "type_background" },
     type_foreground: { label: "preview.standalone", icon: "type_foreground" },
     // BACKGROUND (Media tab, only when there is something to use it for)
-    background_song: { label: "context.background_song", icon: "image" },
-    background_slides: { label: "context.background_slide", icon: "image" },
-    background_all_slides: { label: "context.background_all_slides", icon: "image" },
-    background_scripture: { label: "context.background_scripture", icon: "image" },
-    background_template: { label: "context.background_template", icon: "image" },
-    background_add: { label: "context.background_add", icon: "add" },
+    background_song: { label: "context.background_song", icon: "image", iconColor: "#97c7ff" },
+    background_slides: { label: "context.background_slide", icon: "image", iconColor: "#97c7ff" },
+    background_all_slides: { label: "context.background_all_slides", icon: "image", iconColor: "#97c7ff" },
+    background_scripture: { label: "context.background_scripture", icon: "image", iconColor: "#97c7ff" },
+    background_template: { label: "context.background_template", icon: "image", iconColor: "#97c7ff" },
+    background_add: { label: "context.background_add", icon: "add", iconColor: "#b7ffac" },
     // LIVE
     startup_activate: { label: "actions.activate_on_startup", icon: "startup" },
     recording: { label: "actions.start_recording", icon: "record", iconColor: "#ff7a7a" },

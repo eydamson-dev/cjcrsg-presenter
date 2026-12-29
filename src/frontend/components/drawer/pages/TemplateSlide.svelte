@@ -2,7 +2,7 @@
     import type { Template } from "../../../../types/Show"
     import { activeEdit, outputs, overlays, styles } from "../../../stores"
     import Editbox from "../../edit/editbox/Editbox.svelte"
-    import { getMedia, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { getMedia, mediaSize } from "../../helpers/media"
     import { getResolution } from "../../helpers/output"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
@@ -45,14 +45,13 @@
     $: bgPath = background && !background.type ? background.path || "" : ""
     $: if (bgPath) loadBackground()
     async function loadBackground() {
-        mediaPath = bgPath
-        thumbnailPath = getThumbnailPath(mediaPath, mediaSize.slideSize)
+        const path = bgPath
+        // the small picture might not be made yet, so nothing is shown before it is there
+        const media = await getMedia(path, mediaSize.slideSize)
+        if (path !== bgPath) return
 
-        const media = await getMedia(bgPath, mediaSize.slideSize)
-        if (!media) return
-
-        mediaPath = media.path
-        thumbnailPath = media.thumbnail
+        mediaPath = media?.path || path
+        thumbnailPath = media?.thumbnail || path
     }
 
     // OVERLAY
@@ -78,7 +77,7 @@ checkered={template.items?.length > 0 && transparentOutput} -->
     <!-- WIP !altKeyPressed &&  -->
     {#if background?.type}
         <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
-            <TemplateBackgroundIcon {background} />
+            <TemplateBackgroundIcon {background} size={4} />
         </div>
     {:else if bgPath && thumbnailPath}
         <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
