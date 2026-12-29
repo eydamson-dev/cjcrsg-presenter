@@ -45,6 +45,7 @@ export const readSvelteCheck = (output) =>
 export const readTypes = (output) =>
     output
         .split("\n")
+        .filter((line) => !/\.test\.ts\(/.test(line)) // like scripts/checkLibraryTypes.js: the tests have their own way to load things
         .map((line) => /^(\S+)\((\d+),\d+\): (error TS.*)$/.exec(line))
         .filter(Boolean)
         .map(([, path, line, message]) => ({ key: `${path}: ${message}`, text: `${path}:${line} ${message}` }))

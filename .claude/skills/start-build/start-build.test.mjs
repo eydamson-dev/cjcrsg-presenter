@@ -162,6 +162,7 @@ test("the results of the checks are read without their line in the comparison", 
     assert.equal(svelte[0].key, "src/A.svelte: Type 'a'") // the details move from one file to another
     assert.ok(!svelte[0].key.includes(":5") && svelte[0].text.startsWith("src/A.svelte:5"))
     assert.equal(readTypes("src/a.ts(3,1): error TS2304: Cannot find name 'b'.")[0].text, "src/a.ts:3 error TS2304: Cannot find name 'b'.")
+    assert.deepEqual(readTypes("src/a.test.ts(3,1): error TS1378: No await here."), [])
     assert.deepEqual(
         readPrettier("src/a.ts\n[warn] x\nscripts/b.js\n").map((problem) => problem.key),
         ["src/a.ts", "scripts/b.js"]
