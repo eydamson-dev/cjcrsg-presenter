@@ -6,6 +6,8 @@
 //   node build.mjs <folder> --status        what is done, and what it cost
 //   node build.mjs <folder> --answer "..."  go on after a question
 //   node build.mjs <folder> --stop          stop a running build, its changes stay
+// The branch in the plan can have commits already, also in a worktree: the build goes on after them. In the plan a step
+// that is built already has only "covers" and "done: <commit>". Its rows are looked at in the app like the others.
 // Also: --only <step>, --no-push, and for a test --repo <folder> with --base <commit> (build right there, on a new branch).
 
 import { execFileSync, spawn } from "node:child_process"
@@ -14,7 +16,7 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, parsePlan, parseReport, planProblems, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findWorktree, parsePlan, parseReport, planProblems, reportProblems } from "./plan.mjs"
 
 const EXIT = { done: 0, question: 2, checks: 3, blocked: 4, plan: 5 }
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -73,10 +75,19 @@ function prepareTree(plan) {
     }
 
     git(mainRepo, "fetch", "-q", "origin", "main")
-    state.tree = join(mainRepo, ".claude/worktrees", plan.branch.replace(/^.*\//, ""))
     const known = git(mainRepo, "branch", "--list", plan.branch)
-    if (!existsSync(state.tree)) git(mainRepo, "worktree", "add", "-q", ...(known ? [state.tree, plan.branch] : ["-b", plan.branch, "--no-track", state.tree, "origin/main"]))
-    state.base = git(state.tree, "merge-base", "origin/main", "HEAD")
+    const open = findWorktree(git(mainRepo, "worktree", "list", "--porcelain"), plan.branch)
+    const tree = open || join(mainRepo, ".claude/worktrees", plan.branch.replace(/^.*\//, ""))
+    if (open) {
+        // work that was started in another way: it goes on after the commits that are there
+        const left = git(open, "status", "--porcelain")
+        if (left) throw new Stop("blocked", `${open} has changes that are not committed. Commit them first, or take them away:\n${left}`)
+    } else if (existsSync(tree)) throw new Stop("blocked", `${tree} exists, but it is not on the branch ${plan.branch}`)
+    else git(mainRepo, "worktree", "add", "-q", ...(known ? [tree, plan.branch] : ["-b", plan.branch, "--no-track", tree, "origin/main"]))
+    state.tree = tree
+    state.base = git(tree, "merge-base", "origin/main", "HEAD")
+    const before = Number(git(tree, "rev-list", "--count", `${state.base}..HEAD`))
+    if (before) say(`Going on after ${before} commits on ${plan.branch}`)
 
     const lock = (repo) => readFileSync(join(repo, "package-lock.json"), "utf8")
     if (!existsSync(join(state.tree, "node_modules"))) {
@@ -201,6 +212,18 @@ async function buildStep(plan, step) {
     save()
 }
 
+/** Who repairs what is found later: the session that knows the code best, or a new one when all steps were built in another way. */
+function lastBuilder(plan) {
+    const last = [...state.sessions].reverse().find((session) => session.id.startsWith("step-"))
+    if (last) return last
+    const session = getSession("step-repairs", "Repairs", { model: "sonnet", effort: "medium" })
+    const [rules, agents] = [join(HERE, "builder.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
+    const files = git(state.tree, "diff", "--name-only", state.base).split("\n")
+    const step = { name: "Repairs", files, code: [], covers: [], task: `The work is finished, in the commits after ${state.base}. You get mistakes that were found in it.` }
+    writeFileSync(join(out, `${session.id}.md`), builderText(plan, step, { folder, repo: state.tree, rules, agents }))
+    return session
+}
+
 /** The diff without what says nothing: the same words in the other two English files. */
 const diffFor = () => git(state.tree, "diff", state.base, "--", ".", ":!public/lang/en_GB.json", ":!public/lang/en_ZM.json", ":!package-lock.json", ":!*.png")
 
@@ -223,7 +246,7 @@ async function look(plan, rows) {
     say(`${session.name}: ${rows.length} rows (${session.model}, ${session.effort})`)
     await begin(session, "Check the finished work.", promptFile)
 
-    const builder = [...state.sessions].reverse().find((found) => found.id.startsWith("step-"))
+    const builder = lastBuilder(plan)
     for (let round = 0; ; round++) {
         const found = existsSync(report) ? parseReport(readFileSync(report, "utf8")) : { rows: [], open: [], fixed: [] }
         const problems = existsSync(report) ? reportProblems(found, rows, out) : ["there is no report.md"]
@@ -269,7 +292,7 @@ async function main() {
     plan.steps.forEach((step) => !state.steps[step.number] && rmSync(join(out, `step-${step.number}.json`), { force: true }))
 
     // the plan is read again before each step: the owner can change what is not built yet
-    for (let step; (step = readPlan().steps.find((next) => !state.steps[next.number] && (!value("--only") || next.number === value("--only"))));) {
+    for (let step; (step = readPlan().steps.find((next) => !next.done && !state.steps[next.number] && (!value("--only") || next.number === value("--only"))));) {
         plan = readPlan()
         const problems = planProblems(plan, folder, state.tree)
         if (problems.length) throw new Stop("plan", `The plan has gaps:\n- ${problems.join("\n- ")}`)
@@ -281,7 +304,7 @@ async function main() {
     if (rows.length) await look(plan, rows)
 
     if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
-        const last = [...state.sessions].reverse().find((session) => session.id.startsWith("step-"))
+        const last = lastBuilder(plan)
         await checksPass(last, join(out, `${last.id}.md`), "--app")
         commit("fix: the app test")
         state.tested = git(state.tree, "rev-parse", "HEAD")

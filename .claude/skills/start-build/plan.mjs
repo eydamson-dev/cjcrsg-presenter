@@ -20,7 +20,7 @@ export function parsePlan(text) {
         const fields = {}
         const lines = body.split("\n")
         while (lines.length) {
-            const field = /^- (model|effort|covers|files|code|commit):\s*(.*)$/.exec(lines[0])
+            const field = /^- (model|effort|covers|files|code|commit|done):\s*(.*)$/.exec(lines[0])
             if (!field && lines[0].trim()) break
             if (field) fields[field[1]] = field[2].trim()
             lines.shift()
@@ -31,6 +31,7 @@ export function parsePlan(text) {
             model: fields.model || "",
             effort: fields.effort || "",
             commit: unquote(fields.commit || ""),
+            done: fields.done || "", // built before, in another way: the commit
             covers: list(fields.covers),
             files: list(fields.files),
             code: list(fields.code),
@@ -67,12 +68,13 @@ export function planProblems(plan, folder, repo) {
     numbers.filter((n, i) => numbers.indexOf(n) !== i).forEach((n) => problems.push(`two steps have number ${n}`))
     for (const step of plan.steps) {
         const at = `step ${step.number}`
+        step.covers.filter((id) => !ids.includes(id)).forEach((id) => problems.push(`${at}: ${id} is not in ## Acceptance`))
+        if (step.done) continue
         need(MODELS.includes(step.model), `${at}: model is one of ${MODELS.join(", ")}`)
         need(EFFORTS.includes(step.effort), `${at}: effort is one of ${EFFORTS.join(", ")}`)
         need(step.commit, `${at}: commit message is missing`)
         need(step.files.length, `${at}: files is empty`)
         need(step.task.length > 40, `${at}: says nothing about what to do`)
-        step.covers.filter((id) => !ids.includes(id)).forEach((id) => problems.push(`${at}: ${id} is not in ## Acceptance`))
         if (!repo) continue
         let size = 0
         for (const spec of step.code) {
@@ -137,6 +139,12 @@ export function findPart(lines, name) {
     return end < 0 ? null : [start + 1, end + 1]
 }
 
+/** The folder where a branch is checked out, from `git worktree list --porcelain`. */
+export function findWorktree(list, branch) {
+    const entry = list.split("\n\n").find((text) => text.split("\n").includes(`branch refs/heads/${branch}`))
+    return entry ? entry.split("\n")[0].replace("worktree ", "") : null
+}
+
 /** The parts of AGENTS.md that help to write code. The rest is about sessions. */
 export const projectRules = (agents) =>
     ["Words", "Where things are", "Rules from the owner", "Traps in the code"]
@@ -150,7 +158,7 @@ const rowText = (row, folder) => `- **${row.id}** ${row.what}\n  How to see it: 
 export function builderText(plan, step, { folder, repo, rules, agents }) {
     const rows = plan.rows.filter((row) => step.covers.includes(row.id))
     const code = step.code.map((spec) => readCode(repo, spec)).map((part) => `### ${part.path} (lines ${part.from} to ${part.to})\n\`\`\`\n${part.text}\n\`\`\``)
-    const others = plan.steps.filter((other) => other !== step).map((other) => `- Step ${other.number}: ${other.name}`)
+    const others = plan.steps.filter((other) => other !== step).map((other) => `- Step ${other.number}: ${other.name}${other.done ? ` (built before, in ${other.done})` : ""}`)
 
     return join2([rules, `# The project\n\n${projectRules(agents)}`, `# What the owner wants: ${plan.title}\n\n${plan.owner}`, plan.rules && `# Rules for this work\n\n${plan.rules}`, `# Your step: ${step.name}\n\nFolder: ${repo}\nFiles: ${step.files.join(", ")}\n\n${step.task}`, rows.length && `# It is accepted when\n\n${rows.map((row) => rowText(row, folder)).join("\n")}`, others.length && `# Not in your step\n\n${others.join("\n")}`, code.length && `# The code now\n\n${code.join("\n\n")}`])
 }

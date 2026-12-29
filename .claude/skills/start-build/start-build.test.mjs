@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, parsePlan, parseReport, planProblems, readCode, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findPart, findWorktree, parsePlan, parseReport, planProblems, readCode, reportProblems } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -181,4 +181,19 @@ test("the results of the checks are read without their line in the comparison", 
         readVitest("warning\n" + JSON.stringify(run), "/r").map((problem) => problem.key),
         ["src/a.test.ts: adds", "src/b.test.ts: does not run"]
     )
+})
+
+test("the folder of a branch is found", () => {
+    const list = "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/two\nHEAD 2\nbranch refs/heads/feat/a\nlocked\n\nworktree /r/three\nHEAD 3\ndetached"
+    assert.equal(findWorktree(list, "feat/a"), "/r/two")
+    assert.equal(findWorktree(list, "feat"), null)
+})
+
+test("a step that was built in another way needs only its rows and its commit", () => {
+    const folder = makeRepo()
+    const text = PLAN.replace("covers: A1, A2", "covers: A2").replace("### 1. The window", "### 1. The base\n\n- covers: A1\n- done: 2b77a9c0\n\n### 2. The window")
+    const plan = parsePlan(text)
+    assert.deepEqual(planProblems(plan, folder, folder), [])
+    assert.match(builderText(plan, plan.steps[1], { folder, repo: folder, rules: "", agents: "" }), /The base \(built before, in 2b77a9c0\)/)
+    assert.match(planProblems(parsePlan(text.replace("covers: A1\n", "covers: A7\n")), folder, folder).join(), /A7 is not in/)
 })

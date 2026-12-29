@@ -29,6 +29,8 @@ content, and what must not change. "How to see it" are the steps in the app, fro
 As few as possible: one step is one commit that a small session can do (up to about 8 files and 600 new lines). A step that only waits for
 another one belongs in it. Sonnet with medium effort is the normal choice, Opus with high only for a hard design, Haiku only for words.
 
+<!-- Work that began in another way: a step that is built already has only "covers" and "- done: <commit>". Its rows are checked too. -->
+
 ### 1. The search window
 
 - model: sonnet
