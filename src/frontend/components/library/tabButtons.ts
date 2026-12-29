@@ -17,6 +17,8 @@ export const KIND_TABS = {
 export function getTabButtons(): TabButton[] {
     return Object.entries(drawerTabs).flatMap(([id, data]): TabButton[] => {
         const tab = id as DrawerTabIds
+        // the Bible has a page of its own
+        if (tab === "scripture") return []
         if (tab === "shows") return KINDS.map((kind) => ({ ...KIND_TABS[kind], tab, kind }))
         return [{ ...data, id, tab }]
     })

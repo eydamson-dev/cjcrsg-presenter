@@ -11,7 +11,7 @@ import { getOpenButtonId, getTabButtons, openTabButton } from "./tabButtons"
 
 describe("tab buttons", () => {
     it("has Songs and Presentations where the library was, first", () => {
-        expect(getTabButtons().map(({ id }) => id)).toEqual(["songs", "presentations", "media", "audio", "overlays", "templates", "scripture", "calendar", "functions"])
+        expect(getTabButtons().map(({ id }) => id)).toEqual(["songs", "presentations", "media", "audio", "overlays", "templates", "calendar", "functions"])
     })
 
     it("marks the button of the open kind", () => {

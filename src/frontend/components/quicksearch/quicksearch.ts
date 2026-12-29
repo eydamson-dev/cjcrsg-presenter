@@ -24,7 +24,6 @@ import {
     folders,
     groups,
     mediaFolders,
-    openScripture,
     openToolsTab,
     outputs,
     overlays,
@@ -52,6 +51,9 @@ import { formatSearch, showSearch } from "../../utils/search"
 import { runAction } from "../actions/actions"
 import { sortByClosestMatch } from "../actions/apiHelper"
 import { menuClick } from "../context/menuClick"
+import { openBiblePage } from "../bible/openBible"
+import { showVerses } from "../bible/showVerses"
+import { fromReference } from "../bible/verseList"
 import { openDrawer } from "../edit/scripts/edit"
 import { addItem } from "../edit/scripts/itemHelpers"
 import { slideItems, stageItems } from "../edit/values/items"
@@ -493,9 +495,12 @@ const triggerActions = {
         }
     },
     bible: (_id: string, data: any) => {
-        openDrawer("scripture")
+        const found = data?.reference
+        if (!found) return openDrawer("scripture")
 
-        if (data?.reference) openScripture.set({ ...data.reference, play: data.play })
+        const reference = { book: found.book, chapters: [found.chapter], verses: found.verses }
+        openBiblePage({ reference })
+        if (data.play) showVerses(fromReference(reference))
     },
     audio_playlist: (id: string) => {
         openDrawer("audio")

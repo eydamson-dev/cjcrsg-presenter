@@ -8,6 +8,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import type { ItemKind } from "../library/kinds"
     import { getOpenKind, switchKind } from "../library/openKind"
+    import { openBiblePage } from "../bible/openBible"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import AddToService from "../service/AddToService.svelte"
     import { canAddToService } from "../service/openService"
@@ -137,7 +138,7 @@
         {/if}
 
         {#if bible}
-            <MaterialButton id="searchBible" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={() => changeTab("scripture")}>
+            <MaterialButton id="searchBible" style="width: 100%;padding: 8px 12px;border-radius: 0;justify-content: flex-start;font-weight: normal;" on:click={() => openBiblePage({ search: query })}>
                 <Icon id="scripture" size={0.9} />
                 <span class="line"><T id="drawer.search_bible" index={0} /><b>{query}</b><T id="drawer.search_bible" index={1} /></span>
             </MaterialButton>

@@ -55,7 +55,6 @@ import {
     mediaFolders,
     mediaOptions,
     openedInteractionId,
-    openScripture,
     outLocked,
     outputs,
     overlayCategories,
@@ -115,10 +114,11 @@ import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaTy
 import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, toggleOutputs, updateActiveSceneOutputs } from "../helpers/output"
 import { select } from "../helpers/select"
 import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow, removeTemplatesFromShow, updateShowsList } from "../helpers/show"
-import { changeSingleOutputStyle, sendMidi } from "../helpers/showActions"
+import { changeSingleOutputStyle, sendMidi, swichProjectItem } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { makeRoomForItem } from "../service/drawerSpace"
 import { isEditingSlides, presentScreen } from "../present/presentScreen"
 import { addToSlide, useAsBackground } from "../present/backgroundMenu"
 import { changeSongWords } from "../present/songActions"
@@ -997,15 +997,6 @@ const clickActions = {
     },
     newScripture: () => activePopup.set("import_scripture"),
 
-    open_reference: (obj: ObjData) => {
-        if (obj.contextElem?.classList.contains("#scripture_search_result")) {
-            const book = Number(obj.contextElem.dataset.book)
-            const chapter = Number(obj.contextElem.dataset.chapter)
-            const verse = Number(obj.contextElem.dataset.verse)
-
-            if (book && chapter && verse) openScripture.set({ book, chapter, verses: [[verse]], play: false })
-        }
-    },
     route_bible: () => openActiveInRouteBible(),
     createCollection: () => {
         activePopup.set("create_collection")
@@ -1182,6 +1173,16 @@ const clickActions = {
         const currentProject = isTemplate ? get(projectTemplates)[projectId || ""] : get(projects)[projectId || ""]
         const index: number = obj.sel?.data[0] ? obj.sel.data[0].index + 1 : currentProject?.shows?.length || 0
         history({ id: "UPDATE", newData: { key: "shows", index }, oldData: { id: projectId }, location: { page: "show", id: "section" } })
+    },
+    scripture_edit_slides: (obj: ObjData) => {
+        const item = obj.sel?.data[0]
+        if (!item) return
+
+        activeShow.set({ id: item.id, type: "show", index: item.index })
+        swichProjectItem(item.index, item.id)
+        makeRoomForItem()
+        if (get(activeEdit).id) activeEdit.set({ type: "show", slide: 0, items: [], showId: item.id })
+        activePage.set("show")
     },
     mark_played: (obj: ObjData) => {
         const indexes = (obj.sel?.data || []).map((item) => Number(item.index))

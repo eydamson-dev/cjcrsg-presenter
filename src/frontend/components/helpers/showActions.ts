@@ -8,6 +8,7 @@ import type { Variable } from "../../../types/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import type { Item, LayoutRef, OutSlide, Show, Slide, SlideAction, SlideData } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
+import { openItemPage } from "../bible/openBible"
 import { AudioMicrophone } from "../../audio/audioMicrophone"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { requestMain, sendMain } from "../../IPC/main"
@@ -119,7 +120,10 @@ export function selectProjectShow(select: number | "next" | "previous") {
 
     // set active show in project list
     if (get(focusMode)) activeFocus.set({ id: items[newIndex].id, index: newIndex, type: items[newIndex].type })
-    else activeShow.set({ ...items[newIndex], index: newIndex })
+    else {
+        activeShow.set({ ...items[newIndex], index: newIndex })
+        openItemPage(items[newIndex])
+    }
 }
 
 export function swichProjectItem(pos: number, id: string) {

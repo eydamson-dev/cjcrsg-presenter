@@ -3,6 +3,7 @@ import { uid } from "uid"
 import type { Project, ProjectShowRef } from "../../../types/Projects"
 import { similarity } from "../../converters/txt"
 import { activeEdit, activeProject, activeShow, projects, projectView, saved, showRecentlyUsedProjects, shows, showsCache } from "../../stores"
+import { openItemPage } from "../bible/openBible"
 import { generateScriptureShowFromReference } from "../drawer/bible/scripture"
 import { keysToID, sortByTimeNew } from "../helpers/array"
 import { history } from "../helpers/history"
@@ -66,6 +67,8 @@ export function openProjectItem(id: string, index: number = 0) {
     // same as ShowButton
     if (type === "image" || type === "video") activeEdit.set({ id: item.id, type: "media", items: [] })
     else if (get(activeEdit).id) activeEdit.set({ type: "show", slide: 0, items: [], showId: item.id })
+
+    openItemPage(item)
 }
 
 const FIVE_DAYS = 432000000

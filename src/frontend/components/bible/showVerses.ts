@@ -51,6 +51,11 @@ export function stepVerses(next: boolean) {
     })
 }
 
+/** For other programs: only moves on from verses that are on the screen. */
+export function stepLiveVerses(next: boolean) {
+    return getLiveVerses(get(outputs)) ? stepVerses(next) : Promise.resolve(false)
+}
+
 // ONE AT A TIME
 
 let latest = 0

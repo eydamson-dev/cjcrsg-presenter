@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, onMount, tick } from "svelte"
+    import { onDestroy, tick } from "svelte"
     import { activeScripture, customScriptureBooks, dictionary, scriptures, scriptureSettings, selected } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
@@ -11,7 +11,7 @@
     import { highlightText } from "../quicksearch/searchHighlight"
     import { type Found, type SearchAnswer, searchBible } from "./bibleSearch"
     import { bibleSide, toggleHistory } from "./liveVerses"
-    import { openBibleId, openChapter, openedBible, bibleSearch as searchText } from "./openBible"
+    import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
     import { showVerses } from "./showVerses"
     import { toReference } from "./verseList"
 
@@ -186,10 +186,14 @@
         toggleHistory()
     }
 
-    onMount(() => {
-        // words from another part of the app
-        if ($searchText) field?.focus()
-    })
+    // opened from another part of the app
+    $: if ($searchWanted && field) takeFocus()
+    async function takeFocus() {
+        searchWanted.set(false)
+        await tick()
+        field?.focus()
+    }
+
     onDestroy(() => {
         if (timeout) clearTimeout(timeout)
         latest++

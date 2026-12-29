@@ -53,7 +53,8 @@ function getEntries(target: NonNullable<BackgroundTarget>, item: Selected) {
     if (target.type === "song") return ["background_song"]
     if (target.type === "template") return ["background_template"]
 
-    const add = canAddToSlide(item, target.showId) ? ["background_add"] : []
+    // without a show there is no slide to add to
+    const add = target.showId && canAddToSlide(item, target.showId) ? ["background_add"] : []
     if (target.type === "scripture") return ["background_scripture", ...add]
 
     const all = getLayoutRef(target.showId).length > 1 ? ["background_all_slides"] : []

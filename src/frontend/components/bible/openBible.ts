@@ -1,8 +1,11 @@
 import { derived, get, writable } from "svelte/store"
-import { activePage, activeScripture, drawerTabsData, scriptures } from "../../stores"
+import type { Show } from "../../../types/Show"
+import type { BibleCategories } from "../../../types/Tabs"
+import { activePage, activeScripture, activeShow, drawerTabsData, scriptures, showsCache } from "../../stores"
 import { newToast, wait } from "../../utils/common"
 import { createScriptureShow, formatBibleText, getVerseIdParts, loadJsonBible, scriptureRangeSelect } from "../drawer/bible/scripture"
 import { setDrawerTabData } from "../helpers/historyHelpers"
+import { loadShows } from "../helpers/setShow"
 import { canAddToService } from "../service/openService"
 import { formatVerses, type ScriptureReference } from "./verseList"
 
@@ -32,6 +35,9 @@ export const openedBible = writable<OpenedBible>(EMPTY)
 /** The words in the search field of the page. */
 export const bibleSearch = writable("")
 
+/** Set when the search field of the page should get the cursor. */
+export const searchWanted = writable(false)
+
 // THE OPEN BIBLE
 
 function getOpenTab(tabs = get(drawerTabsData), all = get(scriptures)) {
@@ -55,7 +61,10 @@ export const openBibleId = derived([drawerTabsData, scriptures], ([tabs, all]) =
 
 /** Opens the page, with these verses selected or these words in the search field. */
 export function openBiblePage({ search, reference }: { search?: string; reference?: ScriptureReference } = {}) {
-    if (search !== undefined) bibleSearch.set(search)
+    if (search !== undefined) {
+        bibleSearch.set(search)
+        searchWanted.set(true)
+    }
     // the page reads it when it opens
     if (reference) activeScripture.set({ id: get(openBibleId), reference })
     activePage.set("bible")
@@ -139,6 +148,55 @@ function inTime<T>(promise: T): Promise<Awaited<T>> {
         throw new Error("It took too long")
     })
     return Promise.race([promise, timeout])
+}
+
+// FROM THE SERVICE
+
+type Item = { id: string; type?: string }
+
+/** The Bible and the verses a scripture was made from. Null for everything else, and when its Bible is not on this computer. */
+export function getScriptureSource(item: Item, show: Show | undefined = get(showsCache)[item.id], bibles: { [id: string]: BibleCategories } = get(scriptures)) {
+    if ((item.type || "show") !== "show" || show?.reference?.type !== "scripture") return null
+
+    const data: any = show.reference.data || {}
+    const { collection, book, verses } = data
+    if (!collection || !book || !Array.isArray(verses)) return null
+
+    const tab = bibles[collection] ? collection : Object.keys(bibles).find((id) => bibles[id].id === collection)
+    if (!tab) return null
+
+    // older ones only have the first chapter
+    const chapters: number[] = (data.chapters || [data.chapter]).map(Number)
+    const chapterVerses: BookNumber[][] = Array.isArray(verses[0]) ? verses : [verses]
+    return { tab: tab as string, reference: { book: book as BookNumber, chapters, verses: chapterVerses.slice(0, chapters.length) } }
+}
+
+let latestItem = 0
+
+/**
+ * Goes to the page of an item that was opened in the service: a scripture to the Bible page, everything else to the Present page.
+ * The item has to be the open one already. Other pages than these two stay.
+ */
+export async function openItemPage(item: Item) {
+    const request = ++latestItem
+    // "Next" goes to each output in turn, and the second one must not take it as a step on the Bible page
+    await Promise.resolve()
+    // the show has to be loaded to know what it was made from
+    if ((item.type || "show") === "show" && !get(showsCache)[item.id]) await loadShows([item.id])
+    // something else was opened meanwhile
+    if (request !== latestItem || get(activeShow)?.id !== item.id) return
+
+    const page = get(activePage)
+    if (page !== "show" && page !== "bible") return
+
+    const source = getScriptureSource(item)
+    if (!source) {
+        if (page === "bible") activePage.set("show")
+        return
+    }
+
+    if (source.tab !== get(drawerTabsData).scripture?.activeSubTab) setDrawerTabData("scripture", source.tab)
+    openBiblePage({ reference: source.reference })
 }
 
 // THE SELECTION

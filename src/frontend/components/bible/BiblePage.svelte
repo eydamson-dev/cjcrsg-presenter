@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
     import { defaultBibleBookNames } from "../../converters/bebliaBible"
-    import { activeDrawerTab, activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, dictionary, drawerTabsData, scriptures, scriptureSettings, selected } from "../../stores"
+    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, dictionary, drawerTabsData, scriptures, scriptureSettings, selected } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import EmptyDrawer from "../drawer/EmptyDrawer.svelte"
@@ -18,9 +18,6 @@
     import VerseList from "./VerseList.svelte"
 
     selected.set({ id: "scripture", data: [] })
-
-    // the old tab has its own selection and keys, and would change what is selected here
-    $: if ($activeDrawerTab === "scripture") activeDrawerTab.set("shows")
 
     let isOpened = false
     $: openBible($openBibleId)

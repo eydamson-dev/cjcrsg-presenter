@@ -2008,6 +2008,7 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
             api: biblesContent[0].isApi,
             book: biblesContent[0].bookId ?? biblesContent[0].book,
             chapter: biblesContent[0].chapters[0],
+            chapters: biblesContent[0].chapters,
             verses: biblesContent[0].activeVerses,
             attributionString: biblesContent[0].attributionString
         }

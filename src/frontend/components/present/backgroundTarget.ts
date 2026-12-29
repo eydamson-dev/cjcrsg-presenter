@@ -2,6 +2,7 @@ import { derived, get } from "svelte/store"
 import type { Show } from "../../../types/Show"
 import { activeEdit, activePage, activeShow, showsCache, templates } from "../../stores"
 import { newToast } from "../../utils/common"
+import { getScriptureTemplateId } from "../drawer/bible/scripture"
 import { getLayoutRef } from "../helpers/show"
 import type { BackgroundSource } from "./backgroundSource"
 import { presentScreen, type PresentScreen } from "./presentScreen"
@@ -14,6 +15,8 @@ export type BackgroundTarget = { type: "song" | "presentation" | "scripture"; sh
 
 export function findBackgroundTarget(screen: PresentScreen, showId: string, show: Show | undefined, page: string, edit: { type?: string; id?: string }): BackgroundTarget {
     if (page === "edit") return edit.type === "template" && edit.id ? { type: "template", templateId: edit.id } : null
+    // the verses on the Bible page are not a show
+    if (page === "bible") return { type: "scripture", showId: "" }
     if (screen !== "song" && screen !== "slides") return null
     if (screen === "song") return { type: "song", showId }
     return { type: show?.reference?.type === "scripture" ? "scripture" : "presentation", showId }
@@ -28,6 +31,8 @@ export const backgroundTarget = derived([presentScreen, activeShow, showsCache, 
 export function canUseBackground(target: BackgroundTarget) {
     if (!target) return false
     if (target.type === "template") return !!get(templates)[target.templateId] && canChangeTemplate(target.templateId)
+
+    if (target.type === "scripture" && !target.showId) return canChangeTemplate(getScriptureTemplateId())
 
     const show = get(showsCache)[target.showId]
     return !!show && canChangeShow(show)

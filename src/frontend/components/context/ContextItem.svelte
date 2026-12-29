@@ -53,6 +53,7 @@
     import { mayBeWrongKind, type ItemKind } from "../library/kinds"
     import { canMoveToKind } from "../library/moveItems"
     import { getOpenKind } from "../library/openKind"
+    import { loadShows } from "../helpers/setShow"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
@@ -85,6 +86,12 @@
     }
 
     const conditions = {
+        scripture_edit_slides: () => {
+            const showId = $selected.data[0]?.id
+            const check = () => (hide = $showsCache[showId]?.reference?.type !== "scripture")
+            check()
+            if (showId) loadShows([showId]).then(check)
+        },
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
         view_simple: () => ($slidesOptions.mode === "simple" ? (enabled = true) : ""),

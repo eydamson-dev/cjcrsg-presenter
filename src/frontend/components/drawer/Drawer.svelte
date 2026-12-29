@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache, special } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, selected, showsCache, special } from "../../stores"
     import { DEFAULT_DRAWER_HEIGHT, DEFAULT_WIDTH, MENU_BAR_HEIGHT } from "../../utils/common"
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
@@ -136,6 +136,9 @@
         if (animFrame) cancelAnimationFrame(animFrame)
         if (mouse) stopResizing()
     })
+
+    // an old choice of the drawer: the Bible has a page of its own now. Has to be before the lines that read the tab.
+    $: if ($activeDrawerTab === "scripture") openTabButton({ tab: "shows", kind: "song" })
 
     // songs and presentations are two buttons for one tab
     $: openButton = getOpenButtonId($activeDrawerTab, getOpenKind($special))
@@ -311,16 +314,6 @@
                 <Icon id="search" size={1.1} white />
             </span>
             <input bind:this={searchElem} class="search edit drawer_search" type="text" placeholder={translateText("main.search", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
-            {#if $activeDrawerTab === "scripture"}
-                <span class="autocomplete">
-                    <Icon id="autofill" white />
-                </span>
-                <span class="fieldButton" role="none" on:mousedown|stopPropagation on:mouseup|stopPropagation>
-                    <Button style="height: 100%;padding: 0 6px;" title={translateText("edit.options", $dictionary)} on:click={() => activePopup.set("drawer_search_options")}>
-                        <Icon id="options" white={!$scriptureSettings.enterSwapped} />
-                    </Button>
-                </span>
-            {/if}
             {#if searchValue.length}
                 <span class="fieldButton">
                     <Button
@@ -455,12 +448,6 @@
         display: flex;
         flex-shrink: 0;
         height: 100%;
-    }
-    .autocomplete {
-        display: flex;
-        flex-shrink: 0;
-        opacity: 0.2;
-        pointer-events: none;
     }
 
     .content {

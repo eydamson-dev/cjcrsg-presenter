@@ -210,6 +210,50 @@ test("Launch electron app", async () => {
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
 
+        // The Bible has a page of its own at the top, and no tab at the bottom
+        await expect(drawer.locator("button#scripture")).toHaveCount(0)
+        const biblePath = join(tmpDataFolder.name, "Test Bible.xml")
+        const verses = ["For God so loved the world", "For God sent not his Son to condemn the world"].map((text, i) => `<VERS vnumber="${16 + i}">${text}</VERS>`)
+        writeFileSync(biblePath, `<?xml version="1.0"?><XMLBIBLE biblename="Test Bible"><BIBLEBOOK bnumber="43" bname="John"><CHAPTER cnumber="3">${verses.join("")}</CHAPTER></BIBLEBOOK></XMLBIBLE>`)
+        await electronApp.evaluate(async ({ dialog }, filePath) => {
+            dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths: [filePath] })
+        }, biblePath)
+        await window.locator(".top").getByText("Bible", { exact: true }).click({ timeout: timeoutMs })
+        await window.getByText("Add a Bible", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Local", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Import local file", { exact: true }).click({ timeout: timeoutMs })
+        const biblePage = window.locator(".page.scripture")
+        await expect(biblePage.getByText("For God so loved the world")).toBeVisible({ timeout: 5 * timeoutMs })
+        if ((await window.locator(".popup").count()) > 0) await window.keyboard.press("Escape")
+        await expect(window.locator(".popup")).toHaveCount(0, { timeout: timeoutMs })
+
+        // A verse is found, shown and added to the service
+        const bibleSearch = biblePage.locator(".field input")
+        await bibleSearch.fill("john 3 16", { timeout: timeoutMs })
+        await bibleSearch.press("Control+Enter")
+        const liveVerse = window.locator(".panel .verse.isLive")
+        await expect(liveVerse).toContainText("For God so loved the world", { timeout: 5 * timeoutMs })
+        await biblePage.getByText("Add to service", { exact: true }).click({ timeout: timeoutMs })
+        const serviceScripture = window.locator("#projectArea").getByText("John 3:16")
+        await expect(serviceScripture).toHaveCount(1, { timeout: 5 * timeoutMs })
+
+        // In the service a song opens on the Present page, and a scripture on the Bible page
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
+        await expect(biblePage).toHaveCount(0, { timeout: timeoutMs })
+        await serviceScripture.click({ timeout: timeoutMs })
+        await expect(biblePage.locator(".reference")).toHaveText("John 3:16", { timeout: 5 * timeoutMs })
+
+        // The search at the bottom leads to the page too, with the same words
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await drawer.locator("input.drawer_search").fill("loved the world", { timeout: timeoutMs })
+        await drawer.locator("#searchBible").click({ timeout: 5 * timeoutMs })
+        await expect(bibleSearch).toHaveValue("loved the world", { timeout: timeoutMs })
+        await bibleSearch.press("Escape")
+        await drawer.locator("input.drawer_search").press("Escape")
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
+
         // There is no Edit tab, an overlay opens its editor from the menu, and "Go back" closes it
         await expect(window.locator(".top").getByText("Edit", { exact: true })).toHaveCount(0)
         await window.locator("#overlays").click({ timeout: timeoutMs })

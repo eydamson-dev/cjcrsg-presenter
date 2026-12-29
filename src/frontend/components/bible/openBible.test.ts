@@ -1,10 +1,11 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), toast: vi.fn(), canAdd: null as any }))
-vi.mock("../../stores", () => Object.fromEntries(["activePage", "activeScripture", "drawerTabsData", "scriptures"].map((id) => [id, writable({})])))
+const mocks = vi.hoisted(() => ({ load: vi.fn(), loadShows: vi.fn(), create: vi.fn(), toast: vi.fn(), canAdd: null as any }))
+vi.mock("../../stores", () => Object.fromEntries(["activePage", "activeScripture", "activeShow", "drawerTabsData", "scriptures", "showsCache"].map((id) => [id, writable({})])))
 vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => new Promise(() => {}) }))
 vi.mock("../service/openService", () => ({ canAddToService: (mocks.canAdd = writable(true)) }))
+vi.mock("../helpers/setShow", () => ({ loadShows: mocks.loadShows }))
 vi.mock("../helpers/historyHelpers", async () => {
     const { drawerTabsData } = (await import("../../stores")) as any
     return { setDrawerTabData: (id: string, activeSubTab: string) => drawerTabsData.set({ [id]: { activeSubTab } }) }
@@ -26,9 +27,9 @@ vi.mock("../drawer/bible/scripture", () => ({
 }))
 
 import * as stores from "../../stores"
-import { addVersesToService, clearSelection, getSelectionName, openBiblePage, openChapter, openedBible, selectChapter, selectVerses } from "./openBible"
+import { addVersesToService, clearSelection, getScriptureSource, getSelectionName, openBiblePage, openItemPage, openChapter, openedBible, selectChapter, selectVerses } from "./openBible"
 
-const { activePage, activeScripture, drawerTabsData, scriptures } = stores as any
+const { activePage, activeScripture, activeShow, drawerTabsData, scriptures, showsCache } = stores as any
 const reference = () => get<any>(activeScripture).reference
 const name = () => getSelectionName(reference(), get(openedBible))
 const ctrl = { ctrlKey: true }
@@ -197,5 +198,64 @@ describe("opening the page and adding", () => {
         mocks.create.mockRejectedValue(new Error("no internet"))
         expect(await addVersesToService()).toBe(false)
         expect(mocks.toast).toHaveBeenCalledWith("bible.not_added")
+    })
+})
+
+describe("opening an item of the service", () => {
+    const scripture = (data: any = {}) => ({ reference: { type: "scripture", data: { collection: "kjv", book: 43, chapter: 2, chapters: [2], verses: [["4", "5"]], ...data } } })
+    const items: any = { song: { reference: undefined }, john: scripture(), gone: scripture({ collection: "removed" }), older: scripture({ chapters: undefined }) }
+
+    async function open(id: string, type?: string) {
+        activeShow.set({ id, type })
+        await openItemPage({ id, type })
+    }
+
+    beforeEach(() => {
+        showsCache.set({})
+        mocks.loadShows.mockImplementation(async ([id]: string[]) => showsCache.update((a: any) => ({ ...a, [id]: items[id] })))
+    })
+
+    it("opens a scripture on the Bible page, with its verses selected", async () => {
+        await open("john")
+        expect(get(activePage)).toBe("bible")
+        expect(reference()).toMatchObject({ book: 43, chapters: [2], verses: [["4", "5"]] })
+    })
+
+    // or a "Next" for two outputs would also show the verses
+    it("changes the page after what is running now", async () => {
+        showsCache.set({ john: items.john })
+        const opening = open("john")
+        expect(get(activePage)).toBe("show")
+        await opening
+        expect(get(activePage)).toBe("bible")
+    })
+
+    it("opens everything else on the Present page", async () => {
+        for (const [id, type] of [["song"], ["picture.jpg", "image"], ["gone"]]) {
+            activePage.set("bible")
+            await open(id, type)
+            expect(get(activePage)).toBe("show")
+        }
+    })
+
+    it("stays on other pages", async () => {
+        activePage.set("stage")
+        await open("john")
+        expect(get(activePage)).toBe("stage")
+    })
+
+    it("does nothing when another item was opened while it was loading", async () => {
+        const loading = open("john")
+        activeShow.set({ id: "song" })
+        await loading
+        expect(get(activePage)).toBe("show")
+    })
+
+    it("knows the Bible and the verses of a scripture", () => {
+        const bibles: any = { local: { name: "K", id: "kjv" } }
+        expect(getScriptureSource({ id: "a" }, items.john, bibles)).toEqual({ tab: "local", reference: { book: 43, chapters: [2], verses: [["4", "5"]] } })
+        expect(getScriptureSource({ id: "a" }, items.older, { kjv: { name: "K" } })?.reference.chapters).toEqual([2])
+        expect(getScriptureSource({ id: "a" }, items.gone, bibles)).toBeNull()
+        expect(getScriptureSource({ id: "a" }, items.song as any, bibles)).toBeNull()
     })
 })
