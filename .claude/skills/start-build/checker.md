@@ -35,6 +35,8 @@ EOF
    is cut off, things that do not line up, a wrong size or color.
 3. Use real content, not made-up content: do what the user would do, from start to end, at least three times with different
    real items. Read the result as a user would: is every word, name, label and order right, and is anything lost?
+   Where the app guesses or fills in something by itself, compare each guess with the real thing. "The app guesses" is no excuse: a wrong
+   guess is a mistake, and `open`.
 4. Then the edges: an empty list, a long list, a long name, no result, a window of 1000x640, the same thing twice, closing halfway, undo.
 5. Is there a button or choice that makes no sense for this item, or a word that a volunteer does not understand?
 6. Editing must never change what is on the screen. Compare the `output` window before and after.
