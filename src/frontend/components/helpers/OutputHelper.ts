@@ -5,8 +5,9 @@ import type { ProjectShowRef, ShowRef } from "../../../types/Projects"
 import type { LayoutRef, OutSlide, Slide } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { sendMain } from "../../IPC/main"
-import { activeFocus, activeProject, activeShow, focusMode, outLocked, outputs, outputSlideCache, playerVideos, projects, showsCache, special } from "../../stores"
+import { activeFocus, activePage, activeProject, activeShow, focusMode, outLocked, outputs, outputSlideCache, playerVideos, projects, showsCache, special } from "../../stores"
 import { playFolder, togglePlayingMedia } from "../../utils/shortcuts"
+import { stepVerses } from "../bible/showVerses"
 import { openProjectItem } from "../show/project"
 import { clone } from "./array"
 import { getAllActiveOutputIds, isOutputBound, setOutput } from "./output"
@@ -101,6 +102,12 @@ export class OutputHelper {
     }
 
     private static play(outputId: string, next: boolean, options: Options) {
+        // the verses are the same on all outputs. A timer still changes the slides of a show ("playNext").
+        if (get(activePage) === "bible" && !options.playNext) {
+            stepVerses(next)
+            return
+        }
+
         const show = this.getShow(outputId, next, options)
         if (show) {
             const newSlide = this.getSubsequent(outputId, show, next)

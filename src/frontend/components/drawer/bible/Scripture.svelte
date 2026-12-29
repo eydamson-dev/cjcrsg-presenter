@@ -994,7 +994,10 @@
             const currentIndex = splittedVerses.findIndex((v) => v.id === currentVerseId || getVerseIdParts(v.id).id === Number(currentVerseId))
             if (currentIndex !== -1) {
                 // Navigate within split verses, maintaining selection count
-                const newIndex = moveLeft ? currentIndex - selectionCount : currentIndex + selectionCount
+                // the selected verses might not follow each other
+                const lastVerseId = currentVerses[currentVerses.length - 1].toString()
+                const isLast = splittedVerses.map((v) => v.id === lastVerseId || getVerseIdParts(v.id).id === Number(lastVerseId))
+                const newIndex = moveLeft ? currentIndex - selectionCount : Math.max(currentIndex, isLast.lastIndexOf(true)) + 1
 
                 if (newIndex >= 0 && newIndex + selectionCount - 1 < splittedVerses.length) {
                     // Stay within current split verses range, select the same count
@@ -1319,7 +1322,7 @@
             </MaterialButton>
         {/if}
 
-        <MaterialButton disabled={$outLocked} title={isActiveInOutput ? "preview._update [Ctrl+R]" : "menu._title_display"} on:click={playScripture}>
+        <MaterialButton disabled={$outLocked} title={isActiveInOutput ? "preview._update [Ctrl+R]" : "menu._title_display"} on:click={() => playScripture()}>
             <Icon size={isActiveInOutput ? 1.1 : 1.3} id={isActiveInOutput ? "refresh" : "play"} white={!isActiveInOutput} />
         </MaterialButton>
 

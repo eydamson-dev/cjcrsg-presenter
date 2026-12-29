@@ -1947,6 +1947,14 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
     const newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues, true) || []
     newItems.push(...getSlideItemsFromTemplate(template.settings || {}))
 
+    // the template of the output replaces the text boxes, and all the chosen verses have to fit in these too
+    if (outSlide?.scripture && templateItems.length) {
+        newItems.forEach((item) => {
+            const hasVerses = item.lines?.some((line) => line.text?.some((text) => text.sourceDynamicKey?.includes("_text:")))
+            if (hasVerses && (item.textFit || "none") === "none") item.textFit = "shrinkToFit"
+        })
+    }
+
     // console.log("[DEBUG - setTemplateStyle] After merge", {
     //     newItemsCount: newItems.length,
     //     newItemsAuto: newItems?.find((i) => i.auto)

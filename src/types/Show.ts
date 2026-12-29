@@ -1,3 +1,4 @@
+import type { LiveVerses } from "../frontend/components/bible/verseList"
 import type { AutosizeTypes } from "../frontend/components/edit/scripts/autosize"
 import type { Input } from "./Input"
 import type { Animation } from "./Output"
@@ -660,6 +661,7 @@ export interface OutSlide {
     pages?: number // PDF
     screen?: { id: string; name?: string } // PPT
 
+    scripture?: LiveVerses // verses shown from the Bible page
     translations?: number // scripture translations count (for style template)
     attributionString?: string // scripture custom attributionString
     customDynamicValues?: { [key: string]: string | [string, string][] } // used for scripture slides
