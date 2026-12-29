@@ -146,6 +146,8 @@ test("a report counts only with every row and its picture", () => {
     const bad = (text) => reportProblems(parseReport(text), rows, folder).join("\n")
     assert.match(bad("| A1 | ok | 1.png | |"), /A2 is not in the table/)
     assert.match(bad("| A1 | ok | 3.png | |\n| A2 | fine | 1.png | |"), /no picture "3\.png"[\s\S]*A2: the result is one of/)
+    assert.match(bad("| A1 | ok | 1.png | |\n| A2 | choose | 1.png | |"), /no "- choose/)
+    assert.equal(bad("| A1 | ok | 1.png | |\n| A2 | choose | 1.png | |\n\n- choose: blue or red"), "")
     assert.match(bad("| A1 | not checked | | |\n| A2 | open | 1.png | |"), /say why[\s\S]*no "- open/)
 })
 

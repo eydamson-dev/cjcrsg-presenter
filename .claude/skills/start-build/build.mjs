@@ -277,7 +277,7 @@ async function look(plan, rows) {
 function publish(plan) {
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""
-    const found = report.split("\n").filter((line) => /^- (fixed|open|differs|not checked):/.test(line)) // pictures stay on this computer
+    const found = report.split("\n").filter((line) => /^- (fixed|open|choose|differs|not checked):/.test(line)) // pictures stay on this computer
     const rows = parseReport(report).rows.map((row) => `- ${plan.rows.find((known) => known.id === row.id)?.what || row.id}: ${row.result}`)
     const body = join(out, "pull-request.md")
     writeFileSync(body, `${plan.owner}\n\n## Looked at in the app\n\n${rows.join("\n")}\n\n${found.join("\n")}\n`)

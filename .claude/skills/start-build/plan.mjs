@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 export const MODELS = ["haiku", "sonnet", "opus"]
 export const EFFORTS = ["low", "medium", "high"]
-export const RESULTS = ["ok", "fixed", "open", "not checked"]
+export const RESULTS = ["ok", "fixed", "open", "choose", "not checked"]
 const MAX_CODE = 120_000 // characters of included code per step, about 30,000 tokens
 
 /** @returns {{title: string, branch: string, owner: string, rules: string, rows: {id: string, what: string, sketch: string, how: string}[], steps: any[]}} */
@@ -172,7 +172,7 @@ export function parseReport(text) {
     const rows = tableRows(text).map(([id, result, picture, note]) => ({ id, result: (result || "").toLowerCase(), picture: (picture || "").replace(/`/g, ""), note: note || "" }))
     const open = [...text.matchAll(/^- open:\s*(.+(?:\n {2,}.+)*)/gim)].map((match) => match[1].trim())
     const fixed = [...text.matchAll(/^- fixed:\s*(.+(?:\n {2,}.+)*)/gim)].map((match) => match[1].trim())
-    return { rows, open, fixed }
+    return { rows, open, fixed, text }
 }
 
 export function reportProblems(report, rows, out) {
@@ -185,6 +185,7 @@ export function reportProblems(report, rows, out) {
         else if (row.result !== "not checked" && !(row.picture && existsSync(join(out, row.picture)))) problems.push(`${id}: there is no picture "${row.picture}"`)
     }
     if (report.rows.some((row) => row.result === "open") && !report.open.length) problems.push('a row is open, but there is no "- open: ..." line that says what is wrong')
+    if (report.rows.some((row) => row.result === "choose") && !/^- choose:/im.test(report.text)) problems.push('a row is "choose", but there is no "- choose: ..." line with the choices')
     return problems
 }
 

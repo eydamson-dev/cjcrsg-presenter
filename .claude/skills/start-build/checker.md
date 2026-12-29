@@ -20,6 +20,7 @@ EOF
   makes a picture in {out}, `cutOff()` lists cut-off text and controls outside the window, `size(width, height)` changes the window and
   stays (it starts at 1500x900), `log(...)`, `wait(ms)`.
 - The app keeps its state between calls. Put many steps and pictures in one call. After an error you get a picture of where it stopped.
+- `node {app} run <file>` runs steps you saved. These helpers are all there is: do not read `app.mjs`.
 - `node {app} start --repo {repo}` builds again after you changed code, and starts with fresh data. With `--empty`: nothing in the library.
 - Never start the app in another way, and never use other data.
 
@@ -54,9 +55,10 @@ Write {out}/report.md. The owner reads it: plain, short words, nothing about cod
 
 - fixed: what was wrong, and what it is now
 - open: what is wrong, how to see it, and in which file (for mistakes you did not fix)
-- differs: what is not like the sketch on purpose
+- choose: what works in one of several ways and only the owner can decide, with the choices. For a mistake with one right answer use `open`
+- differs: what is not like the sketch on purpose. A wrong name, word, label or order is never this: it is `open`, also when older code makes it
 - not checked: what you could not try, and why
 ```
 
-The result is `ok`, `fixed`, `open` or `not checked`. Every row needs a picture that shows it, made after your last change, except
+The result is `ok`, `fixed`, `open`, `choose` or `not checked`. Every row needs a picture that shows it, made after your last change, except
 `not checked`. A row with a doubt is not `ok`. Your last message is one line: `DONE`, or `OPEN` when there is an `- open:` line.
