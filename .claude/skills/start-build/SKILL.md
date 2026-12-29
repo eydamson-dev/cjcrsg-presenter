@@ -19,6 +19,8 @@ through the real app next to the sketches. Do not read code, do not start subage
   something that is still discussed, or that another session builds. Nothing is ready: say what is open for each item, and stop.
 - Each item has a folder with `plan.md` and its accepted sketches. No plan: write it now, with `plan-template.md`. A decision is
   missing: ask everything at once, before starting. Never guess what the owner wants.
+- Work that began on a branch in another way: write its plan with that branch, and give each finished step `- done: <commit>`. Commit
+  what is in its worktree first. The script goes on in that worktree.
 - A fix of a few lines needs none of this: do it here, and run the checks.
 - This conversation is long (over about 100,000 tokens) and there is `start_session`: start one small session for the rest (Sonnet, low),
   with the folder of the plan and "follow `.claude/skills/start-build/SKILL.md` from section 2".
