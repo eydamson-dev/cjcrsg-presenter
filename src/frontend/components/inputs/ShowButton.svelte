@@ -108,7 +108,7 @@
         if (editActive || ctrl || shift || target.closest("input")) return
 
         // songs and presentations are edited on the Present page
-        if ($activePage === "edit" && type === "show") activePage.set("show")
+        if (($activePage === "edit" && type === "show") || $activePage === "bible") activePage.set("show")
 
         if (isActive) return
 

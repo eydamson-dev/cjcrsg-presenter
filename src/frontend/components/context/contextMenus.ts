@@ -103,6 +103,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     newShowPopup: { label: "new.show", icon: "add", iconColor: "var(--secondary)" },
     newShow: { label: "new.empty_show", icon: "add", iconColor: "var(--secondary)" },
     create_show: { label: "new.show_convert", icon: "slide", iconColor: "var(--secondary)" },
+    add_scripture: { label: "context.addToProject", icon: "add", iconColor: "var(--secondary)", shortcuts: ["Ctrl+N"] },
     // newPrivateShow: { label: "new.private", icon: "private" },
     private: { label: "actions.toggle_private", icon: "private", iconColor: "#ff5454" },
     link_provider: { label: "actions.link_provider", icon: "bind" },
@@ -346,8 +347,8 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     actions_readonly: ["action_tag_filter"],
     action: ["GROUP_edit", "disable", "action_tag_set", "action_tag_filter", "SEPARATOR", "export", "SEPARATOR", "duplicate", "delete"], // GROUP_duplicate_delete
     action_readonly: ["action_tag_filter"],
-    scripture_verse: ["create_show", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
-    scripture_chapter: ["create_show"],
+    scripture_verse: ["add_scripture", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
+    scripture_chapter: ["add_scripture"],
     interaction: ["GROUP_edit", "rename", "delete"],
     interaction_input: ["GROUP_edit", "duplicate", "delete"],
 

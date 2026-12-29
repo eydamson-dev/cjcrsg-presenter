@@ -1853,29 +1853,31 @@ function getVerseSeparator(verse: { verseId: string }, nextVerse: { verseId: str
     }
 }
 
+/** Returns if it was added. */
 export async function createScriptureShow() {
     const biblesContent = await getActiveScripturesContent()
-    if (!biblesContent?.length) return
+    if (!biblesContent?.length) return false
 
     const selectedVerses = biblesContent?.[0]?.activeVerses || []
     // const verseRange = joinRange(selectedVerses)
     // if (!verseRange) return
-    if (!selectedVerses[0]?.length) return // unfocus (search input) so slide can be started
+    if (!selectedVerses[0]?.length) return false // unfocus (search input) so slide can be started
     ;(document.activeElement as any)?.blur()
 
     const show = await getScriptureShow(biblesContent)
-    if (!show) return
+    if (!show) return false
 
     // a service template has its own list
     if (get(editingProjectTemplate)) {
         const id = uid()
         history({ id: "UPDATE", newData: { data: show }, oldData: { id }, location: { page: "show", id: "show" } })
         addToOpenService({ id })
-        return
+        return true
     }
 
     const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
     history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index: selectedIndex } }, location: { page: "show", id: "show" } })
+    return true
 }
 
 export async function getScriptureShow(biblesContent: BibleContent[] | null) {

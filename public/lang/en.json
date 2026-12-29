@@ -447,6 +447,8 @@
     "menu": {
         "show": "Present",
         "_title_show": "Presenting",
+        "bible": "Bible",
+        "_title_bible": "Bible",
         "edit": "Edit",
         "_title_edit": "Editing",
         "stage": "Stage",
@@ -1772,6 +1774,12 @@
         "add_slides_from_show": "Include slides from a presentation",
         "calendars": "Calendars",
         "delete_confirmation": "Are you sure you want to delete all events from this calendar?"
+    },
+    "bible": {
+        "new_testament": "New Testament",
+        "no_service": "Open a service first",
+        "not_added": "The verses could not be added. Try again.",
+        "try_again": "Try again"
     },
     "scripture": {
         "collections": "Collections",

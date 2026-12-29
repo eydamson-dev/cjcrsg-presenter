@@ -100,7 +100,8 @@ import { getActionTriggerId } from "../actions/actions"
 import { moveStageConnection } from "../actions/apiHelper"
 import { midiInListen } from "../actions/midi"
 import { hidInListen } from "../actions/hid"
-import { createScriptureShow, openActiveInRouteBible } from "../drawer/bible/scripture"
+import { addVersesToService } from "../bible/openBible"
+import { openActiveInRouteBible } from "../drawer/bible/scripture"
 import { deleteCalendarEvents } from "../drawer/calendar/calendars"
 import { startOutputRecording, stopMediaRecorder } from "../drawer/live/recorder"
 import { playPauseGlobal } from "../drawer/timers/timers"
@@ -1033,12 +1034,13 @@ const clickActions = {
             show.layouts[layoutId].slides = layoutSlides
 
             history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject) } }, location: { page: "show", id: "show" } })
-        } else if (obj.contextElem?.classList.contains("chapters")) {
-            triggerFunction("scripture_selectAll")
-            setTimeout(createScriptureShow)
-        } else if (obj.sel?.id === "scripture") {
-            createScriptureShow()
         }
+    },
+    add_scripture: (obj: ObjData) => {
+        if (obj.contextElem?.classList.contains("chapters")) {
+            triggerFunction("scripture_selectAll")
+            setTimeout(addVersesToService)
+        } else addVersesToService()
     },
 
     // project

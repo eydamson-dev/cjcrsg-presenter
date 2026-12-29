@@ -33,8 +33,8 @@
 
     $: page = $activePage
     onDestroy(startDrawerSpace())
-    // the same panel for everything on the Present page, so it does not move when another item is opened
-    $: isPresenting = page === "show" && !$focusMode
+    // the same panel for everything on the Present and Bible pages, so it does not move when another item is opened
+    $: isPresenting = (page === "show" || page === "bible") && !$focusMode
     // edit in the middle, and present on the right
     $: isCombined = $presentScreen !== "none"
     $: if (isCombined && ["groups", "metadata", "media"].includes($openToolsTab)) detailsOpened.set(true)
@@ -68,7 +68,7 @@
     <div class="row" class:isPresenting class:hasColumns={isColumns}>
         <Resizeable id="leftPanel">
             <div class="left">
-                {#if page === "show"}
+                {#if page === "show" || page === "bible"}
                     {#key $activeProfile}
                         <Projects />
                     {/key}
@@ -99,6 +99,8 @@
                     {/if}
                 {/if}
                 <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
+            {:else if page === "bible"}
+                <LazyLoad component={() => import("./components/bible/BiblePage.svelte")} show={page === "bible"} />
             {:else if page === "draw"}
                 <LazyLoad component={() => import("./components/draw/Slide.svelte")} show={page === "draw"} />
             {:else if page === "settings"}
@@ -117,7 +119,7 @@
                     {:else}
                         <LivePanel />
                     {/if}
-                {:else if isPresenting && isShownAtOnce($activeShow)}
+                {:else if page === "show" && !$focusMode && isShownAtOnce($activeShow)}
                     <ShowItemPanel />
                 {:else if page === "show"}
                     {#if $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) && !$focusMode}
@@ -164,8 +166,8 @@
         </Resizeable>
     {/if}
 
-    {#if $loaded && (page === "show" || page === "edit")}
-        <LazyLoad component={() => import("./components/drawer/Drawer.svelte")} show={$loaded && (page === "show" || page === "edit")} />
+    {#if $loaded && (page === "show" || page === "bible" || page === "edit")}
+        <LazyLoad component={() => import("./components/drawer/Drawer.svelte")} show={$loaded && (page === "show" || page === "bible" || page === "edit")} />
     {/if}
 
     {#if $showChangeProfileMenu && $activeProfile !== null}

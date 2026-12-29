@@ -13,7 +13,7 @@
     export let hideLabel: null | boolean = null
     $: label = hideLabel === null ? !$labelsDisabled : !hideLabel
 
-    const keys = { show: 1, stage: 2, draw: 3, settings: 4 }
+    const keys = { show: 1, bible: 2, stage: 3, draw: 4, settings: 5 }
 
     $: isActive = $activePage === id || ($activePage === "edit" && $editorOpenedFrom === id)
 
@@ -24,7 +24,7 @@
 
 <!-- border-top-left-radius: 12px;border-top-right-radius: 12px; -->
 <MaterialButton style="border-radius: 0;border-bottom: 2px solid var(--primary);{label ? 'padding: 0.3em 1.2em;' : ''}" title={translateText(`menu._title_${id}${$special.numberKeys ? "" : ` [${keys[id]}]`}`, $dictionary)} {isActive} {disabled} on:click={openPage} {red}>
-    <Icon {id} size={1.5} white={isActive} />
+    <Icon id={id === "bible" ? "scripture" : id} size={1.5} white={isActive} />
     {#if label}<span><T id="menu.{id}" /></span>{/if}
 </MaterialButton>
 

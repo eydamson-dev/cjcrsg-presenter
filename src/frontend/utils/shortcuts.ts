@@ -6,6 +6,7 @@ import type { TopViews } from "../../types/Tabs"
 import { clearAudio } from "../audio/audioFading"
 import { AudioPlayer } from "../audio/audioPlayer"
 import { menuClick } from "../components/context/menuClick"
+import { addVersesToService } from "../components/bible/openBible"
 import { createScriptureShow } from "../components/drawer/bible/scripture"
 import { addItem } from "../components/edit/scripts/itemHelpers"
 import { keysToID, sortByName } from "../components/helpers/array"
@@ -33,7 +34,7 @@ import { send } from "./request"
 import { save } from "./save"
 import { isTypingTarget } from "./shortcutsHelper"
 
-const menus: TopViews[] = ["show", "stage", "draw", "settings"]
+const menus: TopViews[] = ["show", "bible", "stage", "draw", "settings"]
 
 const ctrlKeys = {
     a: () => selectAll(),
@@ -470,7 +471,8 @@ export function closeContextMenu() {
 function createNew() {
     const selectId = get(selected)?.id || get(focusedArea)
 
-    if (get(activePage) === "show" && get(activeDrawerTab) === "scripture") createScriptureShow()
+    if (get(activePage) === "bible") addVersesToService()
+    else if (get(activePage) === "show" && get(activeDrawerTab) === "scripture") createScriptureShow()
     else if (selectId === "slide")
         history({ id: "SLIDES" }) // show
     else if (selectId === "show")

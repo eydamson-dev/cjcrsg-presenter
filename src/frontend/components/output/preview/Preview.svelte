@@ -68,8 +68,8 @@
             return
         }
 
-        // group shortcuts
-        if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
+        // group shortcuts (the open song can not be seen on the Bible page)
+        if ($activePage !== "bible" && (outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
             let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
@@ -263,7 +263,8 @@
 
     startLiveState()
 
-    $: isPresenting = $activePage === "show" && !$focusMode
+    $: isPresentPage = $activePage === "show" || $activePage === "bible"
+    $: isPresenting = isPresentPage && !$focusMode
 
     // a large picture of the main screen, when there is room for it
     export let panelHeight = 0
@@ -275,7 +276,7 @@
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
-    $: showClearButtons = $activePage === "show" && (!isPresenting || showMore)
+    $: showClearButtons = isPresentPage && (!isPresenting || showMore)
 
     // sound, timers and videos can be paused and moved, everything else is only taken off by its name
     $: bgOut = currentBgOutput?.out?.background
@@ -326,7 +327,7 @@
     {/if}
 
     {#if enablePreview && (!isPresenting || showMore)}
-        <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
+        <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && !isPresentPage && $activePage !== "settings"} class:light class:isOptimized>
             <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
         </div>
     {/if}
@@ -375,7 +376,7 @@
         </div>
     {/if}
 
-    {#if $activePage === "show"}
+    {#if isPresentPage}
         <IcecastStatus />
         <SpotifyController />
     {/if}

@@ -204,6 +204,8 @@ export function history(obj: History, shouldUndo: null | boolean = null) {
         // this makes more sense
         if ((get(activePage) === "show" || get(activePage) === "edit") && (obj.location!.page === "show" || obj.location!.page === "edit")) {
             // dont do anything
+        } else if (get(activePage) === "bible" && obj.location!.page === "show") {
+            // the service is also on the Bible page
         } else {
             // songs and presentations are edited on the Present page
             const isShowEdit = obj.location!.page === "edit" && (get(activeEdit).type || "show") === "show"

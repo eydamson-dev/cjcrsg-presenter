@@ -49,7 +49,8 @@
     }
 
     // open drawer if autoclosed
-    $: if ($activePage === "show" && $drawer.autoclosed) setTimeout(() => drawer.set({ height: $drawer.stored ?? DEFAULT_DRAWER_HEIGHT, stored: null }), 100)
+    $: isPresentPage = $activePage === "show" || $activePage === "bible"
+    $: if (isPresentPage && $drawer.autoclosed) setTimeout(() => drawer.set({ height: $drawer.stored ?? DEFAULT_DRAWER_HEIGHT, stored: null }), 100)
 
     let animFrame: number | null = null
     function mousemove(e: any) {
@@ -228,7 +229,7 @@
             searchElem.select()
             const currentIndex = $focusMode ? $activeFocus?.index : $activeShow?.index
             let newIndex = (currentIndex ?? $projects[$activeProject]?.shows?.length - 1) + 1
-            if ($activePage === "show") history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
+            if (isPresentPage) history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
             if ($focusMode) activeFocus.set({ ...match, index: newIndex, type: "show" })
             else activeShow.set({ ...match, index: newIndex })
             searchValue = ""
@@ -336,7 +337,7 @@
             {/if}
         </span>
 
-        {#if height > minHeight && $activePage === "show" && !$focusMode}
+        {#if height > minHeight && isPresentPage && !$focusMode}
             <span class="closeDrawer" role="none" on:click|stopPropagation>
                 <MaterialButton id="closeDrawer" icon="expand" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title="drawer.close_tip [Ctrl+D]" on:click={closeAfterClick}>
                     <T id="actions.close" />

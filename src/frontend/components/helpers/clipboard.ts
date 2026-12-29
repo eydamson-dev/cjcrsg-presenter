@@ -246,7 +246,9 @@ export function selectAll(data: any = {}) {
     }
 
     let selectId = data.id || get(selected)?.id || get(focusedArea)
-    if (get(activePage) === "stage" && get(activeStage)?.id) {
+    if (get(activePage) === "bible" && !data.id && !get(selected)?.data?.length) {
+        selectId = "scripture"
+    } else if (get(activePage) === "stage" && get(activeStage)?.id) {
         selectId = "stage_items"
     } else if (!selectId) {
         if (get(activeEdit) && (get(activePage) === "edit" || (isEditingSlides() && get(activeEdit).items?.length))) selectId = "edit_items"

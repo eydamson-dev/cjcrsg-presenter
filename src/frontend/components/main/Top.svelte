@@ -126,6 +126,7 @@
     </span>
     <span>
         <TopButton id="show" />
+        <TopButton id="bible" />
         <TopButton id="stage" />
     </span>
     <span style="width: var(--navigation-width);justify-content: flex-end;">
