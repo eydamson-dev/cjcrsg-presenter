@@ -4,7 +4,8 @@ import { writeFileSync } from "fs"
 import { join } from "path"
 import tmp from "tmp"
 
-const timeoutMs = 2_000
+// APP_TEST_...: used to run it without a screen, which is slower
+const timeoutMs = Number(process.env.APP_TEST_TIMEOUT) || 2_000
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test.beforeEach(async ({ context }) => {
@@ -15,7 +16,7 @@ test("Launch electron app", async () => {
     const tmpSettingFolder = tmp.dirSync({ unsafeCleanup: true })
     const electronApp = await electron.launch({
         // --no-sandbox is required for Electron to launch reliably on Linux CI.
-        args: [".", "--no-sandbox"],
+        args: [".", "--no-sandbox", ...(process.env.APP_TEST_ARGS?.split(" ") || [])],
         env: { ...process.env, NODE_ENV: "production", FS_MOCK_STORE_PATH: tmpSettingFolder.name }
     })
 
