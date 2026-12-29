@@ -113,6 +113,21 @@ Sketches: [25](25-songs-and-presentations-tabs.png) (tabs), [26](26-search-in-ta
 - Search: "In Songs" or "In Presentations" first, then "Also found" with the other tab first. When nothing is found, only the
   New button of the tab. The lyrics line is only in Songs.
 
+## Backgrounds from the Media tab (accepted 2026-12-30)
+
+Sketches: [29](29-background-song-drag.png) and [30](30-background-song-right-click.png) (song), [31](31-background-presentation-drag.png) and [32](32-background-presentation-right-click.png) (presentation),
+[33](33-background-scripture-right-click.png) (scripture), [34](34-background-colors.png) (colors).
+
+- There is no Background button. A background comes from the Media tab: drag it, or right-click it. Songs still have no tabs.
+- Song: always for the whole song. A song's own background wins over the one of its template.
+- Presentation: a drag adds the picture to the slide. Right-click sets the background of the selected slides or of all slides.
+  Slides without a tick keep what they have.
+- Slides are selected with tick boxes, only while the Media tab is open. The open slide is always ticked.
+- Scripture: "Background for all scripture" is for new scripture and the open service. Older services stay as they are.
+- A color can only be a background, so dragging one onto a presentation changes the background of the open slide.
+- While the Media tab is open, the text tools of a presentation fold to their tabs. The "Add" buttons stay.
+- A click in the Media tab only selects, for everything in it. The play button on the card shows it on the screen. (Not in the sketches.)
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

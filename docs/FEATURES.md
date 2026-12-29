@@ -46,13 +46,21 @@ Add a line here when a change people can see is merged.
 
 ## Presentations and slides
 
-- Add text, pictures, timers and backgrounds with one press. ([#3])
+- Add text, pictures and timers with one press. ([#3])
 - Picking a slide to edit never puts it on the screen. ([#3])
 - Font, size, color, alignment and letter case are together above the slide. Text colors come with suggestions that are easy to
   read on the background. ([#3])
 - Auto size, spacing, lines, lists, outline, shadow and more are in the same place, for songs and scripture too. ([#7])
 
 ![A presentation](features/presentation.png)
+
+## Backgrounds
+
+- Drag a picture, video or color from the Media tab onto a song, and the whole song has it. Right-click does the same. ([#19])
+- YouTube, websites, online pictures, cameras and screens work too, with a right-click. ([#19])
+- In a presentation, tick the slides that get the background, or choose all slides. ([#19])
+- One choice gives all scripture the same background: new ones and those in the open service. ([#19])
+- A click in the Media tab only selects. The play button shows it on the screen. ([#19])
 
 ## Search
 
@@ -95,3 +103,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#12]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/12
 [#14]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/14
 [#15]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/15
+[#19]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/19
