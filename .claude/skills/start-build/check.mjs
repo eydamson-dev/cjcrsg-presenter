@@ -10,7 +10,7 @@ import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const CACHE = join(homedir(), ".cache", "cjcrsg-checks")
-const FORMAT = 3 // change it when the stored results look different
+const FORMAT = 5 // change it when the stored results look different
 const VITEST = ["vitest", "run", "--config", "config/testing/vitest.config.ts"]
 
 /** What is there more often than before. The same mistake on another line is not new. */
@@ -39,7 +39,8 @@ export const readSvelteCheck = (output) =>
         .split("\n")
         .map((line) => /^\d+ ERROR "([^"]+)" (\d+):\d+ "(.*)"$/.exec(line))
         .filter(Boolean)
-        .map(([, path, line, message]) => ({ key: `${path}: ${message}`, text: `${path}:${line} ${short(message.replace(/\\n\s*/g, " "), 300)}` }))
+        // only the first line counts: the checker gives the details to the file that it happens to read first
+        .map(([, path, line, message]) => ({ key: `${path}: ${message.split("\\n")[0]}`, text: `${path}:${line} ${short(message.replace(/\\n\s*/g, " "), 300)}` }))
 
 export const readTypes = (output) =>
     output
@@ -93,25 +94,21 @@ async function checkAll(repo) {
     const npx = (...args) => run(repo, "npx", ["--no-install", ...args])
     const lint = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).scripts["lint:library"] || ""
     const eslint = lint.split("&&").find((part) => part.trim().startsWith("eslint"))
-    const types = existsSync(join(repo, "scripts/checkLibraryTypes.js"))
 
-    const [tests, svelte, library, names, format] = await Promise.all([
+    const [tests, svelte, library, frontend, electron, server, format] = await Promise.all([
         read("vitest", npx(...VITEST, "src", "--reporter=json"), (out) => readVitest(out, repo)),
         read("svelte-check", npx("svelte-check", "--output", "machine"), (out) => {
             if (!/ COMPLETED /.test(out)) throw new Error("stopped")
             return readSvelteCheck(out)
         }),
         eslint ? read("eslint", npx(...eslint.trim().split(/\s+/), "-f", "json"), (out) => readEslint(out, repo)) : [],
-        types
-            ? read(
-                  "types",
-                  run(repo, "node", ["scripts/checkLibraryTypes.js"]).then((result) => ({ ...result, out: result.out + result.err })),
-                  readTypes
-              )
-            : [],
+        ...["svelte", "electron", "server"].map((part) => {
+            const config = `config/typescript/tsconfig.${part}.json`
+            return existsSync(join(repo, config)) ? read(`types of ${part}`, npx("tsc", "--noEmit", "-p", config), readTypes) : []
+        }),
         read("prettier", npx("prettier", "--config", "config/formatting/.prettierrc.yaml", "--list-different", "src", "scripts"), readPrettier)
     ])
-    return { tests, svelte, library, names, format }
+    return { tests, svelte, library, frontend, electron, server, format }
 }
 
 const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim()
@@ -147,7 +144,7 @@ async function failsAgain(repo, tests) {
     return tests.filter((test) => keys.has(test.key) || again.some((problem) => problem.broken))
 }
 
-export async function check(repo, base, withApp = false) {
+export async function check(repo, base, { withApp = false, fix = false } = {}) {
     const started = Date.now()
     const commit = git(repo, "merge-base", base, "HEAD")
     const before = await getBase(repo, commit)
@@ -162,6 +159,11 @@ export async function check(repo, base, withApp = false) {
         )
         let problems = fresh.map((key) => now[name].find((problem) => problem.key === key))
         if (name === "tests") problems = await failsAgain(repo, problems)
+        if (name === "format" && fix && problems.length && !problems.some((problem) => problem.broken)) {
+            const paths = problems.map((problem) => problem.key)
+            const { code } = await run(repo, "npx", ["--no-install", "prettier", "--config", "config/formatting/.prettierrc.yaml", "--write", ...paths])
+            if (!code) problems = []
+        }
         found.push(...problems.map((problem) => problem.text))
     }
 
@@ -182,7 +184,7 @@ export async function check(repo, base, withApp = false) {
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     const value = (name, other) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : other)
     const repo = resolve(value("--repo", join(fileURLToPath(import.meta.url), "../../../..")))
-    const { found, seconds, app } = await check(repo, value("--base", "origin/main"), process.argv.includes("--app"))
+    const { found, seconds, app } = await check(repo, value("--base", "origin/main"), { withApp: process.argv.includes("--app"), fix: process.argv.includes("--fix") })
     if (found.length) console.log(found.join("\n\n"))
     console.log(found.length ? `\n${found.length} new problems (${seconds} s)` : `Nothing new: tests, types, format${app ? ", app test" : ""} (${seconds} s)`)
     process.exit(found.length ? 1 : 0)

@@ -20,6 +20,8 @@ EOF
   makes a picture in {out}, `cutOff()` lists cut-off text and controls outside the window, `size(width, height)` changes the window and
   stays (it starts at 1500x900), `log(...)`, `wait(ms)`.
 - The app keeps its state between calls. Put many steps and pictures in one call. After an error you get a picture of where it stopped.
+- Each call costs everything that came before it. Write a few long scripts that go through several rows each, then open their pictures
+  together. Search in code with `grep -n` before you open a part of it. Collect your repairs, and build once for all of them.
 - `node {app} run <file>` runs steps you saved. These helpers are all there is: do not read `app.mjs`.
 - `node {app} start --repo {repo}` builds again after you changed code, and starts with fresh data. With `--empty`: nothing in the library.
 - Never start the app in another way, and never use other data.

@@ -161,7 +161,7 @@ async function begin(session, prompt, promptFile) {
 
 function runCheck(...extra) {
     return new Promise((done) => {
-        child = spawn("node", [join(HERE, "check.mjs"), "--repo", state.tree, "--base", state.base, ...extra], { detached: true })
+        child = spawn("node", [join(HERE, "check.mjs"), "--repo", state.tree, "--base", state.base, "--fix", ...extra], { detached: true })
         let text = ""
         child.stdout.on("data", (data) => (text += data))
         child.stderr.on("data", (data) => (text += data))
@@ -264,10 +264,10 @@ async function look(plan, rows) {
         const builderFile = join(out, `${builder.id}.md`)
         await ask(builder, `Somebody looked at the finished work in the real app and found this. Repair it, with a test where it is logic. End with DONE.\n\n- ${found.open.join("\n- ")}`, builderFile)
         await start(state.tree)
-        await ask(session, "The open mistakes were repaired, and the app runs again with fresh data. Look at each of them again, and at what the repair could have broken (`git diff`). Then bring the report up to date, with new pictures.", promptFile)
+        await ask(session, "The open mistakes were repaired, and the app runs again with fresh data. Look at each of them again, and at what the repair could have broken (`git diff`), in as few calls as you can. Do not start a new search for other mistakes. Then bring the report up to date: new pictures for the rows that changed.", promptFile)
     }
     await stop()
-    await checksPass(session, promptFile)
+    await checksPass(builder, join(out, `${builder.id}.md`)) // its session is smaller and cheaper than the one of the checker
     commit("fix: what was found in the finished app")
     session.done = true
     state.checked.push(...rows.map((row) => row.id))

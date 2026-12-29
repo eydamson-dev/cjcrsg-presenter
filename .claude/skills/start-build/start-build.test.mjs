@@ -159,6 +159,7 @@ test("only what is there more often than before is new", () => {
 test("the results of the checks are read without their line in the comparison", () => {
     const svelte = readSvelteCheck('179 START "/r"\n179 ERROR "src/A.svelte" 5:7 "Type \'a\'\\n  is wrong"\n179 WARNING "src/A.svelte" 1:1 "x"\n179 COMPLETED 2 FILES')
     assert.equal(svelte.length, 1)
+    assert.equal(svelte[0].key, "src/A.svelte: Type 'a'") // the details move from one file to another
     assert.ok(!svelte[0].key.includes(":5") && svelte[0].text.startsWith("src/A.svelte:5"))
     assert.equal(readTypes("src/a.ts(3,1): error TS2304: Cannot find name 'b'.")[0].text, "src/a.ts:3 error TS2304: Cannot find name 'b'.")
     assert.deepEqual(
