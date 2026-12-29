@@ -12,6 +12,7 @@
     import Loader from "../main/Loader.svelte"
     import { canAddToService } from "../service/openService"
     import Center from "../system/Center.svelte"
+    import BibleRow from "./BibleRow.svelte"
     import { addVersesToService, clearSelection, getSelectionName, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
     import VerseList from "./VerseList.svelte"
 
@@ -92,6 +93,8 @@
     {#if !$openBibleId}
         <EmptyDrawer title="scripture.empty" tip="scripture.empty_tip" button="scripture.add_bible" disabled={getAccess("scripture").global === "read"} on:click={() => activePopup.set("import_scripture")} />
     {:else}
+        <BibleRow />
+
         <div class="columns">
             {#if books.length}
                 <div class="books" bind:this={booksElem}>
@@ -149,6 +152,7 @@
 
 <style>
     .page {
+        position: relative;
         display: flex;
         flex-direction: column;
         height: 100%;

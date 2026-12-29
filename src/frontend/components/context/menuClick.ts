@@ -301,6 +301,8 @@ const clickActions = {
         else if (obj.contextElem?.classList?.contains("#project_template")) activeRename.set("project_" + id)
         else if (obj.contextElem?.classList?.contains("#video_subtitle")) activeRename.set("subtitle_" + id)
         else if (obj.contextElem?.classList?.contains("#video_marker")) activeRename.set("marker_" + id)
+        // the Bibles are also listed on the Bible page, where no drawer tab is theirs
+        else if (id === "category_scripture") activeRename.set("category_scripture_" + data)
         else if (id?.includes("category")) activeRename.set("category_" + get(activeDrawerTab) + "_" + data)
         else console.error("Missing rename", obj)
     },
