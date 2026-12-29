@@ -6,6 +6,7 @@ nobody reads along, and the script runs all checks and makes the commit after yo
 - Everything you need is in this text: the decisions, your step and the code it changes. Do not open again what is printed here. Look
   up only what is missing, with `grep -n` or a part of a file, several in one call.
 - If your step has sketches, open them first, once. The screen must match them: words, order, sizes, spacing, which button is filled.
+  When the text of the step does not agree with a sketch, the owner's own words win, then the sketch. Build that, and say so at the end.
 - Write the whole step in few, large calls: new files with Write, and all changes to a file at once. Change only the files of your
   step. If another file must change too, change it and say why at the end.
 - Use the controls, icons, theme colors and words that the app already has. Look for an existing helper before you write one. Match the

@@ -195,10 +195,17 @@ function commit(message) {
     return true
 }
 
+/** A step that is finished, or that a session has worked on: its prompt was written when the code was still as in the plan. */
+function hasBegun({ number }) {
+    if (state.steps[number]) return true
+    const session = state.sessions.find((found) => found.id === `step-${number}`)
+    return !!session && existsSync(join(out, `${session.id}.md`)) && !!(session.sessionId || git(state.tree, "status", "--porcelain"))
+}
+
 async function buildStep(plan, step) {
     const session = getSession(`step-${step.number}`, `Step ${step.number}: ${step.name}`, step)
     const promptFile = join(out, `${session.id}.md`)
-    if (!existsSync(promptFile) || !session.sessionId) {
+    if (!hasBegun(step)) {
         const [rules, agents] = [join(HERE, "builder.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
         writeFileSync(promptFile, builderText(plan, step, { folder, repo: state.tree, rules, agents }))
     }
@@ -296,7 +303,12 @@ async function main() {
     // the plan is read again before each step: the owner can change what is not built yet
     for (let step; (step = readPlan().steps.find((next) => !next.done && !state.steps[next.number] && (!value("--only") || next.number === value("--only"))));) {
         plan = readPlan()
-        const problems = planProblems(plan, folder, state.tree)
+        const problems = planProblems(
+            plan,
+            folder,
+            state.tree,
+            plan.steps.filter(hasBegun).map((begun) => begun.number)
+        )
         if (problems.length) throw new Stop("plan", `The plan has gaps:\n- ${problems.join("\n- ")}`)
         await buildStep(plan, step)
     }

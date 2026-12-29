@@ -42,8 +42,11 @@ export function parsePlan(text) {
     return { title: head.title || "", branch: head.branch || "", owner: parts["Owner"] || "", rules: parts["Rules"] || "", rows, steps }
 }
 
-/** Everything that would make a session guess. `repo` is null when the code cannot be checked. */
-export function planProblems(plan, folder, repo) {
+/**
+ * Everything that would make a session guess. `repo` is null when the code cannot be checked.
+ * The code of steps that have `begun` is not looked up again: they can have moved or deleted it.
+ */
+export function planProblems(plan, folder, repo, begun = []) {
     const problems = []
     const need = (ok, text) => ok || problems.push(text)
 
@@ -75,7 +78,7 @@ export function planProblems(plan, folder, repo) {
         need(step.commit, `${at}: commit message is missing`)
         need(step.files.length, `${at}: files is empty`)
         need(step.task.length > 40, `${at}: says nothing about what to do`)
-        if (!repo) continue
+        if (!repo || begun.includes(step.number)) continue
         let size = 0
         for (const spec of step.code) {
             try {

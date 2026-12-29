@@ -1,9 +1,11 @@
 // node --test .claude/skills/start-build/start-build.test.mjs
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { fileURLToPath } from "node:url"
 import { newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
 import { builderText, checkerText, findPart, findWorktree, parsePlan, parseReport, planProblems, readCode, reportProblems } from "./plan.mjs"
 
@@ -99,6 +101,50 @@ test("each gap in a plan is named", () => {
     assert.match(gaps("branch: feat/a-window", "branch: main"), /branch/)
     assert.match(gaps('"make it simple"', "TODO"), /still open in the plan: TODO/)
     assert.match(gaps(/## Owner[\s\S]*?## Rules/, "## Rules"), /## Owner is empty/)
+})
+
+/** Runs the real script in a small repository, with a program that only plays `claude`. */
+test("a step that deleted its own code goes on, after a question and after a stop", { timeout: 60000 }, () => {
+    const home = mkdtempSync(join(tmpdir(), "start-build-home-"))
+    const [repo, folder, bin] = ["repo", "plan", "bin"].map((name) => join(home, name))
+    const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" }
+    const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { env, encoding: "utf8" })
+    for (const path of [repo, folder, bin, join(repo, "node_modules")]) mkdirSync(path, { recursive: true })
+    writeFileSync(join(repo, "a.ts"), CODE)
+    for (const [name, text] of Object.entries({ "AGENTS.md": "# Guide", "package-lock.json": "{}", ".gitignore": "node_modules\n.claude/worktrees\n" })) writeFileSync(join(repo, name), text)
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-qm", "first")
+    writeFileSync(join(folder, "1.png"), "")
+    writeFileSync(join(folder, "plan.md"), PLAN)
+
+    const run = (reply, ...args) => {
+        writeFileSync(join(bin, "claude"), `#!/bin/bash\nrm -f a.ts\nprintf '%s\\n' "$2" >> "${home}/asked"\n${reply}\n`, { mode: 0o755 })
+        return spawnSync("node", [fileURLToPath(new URL("./build.mjs", import.meta.url)), folder, "--repo", repo, "--no-push", ...args], { env, encoding: "utf8" })
+    }
+    const says = (result) => `echo '${JSON.stringify({ session_id: "s1", subtype: "success", total_cost_usd: 0, result })}'`
+
+    const stopped = run("exit 1") // deleted the file, and ended before it said anything
+    assert.equal(stopped.status, 4, stopped.stdout + stopped.stderr)
+    const prompt = readFileSync(join(folder, "build/step-1.md"), "utf8")
+    assert.match(prompt, /export function second/)
+
+    const asked = run(says("QUESTION\nBlue or red?"))
+    assert.equal(asked.status, 2, asked.stdout + asked.stderr)
+    const answered = run(says("QUESTION\nAnd how big?"), "--answer", "Blue")
+    assert.equal(answered.status, 2, answered.stdout + answered.stderr)
+    assert.match(answered.stdout, /And how big/)
+    assert.match(readFileSync(join(home, "asked"), "utf8"), /stopped halfway[\s\S]*The owner's answer: Blue/)
+    assert.equal(readFileSync(join(folder, "build/step-1.md"), "utf8"), prompt)
+    rmSync(home, { recursive: true, force: true })
+})
+
+test("the code of a step that has begun is not looked up again", () => {
+    const folder = makeRepo()
+    const plan = parsePlan(PLAN)
+    rmSync(join(folder, "a.ts"))
+    assert.match(planProblems(plan, folder, folder).join(), /there is no a\.ts/)
+    assert.deepEqual(planProblems(plan, folder, folder, ["1"]), [])
 })
 
 test("the template is read as a plan", () => {
