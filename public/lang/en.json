@@ -1790,7 +1790,17 @@
         "show_one": "Show $1",
         "show_selected": "Show $1 selected verses",
         "screen": "Screen $1 of $2",
-        "then": "Then"
+        "then": "Then",
+        "search_placeholder": "Type John 3 16, or words from the verse",
+        "search_verses": "Verses",
+        "search_books": "Books",
+        "search_words": "Verses with these words ($1)",
+        "verse_count": "$1 verses",
+        "enter_opens": "opens and selects them",
+        "enter_shows": "shows them on the screen",
+        "nothing_found": "Nothing found. Try other words, or a book and chapter like John 3.",
+        "no_chapter": "$1 has no chapter $2.",
+        "no_verse": "$1 has no verse $2."
     },
     "scripture": {
         "collections": "Collections",
