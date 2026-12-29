@@ -18,7 +18,8 @@
     <MediaGrid items={colors} {columns} let:item>
         {#if item}
             <SelectElem id="background_color" class="context #color_card" data={{ color: item.color }} draggable fill>
-                <Card resolution={{ width: 16, height: 9 }} width={100} label={translateText(item.name, $dictionary)} on:click={(e) => selectClicked(e, "background_color", { color: item.color })}>
+                <!-- lower than a picture, so more colors are in view -->
+                <Card resolution={{ width: 12, height: 5 }} width={100} label={translateText(item.name, $dictionary)} on:click={(e) => selectClicked(e, "background_color", { color: item.color })}>
                     {#if item.color}
                         <div class="color" style="background-color: {item.color};" />
                     {:else}
