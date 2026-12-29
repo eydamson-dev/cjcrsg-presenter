@@ -77,6 +77,11 @@ describe("searching", () => {
         expect(books.results[0]).toEqual({ refs: [{ book: 43, chapter: 3, verse: 1 }], name: "John 3", text: "There was a man of the Pharisees named Nicodemus" })
     })
 
+    it("takes John for the short name jo, and not a book before it", async () => {
+        expect(names((await groups("jo 3 16"))[0])).toEqual(["John 3:16"])
+        expect(names((await groups("jo 3"))[0])?.slice(0, 2)).toEqual(["John 3", "Job 3"])
+    })
+
     it("gives a range as one result", async () => {
         const result = await groups("John 3:16-20")
         expect(result).toHaveLength(1)

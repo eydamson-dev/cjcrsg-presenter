@@ -18,6 +18,7 @@ import { getKey } from "../../../values/keys"
 import { customActionActivation } from "../../actions/actions"
 import { getShortName } from "../../bible/bibles"
 import type { LiveVerses, ScriptureReference } from "../../bible/verseList"
+import { areVersesOnOwnLines, getNumberStyle } from "../../bible/verseStyle"
 import { getItemText } from "../../edit/scripts/textStyle"
 import { clone, removeDuplicates } from "../../helpers/array"
 import { history } from "../../helpers/history"
@@ -737,11 +738,11 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
 
             if (isSameVersePart) {
                 if (currentLineLength > 0) currentLineLength += 1
-            } else if (!isConsecutive) {
-                lines += 2 // spacer for non-consecutive verses (e.g. "<br><br>")
-                currentLineLength = 0
             } else if (versesOnIndividualLines) {
                 lines += 1
+                currentLineLength = 0
+            } else if (!isConsecutive) {
+                lines += 2 // spacer for non-consecutive verses (e.g. "<br><br>")
                 currentLineLength = 0
             } else {
                 if (currentLineLength > 0) currentLineLength += 1
@@ -768,7 +769,7 @@ function estimateLinesForVerses(verses: { text: string; verseId: string }[], cha
 export function groupVersesSmartly(allVersesInOrder: { chapter: number | string; verse: number | string }[], biblesContent: BibleContent[]): { chapter: number | string; verse: number | string }[][] {
     const templateId = getScriptureTemplateId()
     const { charsPerLine, linesCount } = getSmartSplitDimensionsFromTemplate(templateId)
-    const versesOnIndividualLines = get(scriptureSettings).versesOnIndividualLines
+    const versesOnIndividualLines = areVersesOnOwnLines(get(scriptureSettings))
 
     const groups: { chapter: number | string; verse: number | string }[][] = []
     let currentGroup: { chapter: number | string; verse: number | string }[] = []
@@ -900,7 +901,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
     const splittedSlidesContent = onlyOne ? [biblesContent] : splitContent(biblesContent, perSlide)
 
     let verseNumbers = get(scriptureSettings).verseNumbers
-    const versesOnIndividualLines = get(scriptureSettings).versesOnIndividualLines
+    const versesOnIndividualLines = areVersesOnOwnLines(get(scriptureSettings))
 
     // hide verse number if just one verse selected and a reference is showing the verse
     const hasVerseReference = slideStrings.some((s) => /\{scripture1?_(reference|verse)/.test(s))
@@ -923,7 +924,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
                 line.text?.forEach((textObj) => {
                     for (let i = 0; i <= 4; i++) {
                         const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = textObj.style || ""
+                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = getNumberStyle(textObj.style)
                     }
                     if (textObj.value?.includes("{scripture_red_jesus}")) {
                         const textStyle = textObj.style || ""
@@ -1164,7 +1165,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
 
                                 // Verse number
                                 if (verseNumbers && verse.number) {
-                                    const size = verseNumberSize * (i === 0 ? 1.2 : 1)
+                                    const size = verseNumberSize * 1.2
                                     const numberStyle = `;${verseNumberStyles[bibleIndex + 1] || verseNumberStyles[0] || verseNumberStyle}font-size: ${size}px;margin-right: 0.3em;`
                                     newLineText.push({
                                         ...keyTextObj,
@@ -1287,7 +1288,7 @@ export function getScriptureSlides({ biblesContent, selectedChapters, selectedVe
 
             let lineIndex = 0
             // verses on individual lines
-            if (get(scriptureSettings).versesOnIndividualLines) {
+            if (areVersesOnOwnLines(get(scriptureSettings))) {
                 lineIndex = verseLine
                 verseLine++
                 if (!slideArr.lines[lineIndex]) slideArr.lines[lineIndex] = { text: [], align: alignStyle }
@@ -1847,10 +1848,10 @@ function getVerseSeparator(verse: { verseId: string }, nextVerse: { verseId: str
 
     if (isSameVersePart) {
         return " "
-    } else if (!isConsecutive) {
-        return "\n\n"
+    } else if (versesOnIndividualLines) {
+        return "\n"
     } else {
-        return versesOnIndividualLines ? "\n" : " "
+        return isConsecutive ? " " : "\n\n"
     }
 }
 

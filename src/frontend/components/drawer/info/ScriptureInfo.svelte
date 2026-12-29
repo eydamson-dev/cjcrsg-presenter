@@ -20,6 +20,7 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import { areVersesOnOwnLines } from "../../bible/verseStyle"
     import Media from "../../output/layers/Media.svelte"
     import { canAddToService } from "../../service/openService"
     import Textbox from "../../slide/Textbox.svelte"
@@ -232,7 +233,7 @@
                 <MaterialNumberInput label="edit.size (%)" value={$scriptureSettings.numberSize || 50} defaultValue={50} on:change={(e) => update("numberSize", e.detail)} /> -->
 
             <!-- {#if $scriptureSettings.versesOnIndividualLines || sorted.length > 1} -->
-            <MaterialToggleSwitch label="scripture.verses_on_individual_lines" checked={$scriptureSettings.versesOnIndividualLines} defaultValue={false} on:change={(e) => update("versesOnIndividualLines", e.detail)} />
+            <MaterialToggleSwitch label="scripture.verses_on_individual_lines" checked={areVersesOnOwnLines($scriptureSettings)} defaultValue={true} on:change={(e) => update("versesOnIndividualLines", e.detail)} />
             <!-- {/if} -->
 
             <!-- Long verses -->

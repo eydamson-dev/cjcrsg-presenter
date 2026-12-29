@@ -62,6 +62,16 @@ Add a line here when a change people can see is merged.
 - One choice gives all scripture the same background: new ones and those in the open service. ([#19])
 - A click in the Media tab only selects. The play button shows it on the screen. ([#19])
 
+## Bible
+
+- The Bible has a page of its own at the top, with whole verses to read. ([#20])
+- Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
+- Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
+- Next and Back go on to the verse after or before, also into the next chapter. ([#20])
+
+![The Bible page](features/bible.png)
+
 ## Search
 
 - One search field that is always open. ([#8])
@@ -104,3 +114,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#14]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/14
 [#15]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/15
 [#19]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/19
+[#20]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/20

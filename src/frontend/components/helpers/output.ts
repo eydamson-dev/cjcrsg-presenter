@@ -59,6 +59,7 @@ import { checkOptimizedMode } from "../../utils/startup"
 import { TemplateHelper } from "../../utils/templates"
 import { customActionActivation, runAction } from "../actions/actions"
 import type { API_camera, API_screen, API_stage_output_layout } from "../actions/api"
+import { getNumberStyle } from "../bible/verseStyle"
 import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
@@ -1608,7 +1609,7 @@ function replaceScriptureValues(items: Item[], templateItems: Item[], customDyna
                 line.text?.forEach((textObj) => {
                     for (let i = 0; i <= 4; i++) {
                         const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = textObj.style || ""
+                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = getNumberStyle(textObj.style)
                     }
                     if (textObj.value?.includes("{scripture_text}")) {
                         const textStyle = textObj.style || ""
@@ -1660,7 +1661,7 @@ function replaceScriptureValues(items: Item[], templateItems: Item[], customDyna
 
                                 value.forEach(([number, verseText], index) => {
                                     if (number && number !== "0") {
-                                        const size = verseNumberSize * (i === 0 ? 1.2 : 1)
+                                        const size = verseNumberSize * 1.2
                                         const numberStyle = `;${verseNumberStyles[bibleIndex] || verseNumberStyles[0] || verseNumberStyle}font-size: ${size}px;margin-right: 0.3em;`
                                         newTexts.push({ value: number, style: style + numberStyle, customType: "disableTemplate" })
                                     }

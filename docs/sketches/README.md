@@ -128,6 +128,20 @@ Sketches: [29](29-background-song-drag.png) and [30](30-background-song-right-cl
 - While the Media tab is open, the text tools of a presentation fold to their tabs. The "Add" buttons stay.
 - A click in the Media tab only selects, for everything in it. The play button on the card shows it on the screen. (Not in the sketches.)
 
+## The Bible page (accepted 2026-12-30)
+
+Sketches: [35](35-bible-page-starred-bibles.png) (the page and the Bibles, A was chosen, not B), [36](36-bible-verse-range.png) (John 3:16-20),
+[37](37-bible-many-verses.png) (verses picked with Ctrl), [38](38-bible-one-search.png) (one search). In 37 and 38 the row of Bibles is an old idea.
+
+- "Bible" is a page at the top, between Present and Stage. There is no Scripture tab at the bottom.
+- The Bibles with a star are in a row, with short names. "All Bibles" has the rest, by language, with "Add a Bible" and "Show two together".
+- A click in the middle selects a verse and never changes the screen. The right side, or Ctrl + Enter, shows it.
+- One search: a place ("John 3 16", also "jhon 3") or words from the verse.
+- Several verses are on one screen, each on its own line. When the letters would be too small, they are split and Next shows the rest.
+
+Chosen by Claude, not by the owner: the smallest letters are three quarters of the size in the template (60 of 80), one long verse
+stays whole, and Next and Back go through the verses only while the Bible page is open.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.

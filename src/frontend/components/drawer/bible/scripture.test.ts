@@ -107,14 +107,14 @@ describe("playScripture", () => {
 
         const [type, slide] = mocks.setOutput.mock.calls[0]
         expect(type).toBe("slide")
-        expect(textOf(slide.tempItems)).toEqual(["K-3:7\n\nK-3:14\n\nK-3:16", "R-3:8\n\nR-3:15\n\nR-3:17", "John 3,7, 14, 16 7, 14, 16"])
+        expect(textOf(slide.tempItems)).toEqual(["K-3:7\nK-3:14\nK-3:16", "R-3:8\nR-3:15\nR-3:17", "John 3,7, 14, 16 7, 14, 16"])
         expect(textOf(slide.nextSlides[0]).slice(0, 2)).toEqual(["K-4:1", "R-4:1"])
         expect(slide).toMatchObject({ id: "temp", categoryId: "both", translations: 2, scripture: { bible: "both", index: 0 } })
         expect(get(scriptureHistory)).toMatchObject([{ tabId: "both", text: "K-3:7" }])
         expect([get(activeScripture), get(drawerTabsData)]).toEqual(before)
     })
     it("shows the selected verses like before", async () => {
-        scriptureSettings.set({})
+        scriptureSettings.set({ versesOnIndividualLines: false })
         expect(await playScripture()).toBe(true)
         const slide = mocks.setOutput.mock.calls[0][1]
         expect(textOf(slide.tempItems)[0]).toBe("K-3:1 K-3:2")

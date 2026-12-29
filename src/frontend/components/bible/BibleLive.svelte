@@ -151,7 +151,7 @@
             {#if $bibleSide === "verses"}
                 <span class="title" data-title={title}>{title}</span>
                 <span class="hint">
-                    {#if live && live.screens.length > 1}
+                    {#if live && live.screens.length > 1 && rows.some((row) => !row.heading && row.isLive)}
                         <T id="bible.screen" replace={[String(live.index + 1), String(live.screens.length)]} />
                     {:else}
                         <T id="bible.click_verse" />

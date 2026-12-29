@@ -206,7 +206,9 @@ function getBooks(bible: BibleInstance, names: string[]): Book[] {
 
     return data.map((book: any, i: number) => {
         const number = Number(book.number)
-        const common = data.length === 66 ? COMMON_ABBREVIATIONS[number] || [] : []
+        const common = data.length === 66 ? [...(COMMON_ABBREVIATIONS[number] || [])] : []
+        // "jo 3 16" is John for most people, not Joshua, Job or Joel. In Spanish it is not "Juan"
+        if (number === 43 && /^jo/i.test(names[i] || book.name)) common.push("jo")
         return {
             number: book.number,
             id: String(book.id || ""),
