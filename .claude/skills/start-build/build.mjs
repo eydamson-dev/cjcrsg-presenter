@@ -274,14 +274,17 @@ async function look(plan, rows) {
 }
 
 function publish(plan) {
+    // without --repo, gh takes the project that this one is a fork of
+    const address = git(state.tree, "remote", "get-url", "origin")
+    const repo = ["--repo", address.replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")]
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""
     const found = report.split("\n").filter((line) => /^- (fixed|open|choose|differs|not checked):/.test(line)) // pictures stay on this computer
     const rows = parseReport(report).rows.map((row) => `- ${plan.rows.find((known) => known.id === row.id)?.what || row.id}: ${row.result}`)
     const body = join(out, "pull-request.md")
     writeFileSync(body, `${plan.owner}\n\n## Looked at in the app\n\n${rows.join("\n")}\n\n${found.join("\n")}\n`)
-    if (state.pr) return execFileSync("gh", ["pr", "edit", state.pr, "--body-file", body], { cwd: state.tree })
-    state.pr = execFileSync("gh", ["pr", "create", "--base", "main", "--head", state.branch, "--title", plan.steps.length === 1 ? plan.steps[0].commit : `feat: ${plan.title}`, "--body-file", body], { cwd: state.tree, encoding: "utf8" }).trim().split("\n").pop() // prettier-ignore
+    if (state.pr) return execFileSync("gh", ["pr", "edit", state.pr, "--body-file", body, ...repo], { cwd: state.tree })
+    state.pr = execFileSync("gh", ["pr", "create", "--base", "main", "--head", state.branch, "--title", plan.steps.length === 1 ? plan.steps[0].commit : `feat: ${plan.title}`, "--body-file", body, ...repo], { cwd: state.tree, encoding: "utf8" }).trim().split("\n").pop() // prettier-ignore
     save()
 }
 
