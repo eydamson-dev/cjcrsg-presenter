@@ -47,7 +47,8 @@ const ctrlKeys = {
     e: () => activePopup.set("export"),
     i: (e: KeyboardEvent) => (e.altKey ? importFromClipboard() : activePopup.set("import")),
     n: () => createNew(),
-    h: () => (get(activeDrawerTab) === "scripture" ? "" : activePopup.set("history")),
+    // the Bible has its own history
+    h: () => (get(activeDrawerTab) === "scripture" || get(activePage) === "bible" ? "" : activePopup.set("history")),
     m: () =>
         audioChannelsData.update((a) => {
             const main = a.main || {}

@@ -271,7 +271,10 @@
     /** The words or slides are beside the outputs, and not below them. */
     export let isColumn = false
     export let canSwitchLayout = false
-    $: mainHeight = isPresenting ? (isColumn ? panelHeight : getMaxPictureHeight(panelHeight)) : 0
+    // on the Bible page the picture is always above the buttons, so Back, Next and Clear stay in one row
+    const SMALL_PICTURE = 120
+    $: pictureHeight = $activePage === "bible" ? Math.max(SMALL_PICTURE, getMaxPictureHeight(panelHeight)) : getMaxPictureHeight(panelHeight)
+    $: mainHeight = isPresenting ? (isColumn ? panelHeight : pictureHeight) : 0
     $: isLarge = mainHeight > 0
     $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 

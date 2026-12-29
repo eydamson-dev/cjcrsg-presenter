@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activeProject, activeShow, cachedShowsData, outLocked, outputCache, outputs, outputSlideCache, playingAudio, playingMetronome, projects } from "../../stores"
+    import { activePage, activeProject, activeScripture, activeShow, cachedShowsData, outLocked, outputCache, outputs, outputSlideCache, playingAudio, playingMetronome, projects } from "../../stores"
+    import { getLiveVerses } from "../bible/showVerses"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
     import T from "../helpers/T.svelte"
@@ -11,10 +12,15 @@
 
     $: outputIds = getActiveOutputs($outputs, true, true, true)
 
+    // on the Bible page they go through the verses, and not through the open song
+    $: isBible = $activePage === "bible"
+    $: liveVerses = getLiveVerses($outputs)
+    $: hasSelectedVerses = !!$activeScripture.reference?.verses.some((a) => a.length)
+
     $: hasNextItem = ($activeShow?.index ?? -1) + 1 < ($projects[$activeProject || ""]?.shows?.length || 0)
-    $: canGoNext = [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
+    $: canGoNext = isBible ? !!liveVerses || hasSelectedVerses : [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
     // without any slide on screen, "Back" would show the last one
-    $: canGoBack = outputIds.some((id) => $outputs[id]?.out?.slide || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
+    $: canGoBack = isBible ? !!liveVerses : outputIds.some((id) => $outputs[id]?.out?.slide || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
 
     $: isCleared = isOutCleared(null, $outputs) && !Object.values($playingAudio).some((a) => !a.isMic) && !$playingMetronome
     $: if (!isCleared) outputCache.set(null)

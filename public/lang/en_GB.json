@@ -1762,7 +1762,12 @@
         "new_testament": "New Testament",
         "no_service": "Open a service first",
         "not_added": "The verses could not be added. Try again.",
-        "try_again": "Try again"
+        "try_again": "Try again",
+        "click_verse": "Click a verse to show it",
+        "show_one": "Show $1",
+        "show_selected": "Show $1 selected verses",
+        "screen": "Screen $1 of $2",
+        "then": "Then"
     },
     "scripture": {
         "collections": "Collections",

@@ -13,6 +13,7 @@
     import { canAddToService } from "../service/openService"
     import Center from "../system/Center.svelte"
     import BibleRow from "./BibleRow.svelte"
+    import { bibleSide, toggleHistory } from "./liveVerses"
     import { addVersesToService, clearSelection, getSelectionName, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
     import VerseList from "./VerseList.svelte"
 
@@ -95,6 +96,12 @@
     {:else}
         <BibleRow />
 
+        <div class="find">
+            <MaterialButton style="padding: 8px 10px;" title="popup.history [Ctrl+H]" isActive={$bibleSide === "history"} on:click={toggleHistory}>
+                <Icon id="history" size={1.2} white />
+            </MaterialButton>
+        </div>
+
         <div class="columns">
             {#if books.length}
                 <div class="books" bind:this={booksElem}>
@@ -156,6 +163,14 @@
         display: flex;
         flex-direction: column;
         height: 100%;
+    }
+
+    .find {
+        display: flex;
+        justify-content: flex-end;
+        flex-shrink: 0;
+        padding: 4px 8px;
+        border-bottom: 2px solid var(--primary-lighter);
     }
 
     .columns {

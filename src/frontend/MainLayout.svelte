@@ -119,6 +119,8 @@
                     {:else}
                         <LivePanel />
                     {/if}
+                {:else if page === "bible"}
+                    <LazyLoad component={() => import("./components/bible/BibleLive.svelte")} show={page === "bible"} />
                 {:else if page === "show" && !$focusMode && isShownAtOnce($activeShow)}
                     <ShowItemPanel />
                 {:else if page === "show"}
