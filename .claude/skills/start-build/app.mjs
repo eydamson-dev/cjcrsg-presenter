@@ -62,6 +62,20 @@ function part(repo, name, command, args) {
  * Without `full` nothing is minified: that takes the longest and changes nothing you can see.
  */
 export async function build(repo, full = false) {
+    // two builds of one folder overwrite each other's files, and the result is a blank page
+    const lock = join(ROOT, `building-${createHash("sha1").update(repo).digest("hex").slice(0, 8)}`)
+    mkdirSync(ROOT, { recursive: true })
+    const isBuilding = () => existsSync(lock) && existsSync(`/proc/${readFileSync(lock, "utf8")}`)
+    while (isBuilding()) await wait(500)
+    writeFileSync(lock, String(process.pid))
+    try {
+        return await makeBuild(repo, full)
+    } finally {
+        rmSync(lock, { force: true })
+    }
+}
+
+async function makeBuild(repo, full) {
     const stage = join(ROOT, (full ? "full-" : "app-") + createHash("sha1").update(repo).digest("hex").slice(0, 8))
     const stamp = join(stage, "stamp.json")
     const change = lastChange(repo)
@@ -133,12 +147,15 @@ export async function start(repo, { empty = false } = {}) {
     throw new Error(`The app did not start:\n${readFileSync(join(ROOT, "log.txt"), "utf8").slice(-2500)}`)
 }
 
+/** The sandbox is two processes. The inner one takes the whole app with it, the outer one alone would leave it running. */
 export async function stop() {
     const state = running()
     if (!state) return false
-    process.kill(state.pid, "SIGTERM")
-    for (let i = 0; i < 15 && isAlive(state.pid); i++) await wait(200)
-    if (isAlive(state.pid)) process.kill(state.pid, "SIGKILL")
+    const inner = readFileSync(`/proc/${state.pid}/task/${state.pid}/children`, "utf8").trim().split(" ").filter(Boolean).map(Number)
+    for (const pid of inner) process.kill(pid, "SIGKILL")
+    const left = () => [...inner, state.pid].filter(isAlive)
+    for (let i = 0; i < 25 && left().length; i++) await wait(200)
+    for (const pid of left()) process.kill(pid, "SIGKILL")
     rmSync(RUNNING, { force: true })
     return true
 }
@@ -233,10 +250,10 @@ export async function appTest(repo) {
     // the test runs in a writable copy: it leaves pictures and results next to itself
     const app = join(folder, "app")
     execFileSync("cp", ["-a", "--reflink=auto", stage, app])
-    const env = { APP_TEST_ARGS: HIDDEN.join(" "), APP_TEST_TIMEOUT: "8000", ELECTRON_DISABLE_SANDBOX: "1" }
+    const env = { APP_TEST_ARGS: HIDDEN.join(" "), APP_TEST_TIMEOUT: "8000", ELECTRON_DISABLE_SANDBOX: "1", PLAYWRIGHT_BROWSERS_PATH: join(homedir(), ".cache/ms-playwright") }
     const args = [...sandbox(folder, app, env), "npx", "--no-install", "playwright", "test", "--config", "config/testing/playwright.config.ts"]
     return new Promise((done) => {
-        const child = spawn("bwrap", args)
+        const child = spawn("bwrap", args, { timeout: 180_000, killSignal: "SIGKILL" })
         let text = ""
         child.stdout.on("data", (data) => (text += data))
         child.stderr.on("data", (data) => (text += data))
