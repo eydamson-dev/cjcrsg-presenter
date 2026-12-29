@@ -219,7 +219,9 @@ test("Launch electron app", async () => {
             dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths: [filePath] })
         }, biblePath)
         await window.locator(".top").getByText("Bible", { exact: true }).click({ timeout: timeoutMs })
-        await window.getByText("Add a Bible", { exact: true }).click({ timeout: timeoutMs })
+        // the app comes with Bibles, so more are added from all of them
+        await window.getByText("All Bibles", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".allBibles").getByText("Add a Bible", { exact: true }).click({ timeout: timeoutMs })
         await window.locator(".popup").getByText("Local", { exact: true }).click({ timeout: timeoutMs })
         await window.locator(".popup").getByText("Import local file", { exact: true }).click({ timeout: timeoutMs })
         const biblePage = window.locator(".page.scripture")
@@ -234,7 +236,7 @@ test("Launch electron app", async () => {
         const liveVerse = window.locator(".panel .verse.isLive")
         await expect(liveVerse).toContainText("For God so loved the world", { timeout: 5 * timeoutMs })
         await biblePage.getByText("Add to service", { exact: true }).click({ timeout: timeoutMs })
-        const serviceScripture = window.locator("#projectArea").getByText("John 3:16")
+        const serviceScripture = window.locator("#projectArea").getByText("John 3,16")
         await expect(serviceScripture).toHaveCount(1, { timeout: 5 * timeoutMs })
 
         // In the service a song opens on the Present page, and a scripture on the Bible page
