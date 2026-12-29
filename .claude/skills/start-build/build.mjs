@@ -58,7 +58,7 @@ class Stop extends Error {
 
 function status() {
     const cost = (sessions) => sessions.reduce((sum, session) => sum + session.cost, 0)
-    const lines = state.sessions.map((s) => `- ${s.name} (${s.model}, ${s.effort}): $${s.cost.toFixed(2)}, ${Math.round(s.seconds / 60)} min${s.fixes ? `, sent back ${s.fixes} times` : ""}`)
+    const lines = state.sessions.filter((session) => session.cost).map((s) => `- ${s.name} (${s.model}, ${s.effort}): $${s.cost.toFixed(2)}, ${Math.round(s.seconds / 60)} min${s.fixes ? `, sent back ${s.fixes} times` : ""}`)
     const minutes = Math.round((state.seconds + (Date.now() - since) / 1000) / 60)
     return [...lines, `In all: $${cost(state.sessions).toFixed(2)}, ${minutes} min`, state.tree && `Code: ${state.tree} (${state.branch})`, state.pr && `Pull request: ${state.pr}`].filter(Boolean).join("\n")
 }
@@ -212,11 +212,10 @@ async function buildStep(plan, step) {
     save()
 }
 
-/** Who repairs what is found later: the session that knows the code best, or a new one when all steps were built in another way. */
-function lastBuilder(plan) {
-    const last = [...state.sessions].reverse().find((session) => session.id.startsWith("step-"))
-    if (last) return last
+/** Who repairs what is found later: a new, small session. To wake a builder again costs more, its whole conversation is sent once more. */
+function getRepairer(plan) {
     const session = getSession("step-repairs", "Repairs", { model: "sonnet", effort: "medium" })
+    if (session.sessionId) return session
     const [rules, agents] = [join(HERE, "builder.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
     const files = git(state.tree, "diff", "--name-only", state.base).split("\n")
     const step = { name: "Repairs", files, code: [], covers: [], task: `The work is finished, in the commits after ${state.base}. You get mistakes that were found in it.` }
@@ -246,7 +245,7 @@ async function look(plan, rows) {
     say(`${session.name}: ${rows.length} rows (${session.model}, ${session.effort})`)
     await begin(session, "Check the finished work.", promptFile)
 
-    const builder = lastBuilder(plan)
+    const repairer = getRepairer(plan)
     for (let round = 0; ; round++) {
         const found = existsSync(report) ? parseReport(readFileSync(report, "utf8")) : { rows: [], open: [], fixed: [] }
         const problems = existsSync(report) ? reportProblems(found, rows, out) : ["there is no report.md"]
@@ -260,14 +259,14 @@ async function look(plan, rows) {
             continue
         }
         say(`Sent back: ${found.open.length} mistakes`)
-        builder.fixes++
-        const builderFile = join(out, `${builder.id}.md`)
-        await ask(builder, `Somebody looked at the finished work in the real app and found this. Repair it, with a test where it is logic. End with DONE.\n\n- ${found.open.join("\n- ")}`, builderFile)
+        repairer.fixes++
+        const repairerFile = join(out, `${repairer.id}.md`)
+        await ask(repairer, `Somebody looked at the finished work in the real app and found this. Repair it, with a test where it is logic. End with DONE.\n\n- ${found.open.join("\n- ")}`, repairerFile)
         await start(state.tree)
         await ask(session, "The open mistakes were repaired, and the app runs again with fresh data. Look at each of them again, and at what the repair could have broken (`git diff`), in as few calls as you can. Do not start a new search for other mistakes. Then bring the report up to date: new pictures for the rows that changed.", promptFile)
     }
     await stop()
-    await checksPass(builder, join(out, `${builder.id}.md`)) // its session is smaller and cheaper than the one of the checker
+    await checksPass(repairer, join(out, `${repairer.id}.md`)) // its session is smaller and cheaper than the one of the checker
     commit("fix: what was found in the finished app")
     session.done = true
     state.checked.push(...rows.map((row) => row.id))
@@ -304,8 +303,8 @@ async function main() {
     if (rows.length) await look(plan, rows)
 
     if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
-        const last = lastBuilder(plan)
-        await checksPass(last, join(out, `${last.id}.md`), "--app")
+        const repairer = getRepairer(plan)
+        await checksPass(repairer, join(out, `${repairer.id}.md`), "--app")
         commit("fix: the app test")
         state.tested = git(state.tree, "rev-parse", "HEAD")
         save()
