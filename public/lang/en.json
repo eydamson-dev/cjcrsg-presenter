@@ -1810,6 +1810,8 @@
         "star_hint": "Bibles with a star stay in the row at the top.",
         "new_testament": "New Testament",
         "no_service": "Open a service first",
+        "without_service": "Without a service",
+        "notes_too_long": "This text is too long. Paste a smaller part of it.",
         "edit_slides": "Edit as slides",
         "not_added": "The verses could not be added. Try again.",
         "try_again": "Try again",

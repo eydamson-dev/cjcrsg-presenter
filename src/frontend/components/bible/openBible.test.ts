@@ -1,10 +1,10 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ load: vi.fn(), loadShows: vi.fn(), create: vi.fn(), toast: vi.fn(), canAdd: null as any }))
+const mocks = vi.hoisted(() => ({ load: vi.fn(), loadShows: vi.fn(), create: vi.fn(), toast: vi.fn(), canAdd: null as any, service: null as any }))
 vi.mock("../../stores", () => Object.fromEntries(["activePage", "activeScripture", "activeShow", "drawerTabsData", "scriptures", "showsCache"].map((id) => [id, writable({})])))
 vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => new Promise(() => {}) }))
-vi.mock("../service/openService", () => ({ canAddToService: (mocks.canAdd = writable(true)) }))
+vi.mock("../service/openService", () => ({ canAddToService: (mocks.canAdd = writable(true)), openService: (mocks.service = writable({ id: "sunday" })) }))
 vi.mock("../helpers/setShow", () => ({ loadShows: mocks.loadShows }))
 vi.mock("../helpers/historyHelpers", async () => {
     const { drawerTabsData } = (await import("../../stores")) as any
@@ -27,7 +27,7 @@ vi.mock("../drawer/bible/scripture", () => ({
 }))
 
 import * as stores from "../../stores"
-import { addVersesToService, clearSelection, getScriptureSource, getSelectionName, openBiblePage, openItemPage, openChapter, openedBible, selectChapter, selectVerses } from "./openBible"
+import { addPlacesToService, addVersesToService, clearSelection, getScriptureSource, getSelectionName, openBiblePage, openItemPage, openChapter, openedBible, selectChapter, selectVerses } from "./openBible"
 
 const { activePage, activeScripture, activeShow, drawerTabsData, scriptures, showsCache } = stores as any
 const reference = () => get<any>(activeScripture).reference
@@ -54,6 +54,7 @@ beforeEach(async () => {
     mocks.load.mockImplementation(async (id: string) => createBible(id === "joined"))
     mocks.create.mockResolvedValue(true)
     mocks.canAdd.set(true)
+    mocks.service.set({ id: "sunday" })
     activePage.set("show")
     scriptures.set({ kjv: {}, joined: {}, both: { collection: { versions: ["joined", "kjv"], previewIndex: 1 } } })
     drawerTabsData.set({ scripture: { activeSubTab: "kjv" } })
@@ -198,6 +199,65 @@ describe("opening the page and adding", () => {
         mocks.create.mockRejectedValue(new Error("no internet"))
         expect(await addVersesToService()).toBe(false)
         expect(mocks.toast).toHaveBeenCalledWith("bible.not_added")
+    })
+})
+
+describe("adding places", () => {
+    const luke = [9, 10].map((verse) => ({ book: 42, chapter: 4, verse }))
+    const john = [{ book: 43, chapter: 1, verse: 1 }]
+    let running = 0
+    let added: any[] = []
+
+    beforeEach(() => {
+        added = []
+        mocks.create.mockImplementation(async () => {
+            const own = reference()
+            expect(++running).toBe(1)
+            await new Promise((resolve) => setTimeout(resolve, 1))
+            running--
+            added.push(own)
+            return true
+        })
+    })
+
+    it("adds each as its own item, one after the other, and keeps the selection and the page", async () => {
+        selectVerses("16")
+        const adding = addPlacesToService([luke, [], john])
+        // chosen while it is adding
+        expect(reference().verses).toEqual([["16"]])
+        selectVerses("20")
+
+        expect(await adding).toBe(2)
+        expect(added).toEqual([
+            { book: 42, chapters: [4], verses: [[9, 10]] },
+            { book: 43, chapters: [1], verses: [[1]] }
+        ])
+        expect(reference().verses).toEqual([["20"]])
+        expect(get(activePage)).toBe("show")
+        expect(mocks.toast).not.toHaveBeenCalled()
+    })
+
+    it("needs a service, and is not started twice", async () => {
+        mocks.canAdd.set(false)
+        expect(await addPlacesToService([luke])).toBe(0)
+        expect(mocks.toast).toHaveBeenCalledWith("bible.no_service")
+
+        mocks.canAdd.set(true)
+        expect(await Promise.all([addPlacesToService([luke]), addPlacesToService([luke])])).toEqual([1, 0])
+    })
+
+    it("stops when another service is opened", async () => {
+        const adding = addPlacesToService([luke, john])
+        mocks.service.set({ id: "youth" })
+        expect(await adding).toBe(1)
+        expect(mocks.toast).toHaveBeenCalledWith("bible.not_added")
+    })
+
+    it("tells when it fails, and can be tried again", async () => {
+        mocks.create.mockRejectedValueOnce(new Error("no internet"))
+        expect(await addPlacesToService([luke, john])).toBe(0)
+        expect(mocks.toast).toHaveBeenCalledWith("bible.not_added")
+        expect(await addPlacesToService([luke])).toBe(1)
     })
 })
 

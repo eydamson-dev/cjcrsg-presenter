@@ -1,6 +1,6 @@
 import JsonBible from "json-bible"
 import { describe, expect, it, vi } from "vitest"
-import { findBooks, parsePlace, searchBible, toPlainText } from "./bibleSearch"
+import { findBooks, findPlaces, parsePlace, searchBible, toPlainText } from "./bibleSearch"
 
 const NAMES: { [key: number]: string } = { 1: "Genesis", 7: "Judges", 18: "Job", 29: "Joel", 32: "Jonah", 40: "Matthew", 43: "John", 60: "1 Peter", 62: "1 John", 63: "2 John", 65: "Jude" }
 const CHAPTERS: { [key: number]: number } = { 63: 1, 65: 1 }
@@ -23,7 +23,7 @@ async function createBible(names = NAMES) {
         }))
     }))
     // the library keeps what was searched for by the name
-    return JsonBible({ name: names[43], metadata: {}, books } as any)
+    return JsonBible({ name: names[43] || "Bible", metadata: {}, books } as any)
 }
 
 const searchBooks = Object.entries(NAMES).map(([number, name]) => ({ number: Number(number), names: [name], abbreviations: Number(number) === 40 ? ["mt"] : [] }))
@@ -158,4 +158,72 @@ describe("searching", () => {
 
 it("takes the notes and markers out of a verse", () => {
     expect(toPlainText("# Title # !{Jesus said:}! *{a note}* <i>Go</i>!<br/>Now")).toBe("Jesus said: Go! Now")
+})
+
+describe("the places of the AI", () => {
+    const place = (book: string, chapter = 3, from = 16, to = from, key = from) => ({ book, chapter, from, to, key, note: "", source: "" as const, part: 0 })
+    const places = async (bible: any, list: ReturnType<typeof place>[], options = {}) => (await findPlaces(bible, list, options)).map((a) => a.name)
+
+    it("have the words of the best verse, and keep their order", async () => {
+        const list = [place("John", 3, 15, 17, 16), place("Genesis", 1, 1)]
+        const found = await findPlaces(await createBible(), list)
+        expect(found.map((a) => [a.name, a.text])).toEqual([
+            ["John 3:15-17", "For God so loved the world"],
+            ["Genesis 1:1", "A son was born against all hope"]
+        ])
+        expect(found[0].refs).toEqual([15, 16, 17].map((verse) => ({ book: 43, chapter: 3, verse })))
+        expect(found[0].place).toBe(list[0])
+    })
+
+    it("are left out when they do not exist, or are there already", async () => {
+        const list = [place("John", 77), place("Hesitations"), place("Jhon"), place("John", 3, 80, 90), place("John"), place("John"), place("Luke")]
+        expect(await places(await createBible(), list)).toEqual(["John 3:16"])
+    })
+
+    it("keep the verses that exist, and have a text without the best one", async () => {
+        const [found] = await findPlaces(await createBible(), [place("John", 3, 35, 50, 45)])
+        expect(found.name).toBe("John 3:35-36")
+        expect(found.text).toContain("Verse 35")
+    })
+
+    it("know the other names of a book", async () => {
+        const bible = await createBible({ 19: "Psalms", 22: "Song of Solomon", 62: "1 John", 66: "Revelation" })
+        const list = ["Psalm", "Song of Songs", "First John", "I John", "1st John", "Revelations"].map((name, i) => place(name, 1, i + 1))
+        expect(await places(bible, list)).toEqual(["Psalms 1:1", "Song of Solomon 1:2", "1 John 1:3", "1 John 1:4", "1 John 1:5", "Revelation 1:6"])
+    })
+
+    it("have the names of a Spanish Bible, or the own ones", async () => {
+        const bible = await createBible({ 19: "Salmos", 43: "Juan", 62: "1 Juan" })
+        expect(await places(bible, [place("John"), place("1 John"), place("Psalms"), place("Juan", 4)], { divider: "," })).toEqual(["Juan 3,16", "1 Juan 3,16", "Salmos 3,16", "Juan 4,16"])
+        expect(await places(bible, [place("John")], { names: ["Salmos", "S. Juan"] })).toEqual(["S. Juan 3:16"])
+    })
+
+    // a Bible from the internet, or one with more books
+    it("are found with other numbers and string ids", async () => {
+        const create = (books: any[]) => {
+            const data = books.map((a) => ({ ...a, chapters: [{ number: "3", verses: [{ number: "15", endNumber: "16", text: "Two in one" }] }] }))
+            const getBook = async (number: any) => {
+                const book = data.find((a) => a.number === number)
+                return { data: book, getChapter: async () => ({ data: book.chapters[0] }) }
+            }
+            return { data: { books: data }, getBook }
+        }
+        const online = create([
+            { number: "1", id: "MAT", name: "Mateo" },
+            { number: "2", id: "JHN", name: "Juan" }
+        ])
+        const found = await findPlaces(online as any, [place("John"), place("Genesis"), place("Exodus")])
+        expect(found.map((a) => [a.name, a.text, a.refs])).toEqual([["Juan 3:15", "Two in one", [{ book: "2", chapter: 3, verse: 15 }]]])
+
+        const more = create([
+            { number: 19, name: "Esther" },
+            { number: 23, name: "Psalms" }
+        ])
+        expect(await places(more, [place("Psalm")])).toEqual(["Psalms 3:15"])
+    })
+
+    it("fail when the Bible can not be read", async () => {
+        const bible: any = { ...(await createBible()), getBook: () => Promise.reject(new Error("no internet")) }
+        await expect(findPlaces(bible, [place("John")])).rejects.toThrow("no internet")
+    })
 })

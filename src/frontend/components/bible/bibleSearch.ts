@@ -1,4 +1,6 @@
+import { getDefaultBooks } from "json-bible/lib/defaults"
 import type { BibleInstance } from "../drawer/bible/scripture"
+import type { Place as AiPlace } from "./chat/askBible"
 import { formatVerses, type VerseRef } from "./verseList"
 
 export type SearchBook = { number: number | string; names: string[]; abbreviations?: string[] }
@@ -8,6 +10,8 @@ export type PlacePart = { chapter: number; verse?: number; toVerse?: number; toC
 export type Place = { book: string; parts: PlacePart[] }
 
 export type Found = { refs: VerseRef[]; name: string; text: string }
+/** "place" is the one it was made from. */
+export type FoundPlace = Found & { place: AiPlace }
 export type SearchGroup = { type: "verses" | "books" | "words"; results: Found[]; total: number; isMore?: boolean }
 export type SearchAnswer = {
     groups: SearchGroup[]
@@ -49,7 +53,7 @@ const COMMON_ABBREVIATIONS: { [key: number]: string[] } = {
 
 // TEXT
 
-const normalize = (text: string) =>
+export const normalize = (text: string) =>
     text
         .toLowerCase()
         .normalize("NFD")
@@ -222,10 +226,11 @@ function getBooks(bible: BibleInstance, names: string[]): Book[] {
 /** The verses of a chapter, null if the book does not have it. */
 function createReader(bible: BibleInstance) {
     const books: { [key: string]: Promise<any> } = {}
+    const chapters: { [key: string]: Promise<any> } = {}
     return async (number: number | string, chapter: number): Promise<any[] | null> => {
         const book = await (books[number] ??= Promise.resolve(bible.getBook(number)))
         if (!book.data.chapters.some((a: any) => Number(a.number) === chapter)) return null
-        return (await book.getChapter(chapter)).data.verses
+        return (await (chapters[`${number}.${chapter}`] ??= Promise.resolve(book.getChapter(chapter)))).data.verses
     }
 }
 
@@ -377,4 +382,66 @@ export async function searchBible(bible: BibleInstance, text: string, options: S
     }
 
     return answer
+}
+
+// PLACES OF THE AI
+
+const { ids: BOOK_IDS, names: BOOK_NAMES } = getDefaultBooks()
+const OTHER_NAMES: { [key: number]: string[] } = {
+    19: ["Psalm"],
+    21: ["Qoheleth"],
+    22: ["Song of Songs", "Canticles", "Canticle of Canticles"],
+    44: ["Acts of the Apostles"],
+    66: ["Revelations", "Apocalypse"]
+}
+
+function toExactName(name: string) {
+    const numbers: { [key: string]: string } = { first: "1", second: "2", third: "3", i: "1", ii: "2", iii: "3" }
+    const own = splitName(name.trim().replace(/^(first|second|third|i{1,3})\s+/i, (_, number) => `${numbers[number.toLowerCase()]} `))
+    return own.rest ? `${own.number} ${own.rest}` : ""
+}
+
+const ENGLISH_NAMES = new Map(BOOK_NAMES.flatMap((name, i) => [name, ...(OTHER_NAMES[i + 1] || [])].map((a): [string, number] => [toExactName(a), i + 1])))
+
+/** Only the exact name: a book that does not exist should not become one that is close to it. */
+function findBook(books: Book[], name: string) {
+    const exact = toExactName(name)
+    if (!exact) return undefined
+
+    const number = ENGLISH_NAMES.get(exact)
+    const byName = () => books.find((book) => book.names.some((a) => toExactName(a) === exact))
+    if (!number) return byName()
+
+    // the numbers are other ones in a Bible with more or fewer books, so what is known about a book goes first
+    const getKnown = (book: Book) => BOOK_IDS.indexOf(book.id.toUpperCase() as any) + 1 || book.names.map((a) => ENGLISH_NAMES.get(toExactName(a))).find(Boolean)
+    return books.find((book) => getKnown(book) === number) || books.find((book) => Number(book.number) === number && !getKnown(book)) || byName()
+}
+
+/**
+ * The places that are in this Bible, in the same order, with its own words and book names. "text" is the verse that says it best.
+ * Throws when a Bible from the internet can not be read, so that is not taken for "nothing found".
+ */
+export async function findPlaces(bible: BibleInstance, places: AiPlace[], { names = [], divider = ":" }: Pick<SearchOptions, "names" | "divider"> = {}): Promise<FoundPlace[]> {
+    const books = getBooks(bible, names)
+    const read = createReader(bible)
+
+    const results = await Promise.all(
+        places.map(async (place): Promise<FoundPlace | null> => {
+            const book = findBook(books, place.book)
+            if (!book) return null
+
+            const { found } = await findVerses(read, book, [{ chapter: place.chapter, verse: place.from, toVerse: place.to }], divider)
+            if (!found) return null
+            const key = await findVerses(read, book, [{ chapter: place.chapter, verse: place.key }], divider)
+            return { ...found, text: key.found?.text || found.text, place }
+        })
+    )
+
+    const seen = new Set<string>()
+    return results.filter((a): a is FoundPlace => {
+        const id = JSON.stringify(a?.refs)
+        if (!a || seen.has(id)) return false
+        seen.add(id)
+        return true
+    })
 }

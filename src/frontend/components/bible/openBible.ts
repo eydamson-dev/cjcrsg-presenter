@@ -6,8 +6,8 @@ import { newToast, wait } from "../../utils/common"
 import { createScriptureShow, formatBibleText, getVerseIdParts, loadJsonBible, scriptureRangeSelect } from "../drawer/bible/scripture"
 import { setDrawerTabData } from "../helpers/historyHelpers"
 import { loadShows } from "../helpers/setShow"
-import { canAddToService } from "../service/openService"
-import { formatVerses, type ScriptureReference } from "./verseList"
+import { canAddToService, openService } from "../service/openService"
+import { formatVerses, type ScriptureReference, toReference, type VerseRef } from "./verseList"
 
 type BookNumber = number | string
 
@@ -306,4 +306,38 @@ export async function addVersesToService() {
 
     if (!isAdded) newToast("bible.not_added")
     return isAdded
+}
+
+/** Adds each of these to the open service as its own item, in this order. The selection and the page stay. Returns how many were added. */
+export async function addPlacesToService(list: VerseRef[][]) {
+    const references = list.map(toReference).filter((a): a is ScriptureReference => !!a)
+    if (isAdding || !references.length) return 0
+    if (!get(canAddToService)) {
+        newToast("bible.no_service")
+        return 0
+    }
+
+    isAdding = true
+    const serviceId = get(openService)?.id
+    let added = 0
+    try {
+        for (const reference of references) {
+            // the rest does not belong in another service that was opened meanwhile
+            if (get(openService)?.id !== serviceId) break
+
+            // the verses are read before the first wait, so what is selected meanwhile is not lost
+            const selection = get(activeScripture)
+            activeScripture.set({ id: get(openBibleId), reference })
+            const adding = createScriptureShow()
+            activeScripture.set(selection)
+
+            if (await adding) added++
+        }
+    } catch (err) {
+        console.error("Could not add the verses:", err)
+    }
+    isAdding = false
+
+    if (added < references.length) newToast("bible.not_added")
+    return added
 }
