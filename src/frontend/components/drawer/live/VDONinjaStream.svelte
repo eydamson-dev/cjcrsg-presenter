@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, getContext, onDestroy, onMount } from "svelte"
     import { vdoNinjaManager } from "../../../media/vdoNinjaManager"
     import { media, outputs } from "../../../stores"
     import { getCropState } from "../../helpers/cropping"
@@ -7,6 +7,7 @@
     import { findMatchingOut } from "../../helpers/output"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { MEDIA_TAB, selectClicked } from "../mediaCardActions"
 
     export let screen: { id: string; name: string }
     export let background = false
@@ -77,6 +78,14 @@
     $: computedStyle =
         style ||
         `${cropState.mediaCropGeometry}object-fit: ${cropState.cropHasValues ? (mediaStyle.fit === "cover" ? "cover" : "fill") : mediaStyle.fit || "contain"};filter: ${mediaStyle.filter};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+
+    const inMediaTab: boolean = !!getContext(MEDIA_TAB)
+    function click(e: MouseEvent) {
+        if (inMediaTab) selectClicked(e, "vdo", { id: screen.id, type: "vdo", name: screen.name })
+        else dispatch("click", e)
+    }
+    // the same as a click in a picker
+    const play = () => dispatch("click", new MouseEvent("click"))
 </script>
 
 {#if background}
@@ -86,7 +95,7 @@
         </video>
     </div>
 {:else}
-    <Card outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} on:click title={screen.name} label={screen.name} {loaded} icon="vdo" white {showPlayOnHover}>
+    <Card outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} class={inMediaTab ? "context #input_card" : ""} on:click={click} title={screen.name} label={screen.name} {loaded} icon="vdo" white showPlayOnHover={showPlayOnHover && !inMediaTab} play={inMediaTab ? play : null}>
         <SelectElem style="display: flex;width: 100%;height: 100%;" id="vdo" data={{ id: screen.id, type: "vdo", name: screen.name }} draggable>
             <video class="preview" bind:this={videoElem} autoplay playsinline muted style={computedStyle} on:loadeddata={() => (loaded = true)}>
                 <track kind="captions" />

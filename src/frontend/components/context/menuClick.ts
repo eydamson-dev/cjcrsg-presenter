@@ -119,6 +119,7 @@ import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
 import { isEditingSlides, presentScreen } from "../present/presentScreen"
+import { addToSlide, useAsBackground } from "../present/backgroundMenu"
 import { changeSongWords } from "../present/songActions"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
@@ -154,6 +155,13 @@ function moveSelected(obj: ObjData, kind: ItemKind) {
 }
 
 const clickActions = {
+    // background
+    background_song: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_slides: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_all_slides: (obj: ObjData) => useAsBackground(obj.contextElem, "all"),
+    background_scripture: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_template: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_add: (obj: ObjData) => addToSlide(obj.contextElem),
     // file
     save: () => save(),
     import_more: () => activePopup.set("import"),

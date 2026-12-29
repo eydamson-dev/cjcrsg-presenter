@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy } from "svelte"
+    import { createEventDispatcher, getContext, onDestroy } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import { type CameraData, CameraBinding, cameraManager } from "../../../media/cameraManager"
     import { media, os, outputs, special } from "../../../stores"
@@ -11,6 +11,7 @@
     import Button from "../../inputs/Button.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { MEDIA_TAB, selectClicked } from "../mediaCardActions"
 
     export let cam: CameraData
     export let item = false
@@ -72,10 +73,14 @@
     })
 
     let dispatch = createEventDispatcher()
+    const inMediaTab: boolean = !!getContext(MEDIA_TAB)
     function click(e) {
         if (iconClicked) return
-        dispatch("click", e)
+        if (inMediaTab) selectClicked(e, "camera", { id: cam.id, type: "camera", name: cam.name, cameraGroup: cam.group })
+        else dispatch("click", e)
     }
+    // the same as a click in a picker
+    const play = () => dispatch("click", new MouseEvent("click"))
 
     // ICON
 
@@ -148,7 +153,8 @@
         label={cam.name}
         icon="camera"
         white={!cam.id.includes("cam")}
-        {showPlayOnHover}
+        showPlayOnHover={showPlayOnHover && !inMediaTab}
+        play={inMediaTab ? play : null}
     >
         <SelectElem id="camera" data={{ id: cam.id, type: "camera", name: cam.name, cameraGroup: cam.group }} draggable>
             <!-- icons -->

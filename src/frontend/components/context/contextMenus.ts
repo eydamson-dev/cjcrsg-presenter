@@ -201,6 +201,13 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     type_default: { label: "example.default", icon: "autofill" },
     type_background: { label: "preview.backdrop", icon: "type_background" },
     type_foreground: { label: "preview.standalone", icon: "type_foreground" },
+    // BACKGROUND (Media tab, only when there is something to use it for)
+    background_song: { label: "context.background_song", icon: "image" },
+    background_slides: { label: "context.background_slide", icon: "image" },
+    background_all_slides: { label: "context.background_all_slides", icon: "image" },
+    background_scripture: { label: "context.background_scripture", icon: "image" },
+    background_template: { label: "context.background_template", icon: "image" },
+    background_add: { label: "context.background_add", icon: "add" },
     // LIVE
     startup_activate: { label: "actions.activate_on_startup", icon: "startup" },
     recording: { label: "actions.start_recording", icon: "record", iconColor: "#ff7a7a" },
@@ -330,6 +337,9 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     audio_button_playlist: ["GROUP_open", "remove", "SEPARATOR", "system_open"],
     // "addToFirstSlide"
     screen_card: ["recording"],
+    // the background entries are added to these
+    input_card: [],
+    color_card: [],
     camera_card: ["GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
     // actions
     actions: ["manage_action_tags", "action_tag_filter", "SEPARATOR", "action_history"],

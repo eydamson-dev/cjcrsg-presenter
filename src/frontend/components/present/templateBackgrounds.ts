@@ -47,7 +47,7 @@ export async function setScriptureBackground(source: BackgroundSource) {
     return true
 }
 
-function canChangeTemplate(templateId: string) {
+export function canChangeTemplate(templateId: string) {
     const template = get(templates)[templateId]
     const profile = getAccess("templates")
     return !!template && profile.global !== "read" && profile[template.category || ""] !== "read"

@@ -6,6 +6,7 @@
     import { closeContextMenu } from "../../utils/shortcuts"
     import { getEditItems } from "../edit/scripts/itemHelpers"
     import { hexToRgb } from "../helpers/color"
+    import { getBackgroundMenu } from "../present/backgroundMenu"
     import { presentScreen } from "../present/presentScreen"
     import ContextChild from "./ContextChild.svelte"
     import ContextItem from "./ContextItem.svelte"
@@ -60,6 +61,10 @@
         }
 
         activeMenu = [...(getContextMenu(id) || contextMenuLayouts.default)]
+        const backgroundItems = getBackgroundMenu(contextElem)
+        // a group has its own line above it
+        const separator = activeMenu.length && !activeMenu[0].startsWith("GROUP_") ? ["SEPARATOR"] : []
+        if (backgroundItems.length) activeMenu = [...backgroundItems, ...separator, ...activeMenu]
         // show "Copy ID" button if API is enabled
         if ($serverData?.companion?.enabled && id) {
             const baseId = id.slice(1).split("_readonly")[0].split("_default")[0]

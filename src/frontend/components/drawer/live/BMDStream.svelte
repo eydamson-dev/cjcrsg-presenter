@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, getContext, onDestroy, onMount } from "svelte"
     import { BLACKMAGIC } from "../../../../types/Channels"
     import { outputs } from "../../../stores"
     import { send } from "../../../utils/request"
@@ -7,6 +7,7 @@
     import { findMatchingOut } from "../../helpers/output"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { MEDIA_TAB, selectClicked } from "../mediaCardActions"
     import { StreamCanvasRenderer } from "./streamCanvas"
     import { StreamLayer } from "./streamLayer"
 
@@ -70,6 +71,14 @@
     })
 
     let loaded = false
+
+    const inMediaTab: boolean = !!getContext(MEDIA_TAB)
+    function click(e: MouseEvent) {
+        if (inMediaTab) selectClicked(e, "blackmagic", { id: screen.id, type: "blackmagic", name: screen.name })
+        else dispatch("click", e)
+    }
+    // the same as a click in a picker
+    const play = () => dispatch("click", new MouseEvent("click"))
 </script>
 
 {#if background}
@@ -77,7 +86,7 @@
     <!-- data-source: part of the page's content hash (MainOutput.svelte) -->
     <canvas bind:this={canvas} data-source={screen.id} style={composited ? `${style};visibility: hidden;` : style} />
 {:else}
-    <Card outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} on:click label={screen.name} {loaded} icon="blackmagic" white showPlayOnHover>
+    <Card outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} class={inMediaTab ? "context #input_card" : ""} on:click={click} label={screen.name} {loaded} icon="blackmagic" white showPlayOnHover={!inMediaTab} play={inMediaTab ? play : null}>
         <SelectElem style="display: flex;" id="blackmagic" data={{ id: screen.id, type: "blackmagic", name: screen.name }} draggable>
             <canvas bind:this={canvas} />
         </SelectElem>

@@ -187,6 +187,11 @@
         "not_a_link": "This is not a link. Copy the address from the top of your web browser."
     },
     "present": {
+        "no_background": "No background",
+        "color_dark_green": "Dark green",
+        "color_gold": "Gold",
+        "color_dark_red": "Dark red",
+        "color_light": "Light",
         "on_screen_now": "On screen now",
         "nothing_on_screen": "Nothing on screen",
         "on_screen": "On screen",
@@ -306,6 +311,18 @@
         "transition": "Remove transition"
     },
     "media": {
+        "colors": "Colors",
+        "select_tip": "Click to select. The play button shows it on the screen",
+        "picture_tip_song": "Drag a picture to the song, or right-click it, to use it as background",
+        "picture_tip_slide": "Drag a picture to add it to the slide. Right-click it to use it as background",
+        "picture_tip_template": "Drag a picture to the template, or right-click it, to use it as background",
+        "color_tip_song": "Drag a color to the song, or right-click it, to use it as background",
+        "color_tip_slide": "Drag a color to the slide, or right-click it, to use it as background",
+        "color_tip_template": "Drag a color to the template, or right-click it, to use it as background",
+        "item_tip_song": "Drag it to the song, or right-click it, to use it as background",
+        "item_tip_slide": "Drag it to add it to the slide. Right-click it to use it as background",
+        "item_tip_template": "Drag it to the template, or right-click it, to use it as background",
+        "player_tip_slide": "Right-click it to use it as background",
         "_loop": "Loop",
         "soft_loop": "Soft loop",
         "auto_next": "Auto play next",
@@ -717,6 +734,8 @@
         "question_delete": "Would you like to delete?"
     },
     "toast": {
+        "background_preparing": "Preparing the picture…",
+        "background_not_changed": "The background could not be changed. It may be locked.",
         "saving": "Saving...",
         "saved": "Saved",
         "autosize_disabled": "Auto size disabled",
@@ -1142,6 +1161,13 @@
         "margin": "Margin"
     },
     "context": {
+        "background_song": "Background for the whole song",
+        "background_slide": "Background for this slide",
+        "background_selected_slides": "Background for the $1 selected slides",
+        "background_all_slides": "Background for all slides",
+        "background_scripture": "Background for all scripture",
+        "background_template": "Background for this template",
+        "background_add": "Add to the slide",
         "to_dictionary": "Add to dictionary",
         "correct": "Replace with this word",
         "enabledTabs": "Toggle tabs",

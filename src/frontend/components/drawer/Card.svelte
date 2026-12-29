@@ -7,6 +7,7 @@
     import { getResolution } from "../helpers/output"
     import Loader from "../main/Loader.svelte"
     import Label from "./Label.svelte"
+    import PlayButton from "./PlayButton.svelte"
 
     export let loaded = true
     export let preview = false
@@ -23,6 +24,10 @@
     export let white = true
     export let showPlayOnHover = false
     export let showApplyOnHover = false
+    /** a button that shows it on the screen, and takes it off again while "active" */
+    export let play: null | (() => void) = null
+    export let besideAdd = false
+    export let playInset = 7
     export let checkered = false
     export let mode: "grid" | "list" | "lyrics" = "grid"
     export let resolution: Resolution = getResolution(null, { $outputs, $styles })
@@ -56,6 +61,9 @@
         </div>
         <Label {label} {count} {renameId} {title} {icon} {white} {color} {mode} />
     </div>
+    {#if play}
+        <PlayButton {active} {play} beside={besideAdd} inset={playInset} />
+    {/if}
 </div>
 
 <style>

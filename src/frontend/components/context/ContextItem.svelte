@@ -57,6 +57,7 @@
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
     import { presentScreen } from "../present/presentScreen"
+    import { getMenuSlideCount } from "../present/backgroundMenu"
     import { type ContextMenuItem, contextMenuItems } from "./contextMenus"
     import { menuClick } from "./menuClick"
 
@@ -446,6 +447,12 @@
         metadata_display: () => {
             const categoryId = $selected.data[0]
             enabled = !!$categories[categoryId]?.metadata
+        },
+
+        // Media tab
+        background_slides: () => {
+            const count = getMenuSlideCount()
+            if (count > 1) menu = { ...menu, label: translateText("context.background_selected_slides").replace("$1", count.toString()), translate: false }
         },
 
         // Media type

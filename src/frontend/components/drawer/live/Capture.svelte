@@ -1,11 +1,12 @@
 <script lang="ts">
-    import { onDestroy, onMount } from "svelte"
+    import { createEventDispatcher, getContext, onDestroy, onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
     import { outputs } from "../../../stores"
     import { findMatchingOut } from "../../helpers/output"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { MEDIA_TAB, selectClicked } from "../mediaCardActions"
 
     export let screen: { id: string; name: string }
     export let streams: MediaStream[]
@@ -85,6 +86,15 @@
                 retryTimeout = setTimeout(capture, 5000)
             })
     }
+
+    const dispatch = createEventDispatcher()
+    const inMediaTab: boolean = !!getContext(MEDIA_TAB)
+    function click(e: MouseEvent) {
+        if (inMediaTab) selectClicked(e, "screen", { id: screen.id, type: "screen", name: screen.name })
+        else dispatch("click", e)
+    }
+    // the same as a click in a picker
+    const play = () => dispatch("click", new MouseEvent("click"))
 </script>
 
 {#if background}
@@ -92,7 +102,7 @@
         <track kind="captions" />
     </video>
 {:else}
-    <Card mediaData={JSON.stringify(constraints)} class="context #screen_card" {loaded} outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} on:click title={screen.name} label={screen.name} icon={screen.id.includes("screen") ? "screen" : "window"} white={!screen.id.includes("screen")} showPlayOnHover>
+    <Card mediaData={JSON.stringify(constraints)} class="context #screen_card" {loaded} outlineColor={findMatchingOut(screen.id, $outputs)} active={findMatchingOut(screen.id, $outputs) !== null} on:click={click} title={screen.name} label={screen.name} icon={screen.id.includes("screen") ? "screen" : "window"} white={!screen.id.includes("screen")} showPlayOnHover={!inMediaTab} play={inMediaTab ? play : null}>
         <SelectElem style="display: flex;" id="screen" data={{ id: screen.id, type: "screen", name: screen.name }} draggable>
             <canvas bind:this={canvas} />
             {#if !loaded}

@@ -1,15 +1,23 @@
 <script lang="ts">
     import { debounce } from "@tanstack/pacer"
+    import { tick } from "svelte"
 
     export let items: any[] = []
+    /** what is chosen with the zoom, fewer are shown when the cards would be too small for their buttons */
     export let columns = 1
+
+    const MIN_CARD_WIDTH = 100
+    let width = 0
+    $: shownColumns = width ? Math.max(1, Math.min(columns, Math.floor(width / MIN_CARD_WIDTH))) : columns
 
     let cardHeight = 0
 
     let customCard: HTMLDivElement | undefined
     let ready = false
-    $: if (customCard && columns) initialize()
-    function initialize() {
+    $: if (customCard && shownColumns) initialize()
+    async function initialize() {
+        // measured after the card has its new width
+        await tick()
         if (!customCard) return
         cardHeight = customCard.offsetHeight
         ready = true
@@ -52,14 +60,14 @@
     let lastItemIndex = 0
 
     // update on ready, items changed, or columns changed
-    $: if (ready && items && columns) updateVisibleItems(true)
+    $: if (ready && items && shownColumns && cardHeight) updateVisibleItems(true)
     function updateVisibleItems(update = false) {
         let top = Math.max(0, scrollYPos - margin)
         let firstVerticalItemIndex = Math.floor(top / cardHeight)
         let lastVerticalItemIndex = firstVerticalItemIndex + verticalCardsVisible
 
-        let newFirst = firstVerticalItemIndex * columns
-        let newLast = lastVerticalItemIndex * columns + columns
+        let newFirst = firstVerticalItemIndex * shownColumns
+        let newLast = lastVerticalItemIndex * shownColumns + shownColumns
 
         if (update) {
             firstItemIndex = newFirst
@@ -74,7 +82,7 @@
                 lastItemIndex = items.length
                 return
             }
-            lastItemIndex = newLast - columns
+            lastItemIndex = newLast - shownColumns
 
             slowlyChange("last")
             return
@@ -87,7 +95,7 @@
                 firstItemIndex = 0
                 return
             }
-            firstItemIndex = newFirst + columns - 1
+            firstItemIndex = newFirst + shownColumns - 1
 
             slowlyChange("first")
             return
@@ -95,7 +103,7 @@
     }
 
     let animationFrame: number | null = null
-    function slowlyChange(type: "last" | "first", steps: number = columns - 1) {
+    function slowlyChange(type: "last" | "first", steps: number = shownColumns - 1) {
         if (steps < 1) return
 
         if (animationFrame) cancelAnimationFrame(animationFrame)
@@ -131,17 +139,17 @@
     }
 </script>
 
-<div class="grid" on:scroll={scroll} bind:clientHeight={viewHeight}>
+<div class="grid" on:scroll={scroll} bind:clientHeight={viewHeight} bind:clientWidth={width}>
     {#each items as item, i}
         {#if i === 0}
-            <div bind:this={customCard} class="card" style="width: {100 / columns}%;">
+            <div bind:this={customCard} class="card" style="width: {100 / shownColumns}%;">
                 <slot {item} />
             </div>
         {:else if i > lazyLoader || i < firstItemIndex || i > lastItemIndex}
-            <div style="width: {100 / columns}%;height: {cardHeight}px;"></div>
+            <div style="width: {100 / shownColumns}%;height: {cardHeight}px;"></div>
         {:else}
             <!-- WIP fade in -->
-            <div class="card" style="width: {100 / columns}%;">
+            <div class="card" style="width: {100 / shownColumns}%;">
                 <slot {item} />
             </div>
         {/if}

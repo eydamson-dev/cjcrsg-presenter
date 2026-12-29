@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activeEdit, activePopup, popupData, templates } from "../../../stores"
+    import { activeEdit, activePopup, popupData, selected, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import TemplateSlide from "../../drawer/pages/TemplateSlide.svelte"
     import T from "../../helpers/T.svelte"
@@ -84,7 +84,8 @@
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         <!--  && (!Slide.isDefault) -->
         {#if Slide}
-            <DropArea id="edit" file>
+            <!-- what comes from the Media tab is the background, timers and variables are added to the slide -->
+            <DropArea id={$selected.id === "global_timer" || $selected.id === "variable" ? "edit" : "background"} file>
                 <TemplateSlide bind:newStyles templateId={currentId} template={Slide} edit {width} {height} {zoom} bind:ratio />
             </DropArea>
         {:else}

@@ -18,6 +18,8 @@ import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScri
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
+import { getBackgroundSource } from "../present/backgroundSource"
+import { applyBackground } from "../present/backgroundTarget"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
@@ -522,8 +524,17 @@ export const dropActions = {
         })
     },
     overlays: ({ drag, drop }: Data) => dropActions.templates({ drag, drop }),
+    background: ({ drag }: Data) => {
+        applyBackground(getBackgroundSource(drag))
+    },
     edit: ({ drag }: Data) => {
         const isStage = get(activePage) === "stage"
+
+        // a color can only be a background, here of the open slide
+        if (drag.id === "background_color") {
+            if (!isStage) applyBackground(getBackgroundSource(drag), "open")
+            return
+        }
 
         if (drag.id === "media" || drag.id === "files") {
             drag.data.forEach((file) => {

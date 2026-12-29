@@ -11,7 +11,7 @@ import { addToPos } from "./mover"
 import { deselect } from "./select"
 import { getFileName } from "./media"
 
-export type DropAreas = "all_slides" | "slides" | "slide" | "edit" | "shows" | "project" | "projects" | "overlays" | "templates" | "scenes" | "navigation" | "audio_playlist" | "effects_library"
+export type DropAreas = "all_slides" | "slides" | "slide" | "edit" | "background" | "shows" | "project" | "projects" | "overlays" | "templates" | "scenes" | "navigation" | "audio_playlist" | "effects_library"
 
 const areas = {
     all_slides: ["template"],
@@ -22,7 +22,9 @@ const areas = {
     overlays: ["slide"],
     templates: ["slide"],
     scenes: ["overlay", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
-    edit: ["media", "player", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
+    edit: ["media", "player", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color"],
+    // used as the background of the song or template that is open
+    background: ["media", "player", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "files", "background_color"],
     effects_library: ["audio", "audio_effect", "media"]
     // media_drawer: ["file"],
 }
@@ -39,8 +41,8 @@ const areaChildren = {
 export function validateDrop(id: string, selectedId: SelectIds | null, children = false): boolean {
     if (selectedId === "player") {
         const isWebsite = get(playerVideos)[get(selected).data?.[0]]?.type === "website"
-        // global websites can only be dropped into project or edit (converted to a web item)
-        if (isWebsite && id !== "project" && id !== "edit") return false
+        // global websites can only be dropped into project or edit (converted to a web item), or be a background
+        if (isWebsite && id !== "project" && id !== "edit" && id !== "background") return false
         // non-website player items (youtube, vimeo) cannot be dropped into edit
         if (!isWebsite && id === "edit") return false
     }

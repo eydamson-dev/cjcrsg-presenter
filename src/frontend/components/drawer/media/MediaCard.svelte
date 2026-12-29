@@ -16,6 +16,7 @@
     import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { selectClicked } from "../mediaCardActions"
     import MediaLoader from "./MediaLoader.svelte"
 
     export let name: string
@@ -109,9 +110,14 @@
         // }, 200)
     }
 
-    let wait = false
+    // only selects, so nothing changes on the screen by accident
     function click(e: any) {
-        if (e.ctrlKey || e.metaKey || e.shiftKey || $outLocked || wait || iconClicked) return
+        if (!iconClicked) selectClicked(e, "media", { name, path, type, contentProvider })
+    }
+
+    let wait = false
+    function play() {
+        if ($outLocked || wait) return
 
         // don't hide again when double clicking
         wait = true
@@ -224,7 +230,8 @@
         title={contentProvider ? "" : path}
         icon={thumbnail ? icon : null}
         white={type === "image"}
-        showPlayOnHover
+        {play}
+        besideAdd={$canAddToService}
         checkered={$mediaOptions.mode === "grid" && mediaStyle.fit !== "blur" && !failed}
         on:mousedown={mousedown}
         on:click={click}

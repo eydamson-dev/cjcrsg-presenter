@@ -16,13 +16,14 @@ export function setBackground(showId: string, indexes: number[] | "all", source:
 /** The changed parts of the show. Null if nothing can be changed. */
 export function getBackgroundChanges(show: Show | undefined, indexes: number[] | "all", source: BackgroundSource): Pick<Show, "layouts" | "media" | "slides"> | null {
     const layoutId = show?.settings?.activeLayout || ""
-    if (!show?.layouts?.[layoutId] || show.locked || isReadOnly(show)) return null
+    if (!show?.layouts?.[layoutId] || !canChangeShow(show)) return null
 
     const unlocked = getUnlockedIndexes(show, layoutId, indexes)
     return unlocked.length ? changeBackgrounds(show, layoutId, unlocked, source) : null
 }
 
-function isReadOnly(show: Show) {
+/** Locked shows, and shows the profile can only read, stay as they are. */
+export function canChangeShow(show: Show) {
     const profile = getAccess("shows")
-    return profile.global === "read" || profile[show.category || ""] === "read"
+    return !show.locked && profile.global !== "read" && profile[show.category || ""] !== "read"
 }
