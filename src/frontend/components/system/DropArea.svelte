@@ -9,10 +9,55 @@
     export let selectChildren = false
     export let hoverTimeout = 500
     export let file = false
+    // with a title, a dashed box with these words is shown over the content (only used by the editors)
+    export let title = ""
+    export let subtitle = ""
+    export let boxStyle = ""
+    export let disabled = false
     let active = false
     let hover = false
 
-    $: active = validateDrop(id, $selected.id)
+    $: active = !disabled && validateDrop(id, $selected.id)
+
+    // THE BOX
+
+    // a card that is dragged, something else from this page (such as selected words), or a file from the computer
+    let cardDrag = false
+    let otherDrag = false
+    let fileDrag = false
+    $: showBox = !!title && ((cardDrag && active) || fileDrag)
+
+    function startDrag(e: DragEvent) {
+        cardDrag = e.target instanceof Element && !!e.target.closest(".selectElem")
+        otherDrag = !cardDrag
+        hover = active
+    }
+
+    function overFile(e: DragEvent) {
+        if (file && e.dataTransfer?.items[0]?.kind === "file") fileOver = true
+        // a drag from another program starts no "dragstart" here
+        if (title && !disabled && !cardDrag && !otherDrag && e.dataTransfer?.types.includes("Files")) fileDrag = validateDrop(id, "files")
+    }
+
+    function leftBox(e: DragEvent) {
+        if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) fileDrag = false
+    }
+
+    function drop(e: DragEvent) {
+        // words that are dragged inside of a text field stay a normal text drag
+        if (title && (otherDrag || (!cardDrag && !getFiles(e).length && !getUrls(e).length))) return
+
+        e.preventDefault()
+        resetDrag()
+        hover = false
+        if (!disabled) dropEvent(e)
+    }
+
+    function resetDrag() {
+        cardDrag = false
+        otherDrag = false
+        fileDrag = false
+    }
 
     let count = 0
     function enter() {
@@ -174,13 +219,16 @@
 
     function endDrag() {
         deselect()
+        resetDrag()
         hover = false
         // fileOver = false
     }
 
     // TOUCH SCREEN
 
+    // a tap must not use what is only selected, where the box explains what a drag does
     function onTouchStart() {
+        if (title) return
         hover = true
     }
 
@@ -193,25 +241,30 @@
     }
 </script>
 
-<svelte:window on:click={() => (hover = false)} on:dragend={endDrag} on:dragstart={() => (hover = active)} />
-
-<div
-    class="droparea"
-    class:hover
-    on:drop|preventDefault={dropEvent}
-    on:dragover|preventDefault={(e) => {
-        if (file && e.dataTransfer?.items[0]?.kind === "file") fileOver = true
+<svelte:window
+    on:click={() => {
+        hover = false
+        resetDrag()
     }}
-    on:dragenter={enter}
-    on:dragleave={leave}
-    on:touchstart={onTouchStart}
-    on:touchend={onTouchEnd}
->
+    on:dragend={endDrag}
+    on:dragstart={startDrag}
+/>
+
+<div class="droparea" class:hover={hover && !title} on:drop={drop} on:dragover|preventDefault={overFile} on:dragenter={enter} on:dragleave={leave} on:dragleave={leftBox} on:touchstart={onTouchStart} on:touchend={onTouchEnd}>
     <span class="ParentBlock">
         <slot {fileOver} />
     </span>
+
+    {#if showBox}
+        <div class="boxArea">
+            <div class="box" style={boxStyle || "width: 100%;height: 100%;"}>
+                <b><T id={title} /></b>
+                <span><T id={subtitle} /></span>
+            </div>
+        </div>
+    {/if}
 </div>
-{#if hover}
+{#if hover && !title}
     <span class="text">
         <T id="main.drop" />
     </span>
@@ -233,6 +286,41 @@
     }
     .droparea.hover span {
         pointer-events: none;
+    }
+
+    .boxArea {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        pointer-events: none;
+    }
+    .box {
+        max-width: 100%;
+        max-height: 100%;
+        /* the words need room, also over a small slide */
+        min-width: min(100%, 340px);
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 4px 10px;
+
+        text-align: center;
+        color: var(--text);
+        background-color: color-mix(in srgb, var(--primary-darkest) 80%, transparent);
+        border: 3px dashed var(--secondary);
+        border-radius: 8px;
+    }
+    .box b {
+        font-size: 1.3em;
+        white-space: normal;
     }
 
     .text {

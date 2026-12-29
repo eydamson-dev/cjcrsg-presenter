@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeEdit, activeShow, copyPasteEdit, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeShow, copyPasteEdit, drawer, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -14,6 +14,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
     import { showAsButtons } from "../present/editButtons"
+    import { getOpenTool, keepOpened } from "../present/foldedTools"
     import SlideTools from "../present/SlideTools.svelte"
     import { isTextItem } from "../present/textStyles"
     import ToolTabs from "../present/ToolTabs.svelte"
@@ -40,6 +41,15 @@
         filters: { name: "edit.filters", icon: "filter", overflow: true }
     }
     let active: string = Object.keys(tabs)[0]
+
+    $: mediaOpen = embedded && $activeDrawerTab === "media" && $drawer.height > 40
+    let opened = false
+    $: opened = keepOpened(mediaOpen, opened, active)
+    $: openTool = getOpenTool(mediaOpen, opened, active)
+    function pressTab(id: string) {
+        opened = keepOpened(mediaOpen, opened, active, id)
+        active = id
+    }
     $: tabs.text.icon = item?.type && itemBoxes[item.type] ? itemBoxes[item.type]!.icon : "text"
     $: tabs.text.name = embedded && (item?.type || "text") === "text" ? "edit.text" : "items." + (item?.type || "text")
 
@@ -438,16 +448,16 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div class="main border editTools" class:embedded class:isTall={active === "slide" || active === "filters"} class:isLocked inert={(embedded && isLocked) || undefined}>
+<div class="main border editTools" class:embedded class:isTall={openTool === "slide" || openTool === "filters"} class:isLocked inert={(embedded && isLocked) || undefined}>
     {#if slideActive && (embedded || !isLocked)}
         {#if embedded}
-            <ToolTabs {tabs} bind:active />
-            {#if active === "text" && item && isTextItem(item)}<div class="controls"><slot /></div>{/if}
+            <ToolTabs {tabs} active={openTool} on:press={(e) => pressTab(e.detail)} />
+            {#if openTool === "text" && item && isTextItem(item)}<div class="controls"><slot /></div>{/if}
         {:else}
             <Tabs {tabs} bind:active {overflowHidden} />
         {/if}
 
-        {#if active === "text"}
+        {#if openTool === "text"}
             <div class="content">
                 {#if item}
                     {#key item.type || "text"}
@@ -459,15 +469,15 @@
                     </Center>
                 {/if}
             </div>
-        {:else if active === "item"}
+        {:else if openTool === "item"}
             <div class="content">
                 <ItemStyle bind:allSlideItems bind:item />
             </div>
-        {:else if active === "filters"}
+        {:else if openTool === "filters"}
             <div class="content">
                 <SlideFilters />
             </div>
-        {:else if active === "slide"}
+        {:else if openTool === "slide"}
             <div class="content">
                 {#if embedded}
                     <SlideTools bind:allSlideItems />
@@ -481,7 +491,7 @@
             </div>
         {/if}
 
-        {#if item || active === "slide" || active === "filters"}
+        {#if openTool && (item || openTool === "slide" || openTool === "filters")}
             <FloatingInputs>
                 {#if copiedStyleDifferent}
                     <MaterialButton icon="paste" title="actions.paste" on:click={() => pasteStyle()}>

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
-    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles } from "../../../stores"
+    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, selected, showsCache, slideNotesActive, special, styles } from "../../../stores"
     import { transposeText } from "../../../utils/chordTranspose"
     import { DEFAULT_WIDTH } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
@@ -238,6 +238,11 @@
 
     $: slideFilter = getSlideFilter(layoutSlide)
 
+    // what a drop does: a color can only be a background, everything else is added to the slide
+    $: isColorDrag = $selected.id === "background_color"
+    $: dropTitle = !embedded ? "" : isColorDrag ? "present.drop_background" : "present.drop_add"
+    $: dropSubtitle = !isColorDrag ? "present.drop_slide" : currentShow?.reference?.type === "scripture" ? "present.drop_scripture" : "present.drop_this_slide"
+
     onMount(() =>
         // timeout to prevent number 2 from getting typed if changing with shortcuts
         setTimeout(() => {
@@ -342,7 +347,7 @@
 <div class="editArea" class:embedded>
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
-            <DropArea id="edit" file>
+            <DropArea id="edit" title={dropTitle} subtitle={dropSubtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
                 <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
                     {#if !altKeyPressed && background}

@@ -46,13 +46,25 @@ function getIndexes(showId: string, scope: SlideScope) {
     return scope === "open" ? [get(activeEdit).slide ?? 0] : getSelectedSlideIndexes(showId)
 }
 
+const songStores = new Map<string, () => void>()
+
+/** The song editor keeps typed words for a moment. They are stored first, as storing them later would undo the background. */
+export function beforeSongBackground(showId: string, store: () => void) {
+    songStores.set(showId, store)
+    return () => {
+        if (songStores.get(showId) === store) songStores.delete(showId)
+    }
+}
+
 /** Uses the source on the target. A song always gets it on all of its slides. */
 export async function applyBackground(source: BackgroundSource | null, scope: SlideScope = "ticked", target: BackgroundTarget = get(backgroundTarget)) {
     if (!source || !target) return
 
     let changed = false
-    if (target.type === "song") changed = setBackground(target.showId, "all", source)
-    else if (target.type === "presentation") changed = setBackground(target.showId, getIndexes(target.showId, scope), source)
+    if (target.type === "song") {
+        songStores.get(target.showId)?.()
+        changed = setBackground(target.showId, "all", source)
+    } else if (target.type === "presentation") changed = setBackground(target.showId, getIndexes(target.showId, scope), source)
     else {
         // saving it first can take a while
         if (source.type === "media" && source.media.path?.startsWith("http")) newToast("toast.background_preparing")

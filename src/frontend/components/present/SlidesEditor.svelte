@@ -17,10 +17,7 @@
     import { toggleShowLock } from "../show/showOptions"
     import Reference from "../slide/Reference.svelte"
     import Center from "../system/Center.svelte"
-    import BackgroundRow from "./BackgroundRow.svelte"
     import ItemHeader from "./ItemHeader.svelte"
-    import { getFileSource, type BackgroundSource } from "./backgroundSource"
-    import { setBackground } from "./setBackground"
     import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
     import SlidePicker from "./SlidePicker.svelte"
@@ -72,10 +69,6 @@
         const slides = clone(currentShow.slides)
         ;[ref.id, ref.parent?.id || ""].forEach((id) => slides[id] && delete slides[id].locked)
         storeShow(showId, { slides })
-    }
-
-    function changeBackground(source: BackgroundSource | null) {
-        if (source) setBackground(showId, [index], source)
     }
 
     // TEXT
@@ -133,7 +126,6 @@
 
     // BACKGROUND
 
-    let backgroundOpened = false
     $: background = getBackgroundMedia(currentShow, layoutSlides, index)?.media
     $: styleColor = $styles[getFirstActiveOutput($outputs)?.style || ""]?.background || ""
     $: slideColor = slide?.settings?.color || styleColor
@@ -166,12 +158,7 @@
         <MaterialButton variant="outlined" icon="text" style={BUTTON} disabled={isLocked} on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
         <PictureButton disabled={isLocked} on:picked={(e) => add("media", e.detail)}><T id="present.add_picture" /></PictureButton>
         <MaterialButton variant="outlined" icon="clock" style={BUTTON} disabled={isLocked} on:click={() => add("timer")}><T id="present.add_timer" /></MaterialButton>
-        <MaterialButton variant="outlined" icon="slide" isActive={backgroundOpened} style={BUTTON} disabled={isLocked || !slide} on:click={() => (backgroundOpened = !backgroundOpened)}><T id="present.background" /></MaterialButton>
     </div>
-
-    {#if backgroundOpened && slide && !isLocked}
-        <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => changeBackground(getFileSource(e.detail))} on:remove={() => changeBackground({ type: "none" })} on:color={(e) => changeBackground({ type: "color", color: e.detail })} />
-    {/if}
 
     {#if slide}
         <EditTools embedded>

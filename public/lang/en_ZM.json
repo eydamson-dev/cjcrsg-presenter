@@ -258,11 +258,6 @@
         "clean_up_tip": "Remove extra spaces, empty lines and commas at the end of lines, and start each line with a capital letter",
         "cleaned_up": "The lyrics are cleaned up",
         "nothing_to_clean": "The lyrics are already clean",
-        "background": "Background",
-        "picture_or_video": "Picture or video",
-        "background_all": "for the whole song",
-        "background_next": "for this slide and the next ones",
-        "choose": "Choose",
         "change_order": "Change song order",
         "order_tip": "The parts in the order they are sung.",
         "edit_words": "Back to the words",
@@ -284,7 +279,14 @@
         "more": "More…",
         "also_on_screen": "Also on screen",
         "take_off": "Take this off the screen",
-        "show_on_screen": "Show on screen"
+        "show_on_screen": "Show on screen",
+        "drop_background": "Drop here to use it as background",
+        "drop_song": "For the whole song",
+        "drop_add": "Drop here to add it",
+        "drop_slide": "To this slide",
+        "drop_this_slide": "For this slide",
+        "drop_scripture": "For all scripture",
+        "drop_template": "For this template"
     },
     "clear": {
         "general": "Clear",

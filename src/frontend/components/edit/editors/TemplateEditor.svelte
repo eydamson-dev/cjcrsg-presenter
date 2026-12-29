@@ -74,6 +74,8 @@
     }
 
     $: styleOverrides = (Slide?.settings?.styleOverrides || []).filter((a) => (a.globalRegex || a.pattern) && a.templateId).length
+
+    $: isItemDrag = $selected.id === "global_timer" || $selected.id === "variable"
 </script>
 
 {#if Slide?.isDefault}
@@ -85,7 +87,7 @@
         <!--  && (!Slide.isDefault) -->
         {#if Slide}
             <!-- what comes from the Media tab is the background, timers and variables are added to the slide -->
-            <DropArea id={$selected.id === "global_timer" || $selected.id === "variable" ? "edit" : "background"} file>
+            <DropArea id={isItemDrag ? "edit" : "background"} title={isItemDrag ? "" : "present.drop_background"} subtitle="present.drop_template" file>
                 <TemplateSlide bind:newStyles templateId={currentId} template={Slide} edit {width} {height} {zoom} bind:ratio />
             </DropArea>
         {:else}

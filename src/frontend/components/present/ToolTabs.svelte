@@ -1,16 +1,20 @@
 <script lang="ts">
+    import { createEventDispatcher } from "svelte"
     import type { TabsObj } from "../../../types/Tabs"
     import { dictionary } from "../../stores"
     import { translateText } from "../../utils/language"
 
     // "main/Tabs" also opens a tab when something is clicked in the slide, and takes the tabs that are meant for the right side
     export let tabs: TabsObj
+    /** empty when the tools are folded */
     export let active: string
+
+    const dispatch = createEventDispatcher<{ press: string }>()
 </script>
 
 <div class="toolTabs" role="tablist" tabindex="-1" on:mousedown|preventDefault>
     {#each Object.entries(tabs) as [id, tab] (id)}
-        <button type="button" role="tab" class:active={active === id} aria-selected={active === id} disabled={!!tab.disabled} on:click={() => (active = id)}>{translateText(tab.name, $dictionary)}</button>
+        <button type="button" role="tab" class:active={active === id} aria-selected={active === id} disabled={!!tab.disabled} on:click={() => dispatch("press", id)}>{translateText(tab.name, $dictionary)}</button>
     {/each}
 </div>
 

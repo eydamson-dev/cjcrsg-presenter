@@ -9,7 +9,7 @@
     import { allOutputsHasStyleTemplate, getFirstActiveOutput } from "../helpers/output"
     import { getCachedShow } from "../helpers/show"
     import T from "../helpers/T.svelte"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
+    import DropArea from "../system/DropArea.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import { getPlainEditorText } from "../show/getTextEditor"
@@ -17,11 +17,9 @@
     import { getLinesPerSlide, hasMultipleTextboxes } from "../show/lyrics/lyricsText"
     import { createLyrics, hasTemporaryName } from "../show/lyrics/newLyrics"
     import { translateText } from "../../utils/language"
-    import BackgroundRow from "./BackgroundRow.svelte"
     import ItemHeader from "./ItemHeader.svelte"
-    import { getFileSource, type BackgroundSource } from "./backgroundSource"
     import LyricsPage from "./LyricsPage.svelte"
-    import { setBackground } from "./setBackground"
+    import { beforeSongBackground } from "./backgroundTarget"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
     import { writeOutParts, changeLinesPerSlide, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, isPartName, setSongPage, unlockSong } from "./songActions"
     import SongOrder from "./SongOrder.svelte"
@@ -127,16 +125,13 @@
         if (blurTimeout) clearTimeout(blurTimeout)
         save()
     })
+    onDestroy(beforeSongBackground(showId, save))
 
     /** Does something with the song that is stored, after storing what is typed. */
     function changeSong(action: (song: SongPage) => void) {
         if (isLocked) return
         save()
         action(readSong(getPlainEditorText(showId)))
-    }
-
-    function changeBackground(source: BackgroundSource | null) {
-        if (source) changeSong(() => setBackground(showId, "all", source))
     }
 
     // CONTROLS
@@ -169,7 +164,6 @@
 
     // BACKGROUND
 
-    let backgroundOpened = false
     $: layoutSlides = currentShow ? getCachedShow(showId, currentShow.settings?.activeLayout || "", $cachedShowsData)?.layout || [] : []
     $: firstSlide = Math.max(
         0,
@@ -206,18 +200,10 @@
     }
 </script>
 
-<ItemHeader {showId} isSong disabled={isLocked} {save}>
-    {#if !isEmpty}
-        <MaterialButton variant="outlined" icon="image" isActive={backgroundOpened} style="padding: 7px 11px;" disabled={isLocked} on:click={() => (backgroundOpened = !backgroundOpened)}><T id="present.background" /></MaterialButton>
-    {/if}
-</ItemHeader>
+<ItemHeader {showId} isSong disabled={isLocked} {save} />
 
 <!-- "editTools" keeps the text selected -->
 <div class="tools editTools">
-    {#if backgroundOpened && !isEmpty && !isLocked}
-        <BackgroundRow isSong path={backgroundMedia?.path || backgroundMedia?.id || ""} color={slideColor} on:picture={(e) => changeBackground(getFileSource(e.detail))} on:remove={() => changeBackground({ type: "none" })} on:color={(e) => changeBackground({ type: "color", color: e.detail })} />
-    {/if}
-
     <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />
 
     {#if styleItem && !isEmpty}
@@ -267,11 +253,13 @@
         </div>
     {/if}
 
-    {#if orderOpened && currentShow}
-        <SongOrder {showId} show={currentShow} disabled={isLocked} />
-    {:else if original}
-        <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
-    {/if}
+    <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isEmpty || isLocked} file>
+        {#if orderOpened && currentShow}
+            <SongOrder {showId} show={currentShow} disabled={isLocked} />
+        {:else if original}
+            <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
+        {/if}
+    </DropArea>
 </div>
 
 <style>
@@ -296,6 +284,17 @@
         display: flex;
         flex-direction: column;
         padding: 8px 14px 14px;
+    }
+
+    /* the words fill the space, with the box over them */
+    .content :global(.droparea) {
+        min-height: 0;
+        overflow: hidden;
+    }
+    .content :global(.droparea > .ParentBlock) {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
     }
 
     .hint {
