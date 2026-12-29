@@ -1,7 +1,7 @@
 const DEF_FONT_SIZE = 100
 export const MAX_FONT_SIZE = 800
 const MIN_FONT_SIZE = 10
-const PRECISION = 5
+export const PRECISION = 5
 
 // shrinkToFit: text is set font size by default, but can shrink if the text does not fit in the textbox
 // growToFit: text will grow to fill the entire textbox, but maximum the set font size

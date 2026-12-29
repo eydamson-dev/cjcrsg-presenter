@@ -167,6 +167,9 @@
         // colors have no play button
         if (!target) return tab === "colors" ? "" : "media.select_tip"
 
+        // the Bible page has no slide to add it to
+        if (target.type === "scripture" && !target.showId) return "bible.background_tip"
+
         const where = target.type === "song" || target.type === "template" ? target.type : "slide"
         if (tab === "colors") return `media.color_tip_${where}`
         const isItem = tab === "inputs" || (tab === "online" && onlineTabs.includes(site))

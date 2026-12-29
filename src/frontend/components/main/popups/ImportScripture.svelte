@@ -94,7 +94,7 @@
 
     let importType = ""
     const importTypes = [
-        { id: "api", name: "API", icon: "web" }, // translate | scripture_alt
+        { id: "api", name: translateText("bible.internet"), icon: "web" }, // translate | scripture_alt
         { id: "local", name: translateText("cloud.local"), icon: "folder" } // scripture
     ]
 

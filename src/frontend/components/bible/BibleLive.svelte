@@ -4,11 +4,12 @@
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
-    import { formatBibleText, getShortBibleName } from "../drawer/bible/scripture"
+    import { formatBibleText } from "../drawer/bible/scripture"
     import ScriptureInfo from "../drawer/info/ScriptureInfo.svelte"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getShortName } from "./bibles"
     import { bibleSide, getChapterToFollow, getLiveRows, isSelectionLive, toggleHistory } from "./liveVerses"
     import { type BibleVerse, getSelectionName, openBibleId, openBiblePage, openChapter, openedBible } from "./openBible"
     import { getLiveVerses, showVerses } from "./showVerses"
@@ -19,7 +20,8 @@
         const index = list.findIndex((a) => String(a.number) === String(number))
         return index < 0 ? "" : custom[id]?.[index] || list[index].name
     }
-    $: title = `${getBookName(book, books, $customScriptureBooks)} ${chapter || ""}`.trim()
+    $: bookName = getBookName(book, books, $customScriptureBooks)
+    $: title = bookName ? `${bookName} ${chapter || ""}`.trim() : ""
 
     $: live = getLiveVerses($outputs)
     $: reference = $activeScripture.reference
@@ -83,9 +85,11 @@
     $: if (listElem) scrollToOpened(chapterKey)
     async function scrollToOpened(_key: string) {
         await tick()
-        if (!listElem) return
-        const elem = listElem.querySelector<HTMLElement>(".isLive") || listElem.querySelector<HTMLElement>(".isSelected")
-        listElem.scrollTop = elem ? getScrollTop(listElem, elem) : 0
+        // not "listElem.scrollTop =": that counts as a change of listElem, and would run this again forever
+        const list = listElem
+        if (!list) return
+        const elem = list.querySelector<HTMLElement>(".isLive") || list.querySelector<HTMLElement>(".isSelected")
+        list.scrollTop = elem ? getScrollTop(list, elem) : 0
     }
 
     $: scrollToLive(liveKey)
@@ -154,10 +158,10 @@
                     {/if}
                 </span>
                 <MaterialButton style="padding: 4px 8px;" icon="options" white on:click={() => bibleSide.set("options")}>
-                    <T id="actions.options" />
+                    <T id="edit.options" />
                 </MaterialButton>
             {:else}
-                <span class="title"><T id={$bibleSide === "history" ? "popup.history" : "actions.options"} /></span>
+                <span class="title"><T id={$bibleSide === "history" ? "popup.history" : "edit.options"} /></span>
                 <MaterialButton style="padding: 4px 8px;margin-inline-start: auto;" icon="back" white on:click={() => bibleSide.set("verses")}>
                     <T id="actions.back" />
                 </MaterialButton>
@@ -193,7 +197,7 @@
                     <button class="verse entry" on:click={() => openEntry(entry)} on:dblclick={() => showVerses(fromReference(getReference(entry)))}>
                         <span class="reference">
                             {entry.reference}
-                            {#if hasVersions && entry.version}<span class="version">{getShortBibleName(entry.version)}</span>{/if}
+                            {#if hasVersions && entry.version}<span class="version">{getShortName(entry.version)}</span>{/if}
                         </span>
                         <span class="text" dir="auto">{@html formatBibleText(entry.text || "", true)}</span>
                     </button>
@@ -303,6 +307,7 @@
         color: white;
         font-weight: bold;
         background-color: var(--live);
+        outline: none;
     }
 
     .number {
@@ -341,6 +346,7 @@
     }
 
     .heading {
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 8px;

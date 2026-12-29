@@ -11,14 +11,22 @@ export type BibleGroup = { id: string; name: string; bibles: BibleItem[] }
 const ROW_WITHOUT_STARS = 5
 const NO_LANGUAGE = ["und", "mul", "mis", "zxx"]
 
+/** "RV1909" for "Reina Valera 1909", "KJV" for "King James (Authorised) Version". */
+export function getShortName(name: string) {
+    // two together are already named by their short names
+    if (name.includes(" + ")) return name
+
+    const main = name.replace(/\(.*?\)/g, " ").replace(/^\s*(the )?holy bible\W+(?=\w)/i, "")
+    // only latin letters can be shortened
+    const short = /[a-z]/i.test(main) ? getShortBibleName(main) : name.slice(0, 3)
+    // two editions can have the same name
+    return short + (name.match(/\b(\d{4})\W*$/)?.[1] || "")
+}
+
 function toItem(id: string, bible: BibleCategories): BibleItem {
     const name = bible.customName || bible.name || ""
-    let shortName = name
-    // a collection is already named by its short names, and only latin letters can be shortened
-    if (!bible.collection && /[a-z]/i.test(name)) shortName = getShortBibleName(name)
-    else if (!bible.collection) shortName = name.slice(0, 3)
-
-    return { id, shortName, name, favorite: !!bible.favorite }
+    // a collection is already named by its short names
+    return { id, shortName: bible.collection ? name : getShortName(name), name, favorite: !!bible.favorite }
 }
 
 function getSorted(scriptures: Scriptures) {

@@ -30,9 +30,11 @@
     $: if (listElem) scrollToSelected(verses)
     async function scrollToSelected(_verses: BibleVerse[]) {
         await tick()
-        if (!listElem) return
-        const elem = listElem.querySelector<HTMLElement>(".isSelected")
-        listElem.scrollTop = elem ? elem.offsetTop - listElem.clientHeight / 4 : 0
+        // not "listElem.scrollTop =": that counts as a change of listElem, and would run this again forever
+        const list = listElem
+        if (!list) return
+        const elem = list.querySelector<HTMLElement>(".isSelected")
+        list.scrollTop = elem ? elem.offsetTop - list.clientHeight / 4 : 0
     }
 </script>
 

@@ -5,7 +5,7 @@ import { activeScripture, drawerTabsData, outLocked, outputs, scriptures, styles
 import { wait } from "../../utils/common"
 import { type BookInstance, getScriptureSlidesNew, loadJsonBible, playScripture } from "../drawer/bible/scripture"
 import { getActiveOutputs, getAllActiveOutputs, getCurrentStyle, getOutputResolution, percentageStylePos, setTemplateStyle } from "../helpers/output"
-import { fitsOnScreen, isTextBox, loadFonts, SMALLEST_LETTERS } from "./fitVerses"
+import { fitsOnScreen, isTextBox, loadFonts, SIZE_STEP, SMALLEST_LETTERS } from "./fitVerses"
 import { type BookVerses, fromReference, getNextVerse, getPreviousVerse, type LiveVerses, type ScriptureReference, splitVerses, toReference, type VerseRef } from "./verseList"
 
 const STAGE_COUNT = 3 // slides before and after, for the stage
@@ -123,7 +123,7 @@ async function fits(bible: string, screen: VerseRef[]) {
     const slide: OutSlide = { id: "temp", tempItems: slides[0] || [], translations, customDynamicValues: slideDynamicValues[0], scripture: { bible, screens: [screen], index: 0 } }
 
     // the template can be another one on each output
-    return getActiveStyles().every(({ id, style, toOutput }) => fitsOnScreen(getVerseBoxes(setTemplateStyle(slide, style, slide.tempItems, id)).map(toOutput), SMALLEST_LETTERS))
+    return getActiveStyles().every(({ id, style, toOutput }) => fitsOnScreen(getVerseBoxes(setTemplateStyle(slide, style, slide.tempItems, id)).map(toOutput), SMALLEST_LETTERS, SIZE_STEP))
 }
 
 // a long name of the Bible should not split the verses

@@ -22,7 +22,9 @@
 
     // a mouse wheel scrolls up and down only
     function wheel(e: WheelEvent) {
-        if (listElem && !e.shiftKey) listElem.scrollLeft += e.deltaY
+        // not "listElem.scrollLeft =": that counts as a change of listElem, and would scroll back to the open Bible
+        const list = listElem
+        if (list && !e.shiftKey) list.scrollLeft += e.deltaY
     }
 </script>
 
@@ -58,7 +60,8 @@
         flex: 1;
         min-width: 0;
         overflow: auto hidden;
-        scrollbar-width: thin;
+        /* the wheel scrolls it, and a bar would lie over the names */
+        scrollbar-width: none;
     }
     .name {
         max-width: 160px;

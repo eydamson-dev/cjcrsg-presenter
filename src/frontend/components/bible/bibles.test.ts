@@ -11,7 +11,7 @@ vi.mock("../drawer/bible/scripture", () => ({
     }
 }))
 
-import { getBibleGroups, getBibleRow } from "./bibles"
+import { getBibleGroups, getBibleRow, getShortName } from "./bibles"
 
 const bible = (name: string, language?: string, more = {}) => ({ name, metadata: language ? { language } : undefined, ...more })
 const ids = (list: { id: string }[]) => list.map((a) => a.id)
@@ -33,6 +33,11 @@ describe("getBibleRow", () => {
         expect(ids(getBibleRow(starred, "D"))).toEqual(["D"])
         expect(ids(getBibleRow(starred, "removed"))).toEqual(["D"])
         expect(getBibleRow({}, "")).toEqual([])
+    })
+
+    it("keeps the year, and leaves out words that are not in the usual short name", () => {
+        const row = getBibleRow({ a: bible("Reina Valera 1909"), b: bible("Reina Valera (1960)"), c: bible("2001 Translation"), d: bible("King James (Authorised) Version"), e: bible("The Holy Bible, American Standard Version") }, "a")
+        expect(Object.fromEntries(row.map((a) => [a.id, a.shortName]))).toMatchObject({ a: "RV1909", b: "RV1960", c: "Tra", d: "KJV", e: "ASV" })
     })
 
     it("uses short names, also of the own name, and keeps the name of a collection", () => {
@@ -70,4 +75,8 @@ describe("getBibleGroups", () => {
     it("still finds the first name of a renamed Bible", () => {
         expect(getBibleGroups({ a: bible("King James Version", "eng", { customName: "Church" }) }, "james", "en")).toHaveLength(1)
     })
+})
+
+it("keeps the name of two together", () => {
+    expect(getShortName("KJV + RV1909")).toBe("KJV + RV1909")
 })

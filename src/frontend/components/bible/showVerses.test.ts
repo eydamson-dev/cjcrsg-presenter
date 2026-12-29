@@ -17,7 +17,7 @@ vi.mock("../drawer/bible/scripture", () => ({
     playScripture: mocks.play,
     getScriptureSlidesNew: async ({ selectedVerses }: any) => ({ slides: [[{ lines: [{}], verses: selectedVerses.flat().length }]], slideDynamicValues: [{}] })
 }))
-vi.mock("./fitVerses", () => ({ SMALLEST_LETTERS: 0.75, loadFonts: async () => {}, isTextBox: () => true, fitsOnScreen: (items: any[], ratio: number) => (ratio === 1 ? mocks.fits : items.every((a) => a.verses <= mocks.perScreen)) }))
+vi.mock("./fitVerses", () => ({ SMALLEST_LETTERS: 0.75, SIZE_STEP: 6, loadFonts: async () => {}, isTextBox: () => true, fitsOnScreen: (items: any[], ratio: number) => (ratio === 1 ? mocks.fits : items.every((a) => a.verses <= mocks.perScreen)) }))
 
 import * as stores from "../../stores"
 import { getLiveVerses, showScreen, showVerses, stepVerses } from "./showVerses"

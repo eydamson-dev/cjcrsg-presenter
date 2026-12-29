@@ -129,7 +129,8 @@
                     <div class="choose">
                         <SelectElem style="width: 100%;" id={getSelectId(item.id)} data={item.id}>
                             <MaterialButton class="context #category_scripture_button" style="width: 100%;justify-content: flex-start;gap: 0;padding: 0 0 0 12px;height: 33px;font-weight: normal;" on:click={(e) => choose(e, item.id)}>
-                                <span class="short">{item.shortName}</span>
+                                <!-- two together only have the one name -->
+                                {#if item.shortName !== item.name}<span class="short">{item.shortName}</span>{/if}
                                 <span class="full">
                                     <HiddenInput style="margin: 0;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;" value={item.name} id="category_scripture_{item.id}" on:edit={(e) => rename(item.id, e.detail.value)} />
                                 </span>
@@ -137,8 +138,8 @@
                         </SelectElem>
                     </div>
 
-                    <MaterialButton style="flex-shrink: 0;padding: 0 12px;height: 33px;" title="context.favourite" on:click={() => toggleStar(item.id)}>
-                        <Icon id={item.favorite ? "star" : "star_outline"} size={1.1} color={item.favorite ? "#f3c33c" : ""} white={!item.favorite} />
+                    <MaterialButton style="flex-shrink: 0;padding: 0 12px;height: 33px;" title="media.favourite" on:click={() => toggleStar(item.id)}>
+                        <Icon id={item.favorite ? "star" : "star_outline"} size={1.1} color={item.favorite ? "#f3c33c" : ""} white />
                     </MaterialButton>
                 </div>
             {/each}
@@ -192,7 +193,7 @@
         z-index: 2;
         opacity: 0.5;
     }
-    .find :global(.textfield .input) {
+    .find :global(.textfield.noLabel .input) {
         padding-block: 0.5rem;
         padding-inline-start: 36px;
     }

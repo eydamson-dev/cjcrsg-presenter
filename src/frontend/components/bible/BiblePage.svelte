@@ -304,5 +304,8 @@
         .chapterList {
             width: 44px;
         }
+        .testament {
+            padding-inline-end: 0;
+        }
     }
 </style>

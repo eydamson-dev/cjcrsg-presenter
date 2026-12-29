@@ -16,6 +16,7 @@ import { activeProject, activeScripture, activeShow, drawerTabsData, editingProj
 import { TemplateHelper } from "../../../utils/templates"
 import { getKey } from "../../../values/keys"
 import { customActionActivation } from "../../actions/actions"
+import { getShortName } from "../../bible/bibles"
 import type { LiveVerses, ScriptureReference } from "../../bible/verseList"
 import { getItemText } from "../../edit/scripts/textStyle"
 import { clone, removeDuplicates } from "../../helpers/array"
@@ -1990,7 +1991,7 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
     const divider = getReferenceDivider()
     const bibleShowName = `${biblesContent[0].book} ${fullReferenceRange || `${selectedChapters[0]}${divider}${fallbackRange}`}`.trim()
     show.name = checkName(bibleShowName)
-    if (show.name !== bibleShowName) show.name = checkName(`${bibleShowName} - ${getShortBibleName(biblesContent[0].version || "")}`)
+    if (show.name !== bibleShowName) show.name = checkName(`${bibleShowName} - ${getShortName(biblesContent[0].version || "")}`)
     show.slides = slides2
     show.layouts = { [layoutID]: { name: biblesContent[0].version || "", notes: "", slides: layouts } }
     show.media = media
