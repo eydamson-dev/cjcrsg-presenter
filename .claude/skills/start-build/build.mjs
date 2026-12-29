@@ -330,7 +330,14 @@ if (flag("--stop")) {
 }
 if (lockedBy && isBuild(lockedBy)) finish("blocked", "This plan is being built already.")
 
-const problems = planProblems(readPlan(), folder, state.tree && existsSync(state.tree) ? null : mainRepo)
+/** Where the code of the plan can be looked up now: a branch that is only half built has files that the main folder does not have. */
+function codeFolder({ branch }) {
+    if ((state.tree && existsSync(state.tree)) || !branch) return null // looked up before each step
+    if (value("--repo")) return mainRepo
+    return findWorktree(git(mainRepo, "worktree", "list", "--porcelain"), branch) || (git(mainRepo, "branch", "--list", branch) ? null : mainRepo)
+}
+
+const problems = planProblems(readPlan(), folder, codeFolder(readPlan()))
 if (problems.length) finish("plan", `The plan has gaps:\n- ${problems.join("\n- ")}`)
 if (flag("--check")) finish("done", `The plan is complete: ${readPlan().steps.length} steps, ${readPlan().rows.length} rows to check.`)
 
