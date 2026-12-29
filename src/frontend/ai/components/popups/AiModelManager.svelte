@@ -5,10 +5,12 @@
     import Link from "../../../components/inputs/Link.svelte"
     import MaterialButton from "../../../components/inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../../components/inputs/MaterialDropdown.svelte"
-    import { ai, popupData } from "../../../stores"
+    import { connectedAi } from "../../../components/bible/chat/connectAi"
+    import { activePopup, ai, dictionary, popupData } from "../../../stores"
+    import { translateText } from "../../../utils/language"
+    import { llmSession } from "../../llm/llmSession"
     import { resolveSttEngine } from "../../stt/stt"
     import LlmFiles from "./LlmFiles.svelte"
-    import LlmOptions from "./LlmOptions.svelte"
     import NemotronOptions from "./NemotronOptions.svelte"
 
     const mode = $popupData.mode
@@ -36,6 +38,19 @@
         // other models in the future?
     ]
     $: selectedSttEngine = sttOptions.engine || resolveSttEngine()
+
+    $: connected = connectedAi($ai.llm)
+    $: connectedName = connected ? [translateText(connected.title, $dictionary), connected.model].filter(Boolean).join(", ") : ""
+    $: llmChoices = [
+        { value: "on", label: connectedName },
+        { value: "none", label: translateText("main.none", $dictionary) }
+    ]
+
+    function chooseLlm(value: string) {
+        if (value !== "none") return
+        updateValue("llm.provider", "none")
+        llmSession.refreshConfig()
+    }
 
     let showMore = false
 </script>
@@ -72,7 +87,15 @@
         <HRule title="LLM" />
     {/if}
 
-    <LlmOptions />
+    {#if connected}
+        <MaterialDropdown label="bible.ai_connected" options={llmChoices} value="on" on:change={(e) => chooseLlm(e.detail)} />
+    {:else}
+        <p class="noAi"><T id="bible.ai_none" /></p>
+    {/if}
+
+    <MaterialButton variant="outlined" icon="ai" style="margin-top: 10px;" on:click={() => activePopup.set("connect_ai")}>
+        <T id="popup.connect_ai" />
+    </MaterialButton>
 {/if}
 
 {#if showMore}
@@ -81,3 +104,10 @@
 
     <LlmFiles />
 {/if}
+
+<style>
+    .noAi {
+        opacity: 0.7;
+        padding: 5px 0;
+    }
+</style>

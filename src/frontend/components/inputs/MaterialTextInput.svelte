@@ -21,6 +21,8 @@
     export let autofocus = false
     export let autoselect = false
     export let pasteBtn = false
+    // the paste button stays when there is text, and pastes over it (for keys)
+    export let pasteReplaces = false
     export let noLabel = false
 
     const dispatch = createEventDispatcher()
@@ -109,7 +111,7 @@
             {/if}
         {/if}
 
-        {#if type === "password" && !disabled && (!pasteBtn || value)}
+        {#if type === "password" && !disabled && !pasteReplaces && (!pasteBtn || value)}
             <MaterialButton
                 on:click={(e) => {
                     showText = !showText
@@ -121,10 +123,11 @@
             >
                 <Icon id={showText ? "eye" : "hide"} white />
             </MaterialButton>
-        {:else if pasteBtn && !value && !disabled}
+        {:else if pasteBtn && (!value || pasteReplaces) && !disabled}
             <MaterialButton
                 on:click={(e) => {
                     const textInput = e.detail.target?.closest(".textfield")?.querySelector("input")
+                    if (pasteReplaces) textInput?.select()
                     pasteText(textInput)
                     if (textInput) textInput.focus()
                 }}
