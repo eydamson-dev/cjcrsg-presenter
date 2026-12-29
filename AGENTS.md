@@ -66,8 +66,10 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 ## From an idea to the app
 
 - The owner says what to change. Ask what is missing, all at once, then sketch old and new side by side. Build nothing yet.
-- When the owner accepts it, record it in the unfinished list in their words and mark it **Ready to build**. The owner starts the
-  build with `/start-build` (`.claude/skills/start-build/SKILL.md`). Only a clear bug or a wrong word is fixed right away.
+- When the owner accepts it, record it in the unfinished list in their words, and write the build plan at once, while you know the code:
+  `plan.md` next to the sketches, from `.claude/skills/start-build/plan-template.md`. Then mark it **Ready to build**.
+- The owner starts the build with `/start-build`. A script builds the plan in small sessions, and a separate one checks the real app.
+  Only a clear bug or a wrong word is fixed right away.
 - Always set the model and effort of subagents and new sessions yourself: the cheapest that does the task correctly.
 
 ## Sessions and unfinished work
@@ -97,17 +99,15 @@ When the owner is away and asked to finish the job:
 ## Checks
 
 ```bash
-npx vitest run --config config/testing/vitest.config.ts src/frontend
-npx svelte-check
-npm run lint:library
-npx prettier --config config/formatting/.prettierrc.yaml --check src scripts
-npm run build && npm run test:playwright
+node .claude/skills/start-build/check.mjs         # tests, types, lint, format: prints only what is new since main
+node .claude/skills/start-build/check.mjs --app   # also the real build and the app test, before a pull request
+node .claude/skills/start-build/app.mjs start     # a hidden copy of the app with test data, to look at your work
 ```
 
-- The last one starts the real app and goes through a song. Extend `config/testing/start.test.ts` when the main steps change.
-- Known failures, also in FreeShow: about 200 `svelte-check` errors, 6 RTMP tests and 1 sync test in `src/electron`.
-  `zip.test.ts` fails now and then. About 47 files from FreeShow are not formatted: leave them, and format only the files
-  you change. Compare the counts with `main` and do not add to them.
+- The app test goes through a song. Extend `config/testing/start.test.ts` when the main steps change.
+- FreeShow has about 200 old type errors, some failing tests and unformatted files. Leave them, and format only the files you change.
+- The hidden copy cannot reach the desktop, the real data or the graphics card (that once crashed the PC): do not start one another way.
+  `app.mjs run` goes through steps and makes pictures (`checker.md` has the helpers). One at a time, and `app.mjs stop` at the end.
 - `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
 - `npm start` runs the app for development. It stops whatever is using port 3000.
 - Do not test with the real data in `Documents/CJCRSG Presenter`. Use a copy, with its own `--user-data-dir`.
