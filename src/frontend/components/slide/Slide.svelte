@@ -21,6 +21,7 @@
     import Effect from "../output/effects/Effect.svelte"
     import SelectElem from "../system/SelectElem.svelte"
     import Actions from "./Actions.svelte"
+    import BackgroundName from "./BackgroundName.svelte"
     import BreakCountdown from "./BreakCountdown.svelte"
     import Icons from "./Icons.svelte"
     import Textbox from "./Textbox.svelte"
@@ -44,6 +45,8 @@
     export let altKeyPressed = false
     export let disableThumbnails = false
     export let centerPreview = false
+    /** no live pictures of inputs and websites, only their name */
+    export let stillBackground = false
 
     $: isLessons = show?.reference?.type === "lessons"
 
@@ -83,11 +86,19 @@
 
     $: bg = clone(background || ghostBackground)
     $: bgPath = bg?.path || bg?.id || ""
+
+    const INPUTS = ["camera", "screen", "ndi", "omt", "blackmagic", "vdo"]
+    $: player = stillBackground && bg ? $playerVideos[bgPath] || (bg.type === "player" ? (bg as any).data || {} : null) : null
+    $: isInput = stillBackground && INPUTS.includes(bg?.type || "")
+    // YouTube and Vimeo keep their small picture, on top of the name
+    $: stillIcon = isInput ? bg?.type || "" : player ? (player.type === "youtube" || player.type === "vimeo" ? player.type : "web") : ""
+    let failedThumbnail = ""
     $: if (bgPath && !disableThumbnails) setTimeout(loadBackground)
     async function loadBackground() {
         mediaPath = bgPath
         thumbnailPath = ""
         // thumbnailPath = getThumbnailPath(mediaPath, ghostBackground ? ghostSize : mediaSize.slideSize)
+        if (isInput) return
 
         if (bg?.type === "player" || $playerVideos[bgPath]) {
             const playerVid = $playerVideos[bgPath] || (bg as any)?.data || bg
@@ -318,8 +329,15 @@
                     {#if !altKeyPressed && bg && (viewMode !== "lyrics" || noQuickEdit) && (background || layers.includes("background"))}
                         {#key $refreshSlideThumbnails}
                             <div class="background" style="zoom: {1 / ratio};{slideFilter}" class:ghost={!background}>
-                                <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} {mediaStyle} bind:duration getDuration />
-                                <!-- loadFullImage={!!(bg.path || bg.id)} -->
+                                {#if stillIcon}
+                                    <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
+                                    {#if (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath && thumbnailPath !== failedThumbnail}
+                                        <img class="stillPicture" src={thumbnailPath} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
+                                    {/if}
+                                {:else}
+                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} {mediaStyle} bind:duration getDuration />
+                                    <!-- loadFullImage={!!(bg.path || bg.id)} -->
+                                {/if}
                             </div>
                         {/key}
                     {/if}
@@ -589,6 +607,11 @@
         height: 100%;
         position: absolute;
         top: 0;
+    }
+    .background .stillPicture {
+        position: absolute;
+        top: 0;
+        left: 0;
     }
     .background.ghost {
         opacity: 0.4;
