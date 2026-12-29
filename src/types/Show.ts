@@ -101,6 +101,7 @@ export interface Slide {
         background?: boolean
         color?: string
         backgroundImage?: string
+        ownBackground?: boolean // the background was chosen for this slide, so a template keeps it
         resolution?: Resolution
     }
     children?: string[]
@@ -468,6 +469,8 @@ export interface Media {
     loop?: boolean
     filters?: string
     base64?: string // saving media data
+    data?: { type?: string; id?: string; name?: string } // online player
+    fromTemplate?: boolean // added by a template, and not chosen for this show
     cloud?: { [key: string]: string }
 }
 
@@ -582,6 +585,8 @@ export interface TemplateSettings {
     resolution?: Resolution
     backgroundColor?: string
     backgroundPath?: string
+    backgroundMedia?: Media // used instead of "backgroundPath" for online players, websites and inputs like cameras
+    clearBackground?: boolean // a color or no background was chosen, so a picture from before should not stay behind the text
     overlayId?: string
     firstSlideTemplate?: string
     createFirstSlide?: boolean
@@ -633,6 +638,7 @@ export interface OutBackground {
     folderPath?: string // project media folder
 
     isStandalone?: boolean // standalone background type
+    showId?: ID // the show it is a background in
 }
 
 export interface OutSlide {

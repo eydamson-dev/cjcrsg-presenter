@@ -15,6 +15,7 @@
     import { clone } from "../helpers/array"
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
     import { _show } from "../helpers/shows"
+    import { getTemplateOutBackground } from "../helpers/templateBackground"
     import Image from "../media/Image.svelte"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
@@ -236,8 +237,14 @@
     }
     const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues))
     let styleTemplate: Template | null = null
-    const getStyleTemplateData = () => (styleTemplate = getStyleTemplate(slide!, currentStyle))
-    $: templateBackground = styleTemplate?.settings?.backgroundPath || ""
+    // a copy, so editing the template does not change what is on the screen
+    const getStyleTemplateData = () => (styleTemplate = clone(getStyleTemplate(slide!, currentStyle)))
+    // the same words might be shown again to get the new background
+    $: if (slide && !slide.silentIndexUpdate) getStyleTemplateData()
+    $: if (refreshVersion > 0) getStyleTemplateData()
+    // as text, so the same background is not started again by the next slide
+    $: templateBackgroundStr = JSON.stringify(getTemplateOutBackground(styleTemplate?.settings))
+    $: templateBackground = JSON.parse(templateBackgroundStr) as OutBackground | null
 
     // lines
     let lines: { [key: string]: { start: number | null; end: number | null; linesStart?: number | null; linesEnd?: number | null; clickRevealed?: boolean } } = {}
@@ -337,7 +344,7 @@
 
     // values
     // a composited layer is drawn under the captured page, so it goes transparent; a mirror never does
-    $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || currentStyle?.background || slide?.settings?.backgroundColor || "black"
+    $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || slide?.settings?.backgroundColor || currentStyle?.background || "black"
     $: layerUnder = !mirror && !!($compositedOutputs[outputId] || $mediaLayered[outputId])
     $: backgroundColor = currentOutput?.transparent || layerUnder ? "transparent" : opaqueBackground
     // the backdrop switches unfaded, so it never covers the video
@@ -353,8 +360,8 @@
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
     $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true }
-    $: templateBackgroundData = { path: templateBackground, loop: true, ...($media[templateBackground] || {}) }
-    $: backgroundData = templateBackground ? templateBackgroundData : background
+    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($media[templateBackground.path || ""] || {}) } : null
+    $: backgroundData = templateBackgroundData || background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }

@@ -3,11 +3,13 @@ import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { getKindInfo } from "../../../types/ShowKind"
 import { breakLongLines, removeItemValues } from "../../show/slides"
-import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
+import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, categories, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
 import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
 import { getItemText } from "../edit/scripts/textStyle"
+import { getItemKind } from "../library/kinds"
+import { hasOwnBackground, keepOwnColor } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID } from "./array"
 import { history } from "./history"
@@ -31,12 +33,46 @@ export const historyActions = ({ obj, undo = null }: any) => {
         SLIDES: () => handleSlides(obj, data, initializing),
         TEMPLATE: () => handleTemplate(obj, data, initializing),
         SHOW_LAYOUT: () => handleShowLayout(obj, data, initializing),
-        SHOW_ITEMS: () => handleShowItems(obj, data, initializing)
+        SHOW_ITEMS: () => handleShowItems(obj, data, initializing),
+        BACKGROUNDS: () => handleBackgrounds(obj, data, initializing)
     }
 
     if (obj) console.info("HISTORY " + (initializing ? "INIT" : undo ? "UNDO" : "REDO") + ` [${obj.id}]:`, clone(obj))
 
     return actions
+}
+
+/** The settings of several templates and the backgrounds of several shows, as one step. */
+function handleBackgrounds(obj, data, initializing) {
+    const newTemplates = data.templates || {}
+    const newShows = data.shows || {}
+
+    if (initializing) {
+        const oldTemplates = Object.keys(newTemplates).map((id) => [id, get(templates)[id]?.settings || {}])
+        const oldShows = Object.keys(newShows).map((id) => {
+            const { layouts, media, slides } = get(showsCache)[id] || {}
+            return [id, { layouts, media, slides }]
+        })
+        obj.oldData = clone({ templates: Object.fromEntries(oldTemplates), shows: Object.fromEntries(oldShows) })
+    }
+
+    // new objects, so what is on the screen keeps the old ones
+    if (Object.keys(newTemplates).length) {
+        templates.update((a) => {
+            Object.entries<any>(newTemplates).forEach(([id, settings]) => {
+                if (a[id]) a[id] = { ...a[id], settings: clone(settings), modified: Date.now() }
+            })
+            return a
+        })
+    }
+    if (Object.keys(newShows).length) {
+        showsCache.update((a) => {
+            Object.entries<any>(newShows).forEach(([id, changes]) => {
+                if (a[id]) a[id] = { ...a[id], ...clone(changes), timestamps: { ...a[id].timestamps, modified: Date.now() } }
+            })
+            return a
+        })
+    }
 }
 
 function handleUpdate(obj, data, initializing) {
@@ -720,6 +756,11 @@ function handleTemplate(obj, data, initializing) {
         const firstSlideTemplateId = template?.settings?.firstSlideTemplate || ""
         const previousFirstSlideTemplateId = get(templates)[data.previousData?.template || ""]?.settings?.firstSlideTemplate || ""
 
+        // decided before any slide is changed
+        const isSong = getItemKind(show, get(categories)) === "song"
+        const isOpening = obj.save === false
+        const songHasOwnBackground = isSong && hasOwnBackground(show, data.remember.layout, previousTemplateId || "", get(templates))
+
         Object.entries(slides).forEach(([id, slide]) => {
             if (!slide) return
             const isGroupLocked = !!slide.locked
@@ -795,16 +836,19 @@ function handleTemplate(obj, data, initializing) {
 
             show.slides[id].items = clone(newItems)
             if (!show.slides[id].settings) show.slides[id].settings = {}
+            const oldSettings = clone(show.slides[id].settings)
+            const keepBackground = songHasOwnBackground || (isOpening && !!oldSettings.ownBackground)
             if (slideTemplate.settings?.backgroundColor) show.slides[id].settings.color = slideTemplate.settings?.backgroundColor
 
             const isFirst = templateMode === "global" && id === firstLayoutSlideId
             const firstTemplateForUpdate = isFirst && firstSlideTemplateId && (appliedFirstOverride || slide.settings?.template === firstSlideTemplateId) ? firstSlideTemplateId : undefined
             show.slides[id] = updateSlideFromTemplate(show.slides[id], slideTemplate, isFirst, changeOverflowItems, firstTemplateForUpdate)
+            keepOwnColor(show.slides[id], oldSettings, isSong || isOpening)
 
             const slideRefs = ref.filter((a) => a.id === id)
             const oldTemplate = get(templates)[previousTemplateId || ""] || {}
             slideRefs.forEach((slideRef) => {
-                const newLayoutData = updateLayoutsFromTemplate(show.layouts, show.media, slideTemplate, oldTemplate, data.remember.layout, slideRef, templateMode, changeOverflowItems)
+                const newLayoutData = updateLayoutsFromTemplate(show.layouts, show.media, slideTemplate, oldTemplate, data.remember.layout, slideRef, templateMode, changeOverflowItems, keepBackground)
                 show.layouts = newLayoutData.layouts
                 show.media = newLayoutData.media
             })

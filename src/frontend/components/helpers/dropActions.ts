@@ -28,6 +28,7 @@ import { updateActiveSceneOutputs } from "./output"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
+import { setTemplateBackgroundPath } from "./templateBackground"
 
 function getId(drag: Selected): string {
     const id = ""
@@ -491,8 +492,7 @@ export const dropActions = {
 
             if (!files[drop.id]?.includes(getExtension(mediaPath))) return
 
-            const templateSettings = get(templates)[templateId]?.settings || {}
-            const newData = { key: "settings", data: { ...templateSettings, backgroundPath: mediaPath } }
+            const newData = { key: "settings", data: setTemplateBackgroundPath(get(templates)[templateId]?.settings, mediaPath) }
 
             history({ id: "UPDATE", newData, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
 

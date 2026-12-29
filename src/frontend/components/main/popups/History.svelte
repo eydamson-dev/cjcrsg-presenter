@@ -22,6 +22,7 @@
         TEMPLATE: "Changed template",
         SHOW_LAYOUT: "Updated show layout",
         SHOW_ITEMS: "Updated show items",
+        BACKGROUNDS: "Changed backgrounds",
         // UPDATE
         UPDATE_stage: "Updated stage show",
         UPDATE_project: "Updated project",

@@ -5,11 +5,16 @@
     import YouTube from "../drawer/player/YouTube.svelte"
     import { _show } from "../helpers/shows"
     import { videoSync } from "../media/video/videoSync"
+    import { getLoopedDifference } from "../media/video/videoTime"
 
     export let id: string
     export let outputId = ""
     export let preview = false
     export let mirror = false
+    /** shown behind a slide, so there is nothing on it to click */
+    export let background = false
+    export let loop = false
+    export let muted = true
 
     let data: { type: "youtube" | "vimeo"; id: string; name?: string } | null = null
     $: if (!$playerVideos[id]) getProjectData()
@@ -22,10 +27,8 @@
 
     $: video = $playerVideos[id] || data
 
-    export let videoData = { muted: true, paused: false, loop: false, duration: 0 }
+    export let videoData = { muted, paused: false, loop, duration: 0 }
     export let videoTime = 0
-
-    // TODO: looping player videos does not work!
 
     let actualVideoTime = 0
     let lastLive: { time: number; at: number } | null = null
@@ -46,7 +49,7 @@
                         if (Math.abs(data.currentTime - expected) > 1.5) videoTime = data.currentTime
                     }
                     lastLive = { time: data.currentTime, at: now }
-                } else if (Math.abs(actualVideoTime - data.currentTime) > (data.paused ? 0.5 : 2)) {
+                } else if (getLoopedDifference(actualVideoTime, data.currentTime, data.loop ? data.duration : 0) > (data.paused ? 0.5 : 2)) {
                     // update video time if significant difference
                     videoTime = data.currentTime
                 }
@@ -65,7 +68,7 @@
 
 {#if video?.type === "youtube"}
     {#key video.id}
-        <YouTube id={video.id} bind:videoData bind:videoTime bind:actualVideoTime {preview} {mirror} on:loaded on:ended />
+        <YouTube id={video.id} bind:videoData bind:videoTime bind:actualVideoTime {preview} {mirror} {background} on:loaded on:ended />
     {/key}
 {:else if video?.type === "vimeo"}
     {#key video.id}

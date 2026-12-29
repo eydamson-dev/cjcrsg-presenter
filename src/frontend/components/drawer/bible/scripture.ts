@@ -22,6 +22,7 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { getTemplateBackground, getTemplateOutBackground } from "../../helpers/templateBackground"
 import { addToOpenService } from "../../service/openService"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
@@ -349,7 +350,9 @@ export async function playScripture() {
     const attributionString = getMergedAttribution(biblesContent, attributions)
     const includeCount = 3
 
-    const settings = { backgroundColor: _template.getSetting("backgroundColor") }
+    const templateBackground = getTemplateOutBackground(_template.template.settings)
+    // with the path, so the output knows when the background has changed
+    const settings = { backgroundColor: _template.getSetting("backgroundColor"), backgroundPath: templateBackground?.path }
 
     const tempItems: Item[] = slides[0] || []
     const categoryId = get(drawerTabsData).scripture?.activeSubTab || ""
@@ -358,17 +361,20 @@ export async function playScripture() {
 
     setOutput("slide", { id: "temp", categoryId, tempItems, previousSlides, nextSlides, attributionString, translations: biblesContent.length, settings, customDynamicValues: slideDynamicValues[0] })
 
-    const templateBackground = _template.getSetting("backgroundPath")
-
     // play template background
-    if (!templateBackground) return
+    if (!templateBackground) {
+        // the one from the scripture before should not stay, and none at all when a color was chosen
+        const oldBackground = getFirstActiveOutput()?.out?.background
+        if (oldBackground && (oldBackground.showId === "temp" || _template.getSetting("clearBackground"))) setOutput("background", null)
+        return
+    }
 
     // get style (for media "fit")
     const currentOutput = getFirstActiveOutput()
     const currentStyle = get(styles)[currentOutput?.style || ""] || {}
 
-    const mediaStyle = getMediaStyle(get(media)[templateBackground], currentStyle)
-    setOutput("background", { path: templateBackground, loop: true, muted: true, ...mediaStyle })
+    const mediaStyle = getMediaStyle(get(media)[templateBackground.path || ""], currentStyle)
+    setOutput("background", { ...templateBackground, ...mediaStyle, showId: "temp" })
 
     ///
 
@@ -1873,10 +1879,10 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
     const scriptureTemplateId = getScriptureTemplateId() || ""
     const _template = new TemplateHelper(scriptureTemplateId)
     const backgroundColor = _template.getSetting("backgroundColor")
-    const backgroundPath = _template.getSetting("backgroundPath")
+    const background = getTemplateBackground(_template.template.settings)
     const media = {}
     const backgroundId = uid(5)
-    if (backgroundPath) media[backgroundId] = { path: backgroundPath, loop: true, muted: true }
+    if (background) media[backgroundId] = background
 
     const slides2: any = {}
     const layouts: any[] = []
@@ -1894,7 +1900,8 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
 
         const l: any = { id }
 
-        if (backgroundPath && i === 0) l.background = backgroundId
+        if (background && i === 0) l.background = backgroundId
+        else if (i === 0 && _template.getSetting("clearBackground")) l.actions = { slideActions: [{ id: uid(), triggers: ["clear_background"], actionValues: { clear_background: {} } }] }
 
         layouts.push(l)
     })
@@ -1907,12 +1914,14 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
             const firstTemplateSettings = firstTemplate?.settings
             slides2[firstLayoutId].settings = { ...(slides2[firstLayoutId].settings || {}), template: firstSlideTemplateId }
             if (firstTemplateSettings?.backgroundColor) slides2[firstLayoutId].color = firstTemplateSettings.backgroundColor
-            if (firstTemplateSettings?.backgroundPath) {
-                const existingMediaId = Object.entries(media as Record<string, any>).find(([, value]) => value.path === firstTemplateSettings.backgroundPath)?.[0]
-                const mediaId = existingMediaId || uid(5)
-                media[mediaId] = { path: firstTemplateSettings.backgroundPath, loop: true, muted: true }
-                const firstLayout = layouts.find((layout) => layout.id === firstLayoutId)
-                if (firstLayout) firstLayout.background = mediaId
+            const firstBackground = getTemplateBackground(firstTemplateSettings)
+            if (firstBackground && firstBackground.path !== background?.path) {
+                const mediaId = uid(5)
+                media[mediaId] = firstBackground
+                layouts[0].background = mediaId
+                delete layouts[0].actions
+                // it would continue on the next slides
+                if (background && layouts[1]) layouts[1].background = backgroundId
             }
         }
     }
@@ -1984,7 +1993,8 @@ function fixHTMLTags(items: Item[]) {
     return items
 }
 
-function getScriptureTemplateId() {
+/** The template a scripture gets when it is shown now. */
+export function getScriptureTemplateId() {
     const scriptureTemplate = get(scriptureSettings).template || "scripture"
 
     const onlyOneNormalOutput = getAllNormalOutputs().length === 1

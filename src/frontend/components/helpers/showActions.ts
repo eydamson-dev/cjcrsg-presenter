@@ -380,6 +380,11 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
             })
         }
 
+        // the operator can go straight to a slide without any background, then one from another slide of this show should not stay
+        const oldBackground = get(outputs)[outputId]?.out?.background
+        const backgroundShowId = showId === "active" ? get(activeShow)?.id || "" : showId
+        if (!background && oldBackground?.showId === backgroundShowId && oldBackground.loop !== false && !oldBackground.isStandalone) setOutput("background", null, false, outputId)
+
         // nextTimer - start next slide timer immediately before any awaits
         nextSlideTimers(outputId)
 
@@ -418,6 +423,8 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     muted,
                     ...mediaStyle,
                     isStandalone,
+                    // the picture of a single slide has never been cleared by the next slide
+                    ...(isSlideBg ? {} : { showId: backgroundShowId }),
                     bindings
                 }
 

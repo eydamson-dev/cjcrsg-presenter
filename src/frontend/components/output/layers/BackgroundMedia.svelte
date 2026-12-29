@@ -35,6 +35,9 @@
     $: fadeOnly = [transition?.in?.type || transition?.type, transition?.out?.type || transition?.type].every((t) => !t || t === "fade" || t === "none")
     $: layerable = $mediaLayersEnabled && !mirror && !!outputId && fadeOnly && !animationStyle && !$outputs[outputId]?.transparent
 
+    // from a slide, scripture or template, and not played by itself
+    $: isBehindSlide = data.type === "player" && data.isStandalone === false
+
     let mediaStyle: MediaStyle = {}
     $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
 </script>
@@ -67,9 +70,9 @@
         {/key}
     {:else if type === "player"}
         <!-- prevent showing controls in output -->
-        {#if $special.hideCursor || $playerVideos[id]?.type !== "youtube"}<div class="overlay" />{/if}
+        {#if $special.hideCursor || isBehindSlide || $playerVideos[id]?.type !== "youtube"}<div class="overlay" />{/if}
         <!-- on:ended={videoEnded} -->
-        <Player {outputId} {id} {mirror} on:loaded />
+        <Player {outputId} {id} {mirror} background={isBehindSlide} loop={data.loop === true} muted={data.muted !== false} on:loaded />
     {/if}
 </OutputTransition>
 

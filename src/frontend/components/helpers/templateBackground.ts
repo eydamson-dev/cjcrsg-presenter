@@ -1,0 +1,62 @@
+import type { Media, OutBackground, TemplateSettings } from "../../../types/Show"
+import type { BackgroundSource } from "../present/backgroundSource"
+
+// The only place that reads and writes the background of a template. A picture or video is stored as "backgroundPath", like
+// in FreeShow. Everything else, like YouTube and cameras, needs more than a path and is stored as "backgroundMedia".
+
+/** The picture, video, online player or input behind a template. It plays over and over without sound. */
+export function getTemplateBackground(settings: TemplateSettings | undefined | null): Media | null {
+    const own = settings?.backgroundMedia
+    if (own?.path) return { ...own, loop: true, muted: true }
+    return settings?.backgroundPath ? { path: settings.backgroundPath, loop: true, muted: true } : null
+}
+
+/** The way it's put on an output. */
+export function getTemplateOutBackground(settings: TemplateSettings | undefined | null): OutBackground | null {
+    const background = getTemplateBackground(settings)
+    if (!background) return null
+
+    const { path, name, type, cameraGroup } = background
+    // an online player that is not marked as behind the text is cleared by the next slide
+    return { path, ...(type ? { name, type } : {}), ...(cameraGroup ? { cameraGroup } : {}), loop: true, muted: true, isStandalone: false }
+}
+
+export function changeTemplateBackground(settings: TemplateSettings | undefined, source: BackgroundSource): TemplateSettings {
+    const changed: TemplateSettings = { ...settings }
+    delete changed.backgroundPath
+    delete changed.backgroundMedia
+    delete changed.clearBackground
+
+    if (source.type === "media") {
+        const isFile = source.media.type === "image" || source.media.type === "video"
+        if (isFile) changed.backgroundPath = source.media.path
+        else changed.backgroundMedia = source.media
+        return changed
+    }
+
+    changed.clearBackground = true
+    if (source.type === "color") changed.backgroundColor = source.color
+    else delete changed.backgroundColor
+    return changed
+}
+
+/** For a file picker. Without any path the background is removed. */
+export function setTemplateBackgroundPath(settings: TemplateSettings | undefined, path: string): TemplateSettings {
+    const changed: TemplateSettings = { ...settings, backgroundPath: path }
+    delete changed.backgroundMedia
+    delete changed.clearBackground
+    return changed
+}
+
+const DEFAULT_SCRIPTURE = /^scripture(_\d+)?$/
+
+/** All the templates scripture can use without the user choosing another one. The app switches between the default ones by the number of Bibles. */
+export function getUsedScriptureTemplates(templates: { [id: string]: { settings?: TemplateSettings } }, chosenId: string, currentId: string, styleTemplateIds: string[]): string[] {
+    const ids = [currentId, chosenId, ...styleTemplateIds]
+    if (ids.some((id) => DEFAULT_SCRIPTURE.test(id))) ids.push(...Object.keys(templates).filter((id) => DEFAULT_SCRIPTURE.test(id)))
+
+    // the first slide can have another template, which only matters when it has its own background
+    const firstIds = ids.map((id) => templates[id]?.settings?.firstSlideTemplate || "").filter((id) => getTemplateBackground(templates[id]?.settings) || templates[id]?.settings?.backgroundColor)
+
+    return [...new Set([...ids, ...firstIds])].filter((id) => templates[id])
+}

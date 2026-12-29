@@ -19,9 +19,11 @@
     import { translateText } from "../../utils/language"
     import BackgroundRow from "./BackgroundRow.svelte"
     import ItemHeader from "./ItemHeader.svelte"
+    import { getFileSource, type BackgroundSource } from "./backgroundSource"
     import LyricsPage from "./LyricsPage.svelte"
+    import { setBackground } from "./setBackground"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
-    import { writeOutParts, changeLinesPerSlide, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, isPartName, setSongBackground, setSongColor, setSongPage, unlockSong } from "./songActions"
+    import { writeOutParts, changeLinesPerSlide, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, isPartName, setSongPage, unlockSong } from "./songActions"
     import SongOrder from "./SongOrder.svelte"
     import SongTools from "./SongTools.svelte"
     import { readSong, writePage, type SongPage } from "./songPage"
@@ -133,6 +135,10 @@
         action(readSong(getPlainEditorText(showId)))
     }
 
+    function changeBackground(source: BackgroundSource | null) {
+        if (source) changeSong(() => setBackground(showId, "all", source))
+    }
+
     // CONTROLS
 
     $: styleItem = getFirstTextItem(currentShow)
@@ -209,7 +215,7 @@
 <!-- "editTools" keeps the text selected -->
 <div class="tools editTools">
     {#if backgroundOpened && !isEmpty && !isLocked}
-        <BackgroundRow isSong path={backgroundMedia?.path || backgroundMedia?.id || ""} color={slideColor} on:picture={(e) => changeSong(() => setSongBackground(showId, e.detail))} on:remove={() => changeSong(() => setSongBackground(showId, ""))} on:color={(e) => changeSong(() => setSongColor(showId, e.detail))} />
+        <BackgroundRow isSong path={backgroundMedia?.path || backgroundMedia?.id || ""} color={slideColor} on:picture={(e) => changeBackground(getFileSource(e.detail))} on:remove={() => changeBackground({ type: "none" })} on:color={(e) => changeBackground({ type: "color", color: e.detail })} />
     {/if}
 
     <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />

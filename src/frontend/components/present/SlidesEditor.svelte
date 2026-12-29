@@ -19,7 +19,9 @@
     import Center from "../system/Center.svelte"
     import BackgroundRow from "./BackgroundRow.svelte"
     import ItemHeader from "./ItemHeader.svelte"
-    import { changeSlideText, removeSlideBackground, setSlideBackground, setSlideColor } from "./slideActions"
+    import { getFileSource, type BackgroundSource } from "./backgroundSource"
+    import { setBackground } from "./setBackground"
+    import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
     import SlidePicker from "./SlidePicker.svelte"
     import PictureButton from "./PictureButton.svelte"
@@ -70,6 +72,10 @@
         const slides = clone(currentShow.slides)
         ;[ref.id, ref.parent?.id || ""].forEach((id) => slides[id] && delete slides[id].locked)
         storeShow(showId, { slides })
+    }
+
+    function changeBackground(source: BackgroundSource | null) {
+        if (source) setBackground(showId, [index], source)
     }
 
     // TEXT
@@ -164,7 +170,7 @@
     </div>
 
     {#if backgroundOpened && slide && !isLocked}
-        <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => setSlideBackground(showId, ref, e.detail)} on:remove={() => removeSlideBackground(showId, refs, index)} on:color={(e) => setSlideColor(showId, ref.id, e.detail)} />
+        <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => changeBackground(getFileSource(e.detail))} on:remove={() => changeBackground({ type: "none" })} on:color={(e) => changeBackground({ type: "color", color: e.detail })} />
     {/if}
 
     {#if slide}

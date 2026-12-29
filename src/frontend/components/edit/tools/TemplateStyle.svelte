@@ -6,6 +6,7 @@
     import { clone, keysToID, sortByName } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import Icon from "../../helpers/Icon.svelte"
+    import { setTemplateBackgroundPath } from "../../helpers/templateBackground"
     import InputRow from "../../input/InputRow.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialColorInput from "../../inputs/MaterialColorInput.svelte"
@@ -44,6 +45,11 @@
         update()
     }
 
+    function setBackgroundPath(path: string) {
+        settings = setTemplateBackgroundPath(settings, path)
+        update()
+    }
+
     $: overlayList = sortByName(keysToID($overlays))
         .filter((a) => a.name)
         .map((a) => ({ value: a.id, label: a.name }))
@@ -78,7 +84,7 @@
         />
 
         <InputRow>
-            <MaterialFilePicker label="edit.background_media" value={settings.backgroundPath} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setValue(e, "backgroundPath")} allowEmpty />
+            <MaterialFilePicker label="edit.background_media" value={settings.backgroundPath || settings.backgroundMedia?.name} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setBackgroundPath(e.detail)} allowEmpty />
             <!-- {#if settings.backgroundPath}<MaterialButton title="titlebar.edit" icon="edit" on:click={editBackgroundImage} />{/if} -->
         </InputRow>
     </div>

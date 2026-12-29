@@ -1,0 +1,226 @@
+import { uid } from "uid"
+import type { Media, Show, SlideData } from "../../../types/Show"
+import type { BackgroundSource } from "./backgroundSource"
+
+// A background continues on the next slides, until one of them has its own or clears it. So when one slide is changed,
+// the slides after it might need their own to keep what they show. This follows "updateOut" in showActions.ts.
+
+type ShowParts = Pick<Show, "layouts" | "media" | "slides">
+
+/** A slide in the arrangement. The same slide can be there more than once. */
+interface Place {
+    slideId: string
+    data: SlideData
+    /** the data of a child slide is stored in its parent */
+    parent: SlideData | null
+}
+
+/** What continues on the next slide: the id of the media, null when it was cleared, or undefined when nothing was set */
+type Continuing = string | null | undefined
+
+const CLEAR = "clear_background"
+// a picture set on the slide itself, that is not in the media list of the show
+const IMAGE = "image:"
+
+/** In the same order as "getLayoutRef" */
+function getPlaces(show: ShowParts, layoutId: string): Place[] {
+    const places: Place[] = []
+    show.layouts?.[layoutId]?.slides?.forEach((data) => {
+        const slide = show.slides?.[data?.id]
+        if (!slide) return
+
+        places.push({ slideId: data.id, data, parent: null })
+        // some old shows have a list in the list
+        slide.children?.flat().forEach((childId) => {
+            if (show.slides[childId]) places.push({ slideId: childId, data: data.children?.[childId] || {}, parent: data })
+        })
+    })
+    return places
+}
+
+const getActions = (place: Place) => place.data.actions?.slideActions || []
+const hasClear = (place: Place) => getActions(place).some((action) => action?.triggers?.includes(CLEAR))
+const isPlayedOnce = (item: Media | undefined) => item?.loop === false || item?.videoType === "foreground"
+
+function getContinuing(previous: Continuing, { data }: Place, clears: boolean, media: Show["media"]): Continuing {
+    if (data.disabled) return previous
+    if (data.background && isPlayedOnce(media[data.background])) return undefined
+    if (clears) return null
+    return data.background || previous
+}
+
+/** The id of the media a slide shows, also when the operator goes straight to it. */
+function getShown(place: Place, continuing: Continuing, show: ShowParts): string | null {
+    const image = show.slides[place.slideId].settings?.backgroundImage
+    if (!place.data.background && image) return IMAGE + image
+
+    const id = place.data.background || continuing
+    return id && show.media[id] ? id : null
+}
+
+function getAllShown(places: Place[], show: ShowParts) {
+    let continuing: Continuing
+    return places.map((place) => {
+        continuing = getContinuing(continuing, place, hasClear(place), show.media)
+        return getShown(place, continuing, show)
+    })
+}
+
+/** The background of each slide in the arrangement, as it is on the screen. */
+export function getShownBackgrounds(show: ShowParts, layoutId: string): (Media | null)[] {
+    return getAllShown(getPlaces(show, layoutId), show).map((shown) => {
+        if (shown?.startsWith(IMAGE)) return { path: shown.slice(IMAGE.length) }
+        return shown ? show.media[shown] : null
+    })
+}
+
+/** Slides that are locked, by themselves or by their part, can't be changed. */
+export function getUnlockedIndexes(show: ShowParts, layoutId: string, indexes: number[] | "all"): number[] {
+    return getPlaces(show, layoutId).flatMap(({ slideId, parent }, i) => {
+        if (indexes !== "all" && !indexes.includes(i)) return []
+        return show.slides[slideId].locked || (parent && show.slides[parent.id]?.locked) ? [] : [i]
+    })
+}
+
+/** Changes the background of these slides in the arrangement, and every other slide keeps the one it had. The show itself is not changed. */
+export function changeBackgrounds(show: ShowParts, layoutId: string, indexes: number[], source: BackgroundSource): ShowParts {
+    const changed: ShowParts = structuredClone({ layouts: show.layouts, media: show.media || {}, slides: show.slides })
+    const places = getPlaces(changed, layoutId)
+    const targets = new Set(indexes.filter((i) => places[i]))
+    if (!targets.size) return changed
+
+    const targetIds = new Set([...targets].map((i) => places[i].slideId))
+    const shownBefore = Object.keys(changed.layouts).map((id) => {
+        const layoutPlaces = id === layoutId ? places : getPlaces(changed, id)
+        return { id, places: layoutPlaces, shown: getAllShown(layoutPlaces, changed) }
+    })
+
+    // the picture of a slide itself is the same everywhere the slide is used
+    const removedImages = new Set<string>()
+    targetIds.forEach((slideId) => {
+        const { settings } = changed.slides[slideId]
+        if (!settings?.backgroundImage) return
+
+        const isUsedElsewhere = shownBefore.some((layout) => layout.places.some((place, i) => place.slideId === slideId && !(layout.id === layoutId && targets.has(i))))
+        // a picture in the arrangement is shown instead of it
+        if (source.type === "media" && isUsedElsewhere) return
+
+        delete settings.backgroundImage
+        removedImages.add(slideId)
+    })
+
+    const newId = source.type === "media" ? addBackgroundMedia(changed.media, source.media) : null
+    shownBefore.forEach((layout) => {
+        const isActive = layout.id === layoutId
+        if (!isActive && !layout.places.some(({ slideId }) => removedImages.has(slideId))) return
+        writeBackgrounds(changed, layout.places, layout.shown, isActive ? targets : new Set(), newId)
+    })
+
+    targetIds.forEach((slideId) => {
+        const slide = changed.slides[slideId]
+        slide.settings = { ...slide.settings, ownBackground: true }
+        // a picture keeps the color behind it
+        if (source.type === "color") slide.settings.color = source.color
+        else if (source.type === "none") delete slide.settings.color
+    })
+
+    return changed
+}
+
+/** Writes as little as possible: nothing where it already continues from the slide before. */
+function writeBackgrounds(show: ShowParts, places: Place[], shownBefore: (string | null)[], targets: Set<number>, newId: string | null) {
+    let continuing: Continuing
+
+    places.forEach((place, i) => {
+        if (targets.has(i)) {
+            delete place.data.background
+            if (newId) {
+                removeClear(place)
+                const hasImage = !!show.slides[place.slideId].settings?.backgroundImage
+                if (continuing !== newId || hasImage) setOwn(place, newId)
+            } else if (continuing !== null) {
+                // also needed on the first slide, or the background of the show before this one would stay
+                addClear(place)
+            }
+        } else {
+            const now = getShown(place, getContinuing(continuing, place, hasClear(place), show.media), show)
+            const before = shownBefore[i]
+            if (now !== before) {
+                if (!before) addClear(place)
+                else setOwn(place, before.startsWith(IMAGE) ? addBackgroundMedia(show.media, getImage(before)) : before)
+            }
+        }
+
+        continuing = getContinuing(continuing, place, hasClear(place), show.media)
+    })
+}
+
+function getImage(shown: string): Media {
+    const path = shown.slice(IMAGE.length)
+    return { path, name: path.split(/[\\/]/).pop() || path }
+}
+
+/** The data of a child slide might not be stored yet. */
+function storeData({ slideId, data, parent }: Place) {
+    if (parent) parent.children = { ...parent.children, [slideId]: data }
+}
+
+function setOwn(place: Place, mediaId: string) {
+    place.data.background = mediaId
+    storeData(place)
+}
+
+function addClear(place: Place) {
+    if (hasClear(place)) return
+    place.data.actions = { ...place.data.actions, slideActions: [...getActions(place), { id: uid(), triggers: [CLEAR], actionValues: { [CLEAR]: {} } }] }
+    storeData(place)
+}
+
+function removeClear(place: Place) {
+    const { actions } = place.data
+    if (!actions) return
+
+    // old shows
+    delete actions.clearBackground
+    if (!hasClear(place)) return
+    actions.slideActions = getActions(place)
+        .map((action) => (action?.triggers?.includes(CLEAR) ? { ...action, triggers: action.triggers.filter((trigger) => trigger !== CLEAR) } : action))
+        .filter((action) => !action?.triggers || action.triggers.length)
+}
+
+/** Returns the id of the media, and adds it if the show doesn't have it yet. */
+function addBackgroundMedia(media: Show["media"], item: Media) {
+    const existing = Object.keys(media).find((id) => isSameBackground(media[id], item))
+    if (existing) return existing
+
+    const id = uid(5)
+    media[id] = structuredClone(item)
+    return id
+}
+
+/** The same file can also be in the show in another way, like a video that is played once with sound. */
+function isSameBackground(a: Media | undefined, b: Media) {
+    if (!a || a.fromTemplate || (a.path || a.id) !== (b.path || b.id)) return false
+    if ((a.cameraGroup || "") !== (b.cameraGroup || "") || (a.type && b.type && a.type !== b.type)) return false
+    if (isPlayedOnce(a) !== isPlayedOnce(b) || (a.muted !== false) !== (b.muted !== false)) return false
+    return !b.videoType || a.videoType === b.videoType
+}
+
+/** The background of a whole song is stored on its first slide. It stays there when another part becomes the first one. */
+export function keepSongBackground(oldSlides: SlideData[], newSlides: SlideData[]): SlideData[] {
+    const slides = structuredClone(newSlides)
+    const toPlace = (data: SlideData): Place => ({ slideId: data.id, data, parent: null })
+    const isSet = (data: SlideData | undefined) => !!data && (!!data.background || hasClear(toPlace(data)))
+
+    const [first, ...others] = oldSlides
+    const isWholeSong = isSet(first) && !others.some(isSet) && !oldSlides.some((data) => Object.values(data?.children || {}).some(isSet))
+    if (!slides[0] || !isWholeSong) return slides
+
+    slides.forEach((data) => {
+        delete data.background
+        removeClear(toPlace(data))
+    })
+    if (first.background) slides[0].background = first.background
+    else addClear(toPlace(slides[0]))
+    return slides
+}

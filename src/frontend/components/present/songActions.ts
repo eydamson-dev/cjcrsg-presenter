@@ -8,7 +8,7 @@ import { getGlobalGroup } from "../helpers/show"
 import { getFormattedShow } from "../show/formatTextEditor"
 import { setLinesPerSlide } from "../show/lyrics/lyricsText"
 import { toggleShowLock } from "../show/showOptions"
-import { addMedia } from "./slideActions"
+import { keepSongBackground } from "./slideBackgrounds"
 import { cleanUpLyrics, getNameLines, readPage, writePage, writeSong, type SongPage } from "./songPage"
 import { storeShow } from "./storeShow"
 import { changeTextItem, isTextItem, type TextChange } from "./textStyles"
@@ -57,6 +57,15 @@ function setSongText(showId: string, songText: string, override = "", originalSh
                     line.text?.forEach((text) => (text.style = modelStyle))
                 })
             })
+        })
+    }
+
+    // a new part gets the color that was chosen for the whole song
+    const oldSettings = Object.values(oldShow.slides || {}).map((slide) => slide?.settings)
+    const color = oldSettings[0]?.color
+    if (color && oldSettings.every((settings) => settings?.ownBackground && settings.color === color)) {
+        Object.entries(show.slides).forEach(([id, slide]) => {
+            if (!oldShow.slides[id]) slide.settings = { ...slide.settings, color, ownBackground: true }
         })
     }
 
@@ -127,44 +136,9 @@ export function setSongOrder(showId: string, layoutSlides: Show["layouts"][strin
     const oldSlides = show.layouts[layoutId].slides
     const slides = clone(layoutSlides)
 
-    // the background of the song is on its first slide
-    const background = oldSlides[0]?.background
-    if (background && slides[0] && !oldSlides.slice(1).some((slide) => slide.background)) {
-        slides.forEach((slide) => delete slide.background)
-        slides[0].background = background
-    }
-
     const layouts = clone(show.layouts)
-    layouts[layoutId].slides = slides
+    layouts[layoutId].slides = keepSongBackground(oldSlides, slides)
     storeShow(showId, { layouts })
-}
-
-/** Uses one picture or video for the whole song. Without any path the background is removed. */
-export function setSongBackground(showId: string, path: string) {
-    const show = get(showsCache)[showId]
-    const layoutId = show?.settings?.activeLayout
-    if (!show?.layouts?.[layoutId]?.slides?.length) return
-
-    const layouts = clone(show.layouts)
-    const { slides } = layouts[layoutId]
-    slides.forEach((slide) => {
-        delete slide.background
-        Object.values(slide.children || {}).forEach((child: any) => delete child?.background)
-    })
-
-    const media = clone(show.media || {})
-    if (path) {
-        // it continues on the next slides
-        const firstSlide = slides.find((slide) => !slide.disabled) || slides[0]
-        firstSlide.background = addMedia(media, path)
-    }
-
-    storeShow(showId, { layouts, media })
-}
-
-export function setSongColor(showId: string, color: string) {
-    const slides = changeSlides(showId, (slide) => (slide.settings = { ...slide.settings, color }))
-    storeShow(showId, { slides }, "song_color")
 }
 
 /** Allows changes again, also in the parts that are locked by themselves. */

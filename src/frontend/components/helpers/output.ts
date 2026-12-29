@@ -70,6 +70,7 @@ import { getLayoutRef } from "./show"
 import { getFewestOutputLines, getItemWithMostLines } from "./showActions"
 import { _show } from "./shows"
 import { getStyles } from "./style"
+import { getTemplateBackground } from "./templateBackground"
 
 // Resolve output ID or name to matching local output ID
 export function resolveOutputId(targetId: string, currentOutputs: Outputs = get(outputs)): string | null {
@@ -223,7 +224,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
                 // if a player video is played from a slide, it's treated as "backdrop" instead of "standalone"
                 const isPlayerStandalone = currentBackground.type === "player" && currentBackground.isStandalone !== false
                 if (shouldClearLayer || isPlayerStandalone) clearBackground(outId)
-                else {
+                else if (currentBackground.isStandalone === undefined) {
                     // likely not needed, as isStandalone should be set when "standalone"
                     const mediaData = get(media)[currentBackground.path || ""] || {}
                     const mediaType = getMediaLayerType(currentBackground.path || "", mediaData)
@@ -1710,7 +1711,7 @@ export function updateSlideFromTemplate(slide: Slide, template: Template, isFirs
     return slide
 }
 
-export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, media: { [key: string]: Media }, template: Template, oldTemplate: Template, layoutId: string, slideRef: LayoutRef, templateMode: "global" | "group" | "slide", removeOverflow = false) {
+export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, media: { [key: string]: Media }, template: Template, oldTemplate: Template, layoutId: string, slideRef: LayoutRef, templateMode: "global" | "group" | "slide", removeOverflow = false, keepBackground = false) {
     if (typeof layouts !== "object") layouts = {}
     if (typeof media !== "object") media = {}
 
@@ -1725,20 +1726,24 @@ export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, me
 
     const slide = layouts[layoutId].slides[slideIndex]
     const settings = template.settings || {}
-    const oldSettings = oldTemplate.settings || {}
+
+    const background = getTemplateBackground(settings)
+    const oldPath = getTemplateBackground(oldTemplate.settings)?.path
 
     let bgId = ""
-    if (settings.backgroundPath) {
+    if (keepBackground) {
+        // chosen for the song itself
+    } else if (background) {
         // find existing
-        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === settings.backgroundPath)
+        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === background.path)
         bgId = existingId || uid()
-        if (!existingId) media[bgId] = { path: settings.backgroundPath, name: removeExtension(getFileName(settings.backgroundPath)) }
-    } else if ((templateMode !== "global" || slideIndex === 0) && oldSettings.backgroundPath && oldSettings.backgroundPath === media[slide.background || ""]?.path) {
+        if (!existingId) media[bgId] = { ...(settings.backgroundMedia ? background : { path: background.path }), name: background.name || removeExtension(getFileName(background.path || "")), fromTemplate: true }
+    } else if ((templateMode !== "global" || slideIndex === 0) && oldPath && oldPath === media[slide.background || ""]?.path) {
         // remove background if previous template has current background
         if (slide.background) slide.background = ""
     }
 
-    if (settings.backgroundPath) slide.background = bgId
+    if (bgId) slide.background = bgId
     if (settings.actions?.length) {
         if (!slide.actions) slide.actions = {}
 

@@ -11,6 +11,7 @@
     import { history } from "../../helpers/history"
     import { getMediaStyle } from "../../helpers/media"
     import { getAllNormalOutputs, getFirstActiveOutput } from "../../helpers/output"
+    import { getTemplateBackground, setTemplateBackgroundPath } from "../../helpers/templateBackground"
     import InputRow from "../../input/InputRow.svelte"
     import Link from "../../inputs/Link.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -23,6 +24,7 @@
     import { canAddToService } from "../../service/openService"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
+    import TemplateBackgroundIcon from "../pages/TemplateBackgroundIcon.svelte"
     import { createScriptureShow, getActiveScripturesContent, getMergedAttribution, getScriptureSlidesNew, textKeys, useOldScriptureSystem } from "../bible/scripture"
 
     export let optionsOpen: boolean
@@ -48,7 +50,7 @@
     // background
     $: templateId = styleScriptureTemplate || $scriptureSettings.template || "scripture" // $styles[styleId]?.templateScripture || ""
     $: template = $templates[templateId] || {}
-    $: templateBackground = template.settings?.backgroundPath
+    $: templateBackground = getTemplateBackground(template.settings)
 
     // auto change template based on number of bibles (if default)
     // if collection, but only one of the Bibles load, biblesContent will be length 1 & not change the template, which is fine, but maybe confusing
@@ -172,19 +174,16 @@
         useOldSystem = false
     }
 
-    function setTemplateSettings(key: string, value: any) {
+    function setBackgroundPath(path: string) {
         if (!templateId) return
 
-        let settings = template.settings || {}
-        settings[key] = value
-
-        let newData = { key: "settings", data: clone(settings) }
+        const newData = { key: "settings", data: setTemplateBackgroundPath(clone(template.settings), path) }
 
         history({ id: "UPDATE", newData, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
     }
 
     // get styling
-    $: bgPath = templateBackground
+    $: bgPath = templateBackground?.path || ""
     let mediaStyle: MediaStyle = {}
     $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], outputStyle)
 </script>
@@ -193,7 +192,9 @@
 <div class="scroll split scripture" style="padding-bottom: 46px;">
     <Zoomed style="width: 100%;" {background}>
         {#if selectedVerses.length}
-            {#if bgPath}
+            {#if templateBackground?.type}
+                <TemplateBackgroundIcon background={templateBackground} />
+            {:else if bgPath}
                 <Media path={bgPath} {mediaStyle} videoData={{ paused: false, muted: true, loop: true }} mirror />
             {/if}
 
@@ -267,7 +268,7 @@
             <!-- Template Settings - Quick Edit -->
             {#if templateBackground}
                 <InputRow style="margin-bottom: 10px;border-left: 4px solid var(--primary-lighter);">
-                    <MaterialFilePicker label="edit.background_media" value={templateBackground} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setTemplateSettings("backgroundPath", e.detail)} />
+                    <MaterialFilePicker label="edit.background_media" value={templateBackground.name || templateBackground.path} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setBackgroundPath(e.detail)} />
                 </InputRow>
             {/if}
 

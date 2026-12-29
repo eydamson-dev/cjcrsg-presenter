@@ -6,9 +6,11 @@
     import { getResolution } from "../../helpers/output"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
+    import { getTemplateBackground } from "../../helpers/templateBackground"
     import { getStyleResolution } from "../../slide/getStyleResolution"
     import Snaplines from "../../system/Snaplines.svelte"
     import MediaLoader from "../media/MediaLoader.svelte"
+    import TemplateBackgroundIcon from "./TemplateBackgroundIcon.svelte"
 
     export let templateId: string
     export let template: Template
@@ -38,7 +40,9 @@
     let mediaPath = ""
     let thumbnailPath = ""
 
-    $: bgPath = template?.settings?.backgroundPath || ""
+    $: background = getTemplateBackground(template?.settings)
+    // only a picture or video has no type
+    $: bgPath = background && !background.type ? background.path || "" : ""
     $: if (bgPath) loadBackground()
     async function loadBackground() {
         mediaPath = bgPath
@@ -62,7 +66,7 @@
     // $: if (!edit && !template.items?.length) backgroundColor = template.color || "transparent"
     // else backgroundColor = template.settings?.backgroundColor || currentStyle.background || "black"
 
-    $: checkered = (!preview || template.items?.length > 0) && !template.settings?.backgroundColor && !thumbnailPath
+    $: checkered = (!preview || template.items?.length > 0) && !template.settings?.backgroundColor && !background
 
     $: mode = template?.settings?.mode || "default"
 </script>
@@ -72,7 +76,11 @@ checkered={template.items?.length > 0 && transparentOutput} -->
 <Zoomed background={!preview || template.items?.length ? template.settings?.backgroundColor || (preview ? "var(--primary);" : "transparent") : template.color || "var(--primary);"} {checkered} border={!preview && checkered} {resolution} style={width && height ? getStyleResolution(resolution, width, height, "fit", { zoom }) : ""} bind:ratio hideOverflow={!edit} center={edit}>
     <!-- background -->
     <!-- WIP !altKeyPressed &&  -->
-    {#if thumbnailPath}
+    {#if background?.type}
+        <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
+            <TemplateBackgroundIcon {background} />
+        </div>
+    {:else if bgPath && thumbnailPath}
         <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
             <MediaLoader path={mediaPath} {thumbnailPath} />
         </div>

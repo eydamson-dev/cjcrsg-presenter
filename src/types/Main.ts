@@ -101,6 +101,7 @@ export type SelectIds =
     | "category_web"
     | "stage"
     | "media"
+    | "background_color"
     | "audio"
     | "audio_effect"
     | "metronome"
