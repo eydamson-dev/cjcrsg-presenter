@@ -44,7 +44,8 @@ EOF
 
 A mistake that was there before this work is not yours, except when the new work brings the user to it.
 
-Fix a mistake yourself when it is small and clear, with a test when it is logic, and look at it again in the app. Do not design
+Fix a mistake yourself when it is small and clear (about 20 lines at most), with a test when it is logic, and look at it again in the app.
+What needs more is `open`, with the simplest repair that you see: a cheaper session does it. Do not design
 anything new, do not commit, and do not run the other checks: the script does.
 
 ## Your report
