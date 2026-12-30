@@ -30,6 +30,7 @@
     import SlideTools from "./SlideTools.svelte"
     import { isTextItem } from "./textStyles"
     import { backgroundTabOpen, tickedSlides } from "./tickedSlides"
+    import TimerTools from "./TimerTools.svelte"
     import ToolTabs from "./ToolTabs.svelte"
 
     // The tools of a presentation: the tab of the selected item, Slide, Background and Common. The slot has the text controls.
@@ -249,6 +250,10 @@
                         {/if}
                     </svelte:fragment>
                 </PictureTools>
+            </div>
+        {:else if selection.kind && item.type === "timer"}
+            <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
+                <TimerTools {showId} {slideId} indexes={selection.indexes} items={kindItems} {item} showFonts={show.settings?.customFonts || []} disabled={isLocked} />
             </div>
         {:else if selection.kind}
             <div class:isLocked>

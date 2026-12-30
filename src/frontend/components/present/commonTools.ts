@@ -184,7 +184,7 @@ function readBehind(styles: Styles) {
     return readColor(color, { ...BEHIND, strength: 0 })
 }
 
-function readColor(value: string | undefined, normal: Color): Color {
+export function readColor(value: string | undefined, normal: Color): Color {
     if (!value) return normal
     if (value === "transparent" || value === "none") return { ...normal, strength: 0 }
     if (isGradient(value)) return { color: value, strength: Math.round(getGradientOpacity(value) * 100) }
@@ -201,7 +201,7 @@ function readColor(value: string | undefined, normal: Color): Color {
     return { color, strength: Math.round(parseFloat(alpha) * (alpha.endsWith("%") ? 1 : 100)) }
 }
 
-function writeColor({ color, strength }: Color) {
+export function writeColor({ color, strength }: Color) {
     if (isGradient(color)) return addOpacityToGradient(color, strength / 100)
     if (strength >= 100 || !toHexColor(color)) return color
     const { r, g, b } = hexToRgb(toHexColor(color))

@@ -98,7 +98,7 @@
 {:else if item.type === "web"}
     <Website src={item.web?.src || ""} navigation={!edit && !item.web?.noNavigation} zoom={item.web?.zoom} clickable={!edit && $currentWindow === "output"} {outputId} {ratio} disablePreview={isTemplatePreview || (ref?.type === "overlay" && !outputId && miniPreview)} />
 {:else if item.type === "timer"}
-    <Timer {item} id={item.timer?.id || item.timerId || ""} {today} style="font-size: {resolvedFontSize}px;" {edit} forOutput={!!outputId} />
+    <Timer {item} id={item.timer?.id || item.timerId || ""} {today} style="font-size: {resolvedFontSize}px;" {edit} forOutput={!!outputId} on:resize={() => edit && itemElem && !noAutoSize && calculateAutosize()} />
 {:else if item.type === "clock"}
     <Clock {item} fontStyle="font-size: {resolvedFontSize}px;" style={false} {...item.clock} />
 {:else if item.type === "camera" || (item.type === "media" && item.mediaType === "input")}

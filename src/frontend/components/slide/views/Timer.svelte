@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import type { Item } from "../../../../types/Show"
     import { activeDrawerTab, activeTimers, drawer, timers } from "../../../stores"
     import { getCurrentTimerValue } from "../../drawer/timers/timers"
@@ -9,6 +9,7 @@
     import type { StageItem } from "../../../../types/Stage"
     import { joinTimeBig } from "../../helpers/time"
     import { shownTimers } from "../../present/heldEdits"
+    import { timerTry } from "../../present/timerTry"
 
     export let item: null | Item | StageItem = null
     // export let timer: any = item?.timer
@@ -61,8 +62,17 @@
     //     if (msInterval) clearInterval(msInterval)
     // })
 
-    $: if (timer?.type) currentTime = getCurrentTimerValue(timer, ref, today, $activeTimers, updateDynamic)
+    // tried in the editor, without the real timer
+    $: tried = edit && !forOutput && $timerTry?.id === resolvedId ? ($timerTry?.time ?? null) : null
+
+    $: if (tried !== null) currentTime = tried
+    else if (timer?.type) currentTime = getCurrentTimerValue(timer, ref, today, $activeTimers, updateDynamic)
     else currentTime = 0
+
+    // the editor fits the numbers to the box again when they get longer
+    const dispatch = createEventDispatcher<{ resize: void }>()
+    $: digits = timeValue.length
+    $: if (edit && digits) dispatch("resize")
 
     $: min = Math.min(timer.start || 0, timer.end || 0)
     $: max = Math.max(timer.start || 0, timer.end || 0)
