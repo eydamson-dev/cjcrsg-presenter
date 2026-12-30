@@ -54,6 +54,10 @@ describe("the CSS", () => {
         expect(getBackdropCSS({ fitOptions: { blurAmount: 9 } }, { blurAmount: 4 })).toContain("blur(4px) opacity(0.3);")
         expect([getFrameCSS(FILE), getElementCSS(undefined), getElementCSS({ size: "cover", x: 0 })]).toEqual(["", "", ""])
     })
+    it("fills with a blurred copy that is as bright as the picture, when a song chose it", () => {
+        expect(getBackdropCSS(layBackgroundStyle(FILE, { size: "blur" }))).toContain("opacity(1);")
+        expect(getBackdropCSS(layBackgroundStyle({ ...FILE, fit: "blur" }, { dim: 20 }))).toContain("opacity(0.3);")
+    })
     it("puts the picture on the chosen side, also when it is flipped", () => {
         expect(css({ size: "cover", x: 0 })).toContain("object-fit: cover;object-position: 0% 50%;")
         expect(css({ size: "cover", x: 0, flipX: true })).toContain("object-position: 100% 50%;")

@@ -146,8 +146,10 @@ export function getBackdropCSS(mediaStyle: MediaStyle, options = mediaStyle.fitO
     const own = mediaStyle.backgroundStyle
     const { blurAmount, blurOpacity } = (own ? mediaStyle.fitOptions : options) || {}
     const amount = blurAmount ?? 6
+    // chosen for the song itself: as bright as the picture. The opacity of the output would lay it over black
+    const opacity = own?.size === "blur" ? 1 : blurOpacity || 0.3
 
-    return `position: absolute;width: 100%;height: 100%;object-fit: cover;filter: ${mediaStyle.filter || ""} blur(${own ? toHeight(amount) : `${amount}px`}) opacity(${blurOpacity || 0.3});image-rendering: ${mediaStyle.rendering || "initial"};transform: ${getScale(mediaStyle, own ? getBleed((own.blur || 0) + Number(amount)) : 1)};`
+    return `position: absolute;width: 100%;height: 100%;object-fit: cover;filter: ${mediaStyle.filter || ""} blur(${own ? toHeight(amount) : `${amount}px`}) opacity(${opacity});image-rendering: ${mediaStyle.rendering || "initial"};transform: ${getScale(mediaStyle, own ? getBleed((own.blur || 0) + Number(amount)) : 1)};`
 }
 
 /** For the element around it, which the sizes in the CSS of the picture follow. Nothing without a style. */
