@@ -9,6 +9,7 @@
         activeProject,
         activeRecording,
         activeShow,
+        autoOutput,
         categories,
         colorbars,
         dictionary,
@@ -373,6 +374,8 @@
                 else if ($overlays[id]?.displayDuration) enabled = true
             }
         },
+        // the tick keeps its room when it is off, so the words stay in line
+        turn_on_at_start: () => (menu = { ...menu, iconColor: $autoOutput ? "var(--text)" : "transparent" }),
         toggle_output: () => {
             let outputId = contextElem?.id || ""
             disabled = !!$outputs[outputId]?.invisible

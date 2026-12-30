@@ -377,7 +377,7 @@ export interface MainReturnPayloads {
     [Main.BIBLE]: { id: string; error?: string; content?: [string, Bible] }
     [Main.SHOW]: { id: string; error?: string; content?: [string, Show] }
     ///
-    [Main.GET_DISPLAYS]: Display[]
+    [Main.GET_DISPLAYS]: (Display & { hasApp: boolean })[]
     [Main.GET_PATHS]: MainFilePaths
     [Main.DATA_PATH]: string
     [Main.GET_STORE_VALUE]: any

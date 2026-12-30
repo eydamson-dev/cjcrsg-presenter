@@ -24,6 +24,7 @@ import {
     activePage,
     activePlayerTagFilter,
     activePopup,
+    autoOutput,
     activeRecording,
     activeRename,
     activeShow,
@@ -111,13 +112,14 @@ import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
 import { history, redo, undo } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension, splitPath } from "../helpers/media"
-import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, toggleOutputs, updateActiveSceneOutputs } from "../helpers/output"
+import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, updateActiveSceneOutputs } from "../helpers/output"
 import { select } from "../helpers/select"
 import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow, removeTemplatesFromShow, updateShowsList } from "../helpers/show"
 import { changeSingleOutputStyle, sendMidi, swichProjectItem } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { openChooseMonitor, openOutputSettings, showMonitorNumbers } from "../main/outputButton"
 import { makeRoomForItem } from "../service/drawerSpace"
 import { isEditingSlides, presentScreen } from "../present/presentScreen"
 import { addToSlide, useAsBackground } from "../present/backgroundMenu"
@@ -908,12 +910,10 @@ const clickActions = {
     },
 
     // output
-    force_output: () => toggleOutputs(null, { force: true }),
-    align_with_screen: () => send(OUTPUT, ["ALIGN_WITH_SCREEN"]),
-    choose_screen: () => {
-        popupData.set({ activateOutput: true })
-        activePopup.set("choose_screen")
-    },
+    choose_screen: () => openChooseMonitor(),
+    show_monitor_numbers: () => showMonitorNumbers(),
+    turn_on_at_start: () => autoOutput.update((a) => !a),
+    output_settings: () => openOutputSettings(),
     toggle_output: (obj: ObjData) => {
         const id = obj.contextElem?.id || ""
         toggleOutput(id)

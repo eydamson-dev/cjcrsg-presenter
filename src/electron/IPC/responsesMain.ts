@@ -127,7 +127,10 @@ export const mainResponses: MainResponses = {
     // OUTPUT
     [Main.GET_SCREENS]: () => getScreens(),
     [Main.GET_WINDOWS]: () => getScreens("window"),
-    [Main.GET_DISPLAYS]: () => screen.getAllDisplays(),
+    [Main.GET_DISPLAYS]: () => {
+        const appDisplay = OutputHelper.Visibility.getAppDisplay()
+        return screen.getAllDisplays().map((a) => Object.assign(a, { hasApp: a.id === appDisplay?.id }))
+    },
     [Main.GET_GRAPHICS_DEVICES]: async () => await listGraphicsDevices(),
     [Main.GET_PERFORMANCE_METRICS]: () => getPerformanceMetrics(),
     [Main.OUTPUT]: (_, e) => (e.sender.id === getMainWindow()?.webContents.id ? "false" : "true"),

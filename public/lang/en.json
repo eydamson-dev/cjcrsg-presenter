@@ -47,7 +47,12 @@
         "left": "Left",
         "centered": "Centered",
         "edge_blending_tip": "Blend together multiple outputs/projectors for a more seamless transition",
-        "cropping_tip": "Fine adjust the window content position by cropping the sides"
+        "cropping_tip": "Fine adjust the window content position by cropping the sides",
+        "monitor": "Monitor",
+        "click_monitor": "Click the monitor the church sees.",
+        "one_monitor": "Only one monitor is found. Connect the projector or TV, and it shows here.",
+        "app_here": "The app is here",
+        "on_screen_here": "On screen here"
     },
     "about": {
         "check_updates": "Look for updates",
@@ -616,8 +621,7 @@
         "_title_settings": "Settings",
         "_title_switch_theme": "Light / dark mode",
         "_title_display": "Turn on the output",
-        "_title_display_stop": "Turn off the output",
-        "again_confirm": "Click again to confirm"
+        "_title_display_stop": "Turn off the output"
     },
     "empty": {
         "general": "Nothing here",
@@ -826,6 +830,7 @@
         "delete_duplicated_shows": "Delete duplicates",
         "change_name": "Change name on",
         "choose_screen": "Choose screen",
+        "choose_monitor": "Choose monitor",
         "choose_output_input": "Choose input type",
         "choose_output_type": "Choose output type",
         "choose_style": "Choose style preset",
@@ -1376,7 +1381,10 @@
         "create_slideshow": "Create slideshow",
         "selectAll": "Select all",
         "force_outputs": "Force outputs",
-        "align_with_screen": "Align with screen",
+        "choose_monitor": "Choose monitor...",
+        "show_monitor_numbers": "Show numbers on the monitors",
+        "turn_on_at_start": "Turn on when the app opens",
+        "output_settings": "Output settings",
         "toggle_output": "Toggle output",
         "move_to_front": "Move to front",
         "hide_from_preview": "Hide from preview",

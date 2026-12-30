@@ -9,7 +9,6 @@ const CONTROL = new Set([
     "CREATE",
     "REMOVE",
     "TOGGLE_OUTPUTS",
-    "ALIGN_WITH_SCREEN",
     "MOVE",
     "UPDATE_BOUNDS",
     "SET_VALUE",

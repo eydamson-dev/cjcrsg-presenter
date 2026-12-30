@@ -88,9 +88,10 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     archive: { label: "actions.move_to_archive", icon: "archive" },
     toggle_clock: { label: "context.toggle_clock", icon: "clock" },
     // OUTPUTS
-    force_output: { label: "context.force_outputs", icon: "outputs" },
-    align_with_screen: { label: "context.align_with_screen", icon: "resize" },
-    choose_screen: { label: "popup.choose_screen", icon: "screen" },
+    choose_screen: { label: "context.choose_monitor", icon: "screen" },
+    show_monitor_numbers: { label: "context.show_monitor_numbers", icon: "search" },
+    turn_on_at_start: { label: "context.turn_on_at_start", icon: "check" },
+    output_settings: { label: "context.output_settings", icon: "settings", iconColor: "var(--secondary)" },
     toggle_output: { label: "context.toggle_output", icon: "outputs" },
     move_to_front: { label: "context.move_to_front", icon: "toFront" },
     hide_from_preview: { label: "context.hide_from_preview", icon: "hide" },
@@ -268,7 +269,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     input: ["copy", "paste"],
 
     // TOP
-    output: ["force_output", "SEPARATOR", "align_with_screen", "choose_screen"], // , "SEPARATOR", "edit"
+    output: ["choose_screen", "show_monitor_numbers", "SEPARATOR", "turn_on_at_start", "SEPARATOR", "output_settings"],
 
     // OUTPUTS
     output_preview: ["GROUP_edit", "change_style", "edit_style", "SEPARATOR", "recording", "SEPARATOR", "live_prepare", "SEPARATOR", "test_pattern"],
