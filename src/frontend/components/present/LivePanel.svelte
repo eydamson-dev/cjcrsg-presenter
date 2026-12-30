@@ -10,6 +10,7 @@
     import LiveThumbnails from "./LiveThumbnails.svelte"
     import { playSlide } from "./playSlide"
     import { presentScreen } from "./presentScreen"
+    import SizeSlider from "./SizeSlider.svelte"
 
     $: showId = $activeShow?.id || ""
     $: currentShow = $showsCache[showId]
@@ -92,13 +93,7 @@
         <span class="title"><T id={isSong ? "present.click_words" : "present.click_slide"} /></span>
 
         {#if layoutSlides.length}
-            <div class="size">
-                <button disabled={size <= sizes.min} aria-label="-" on:click={() => setSize(size - 1)}>−</button>
-                {#if !isNarrow}
-                    <input type="range" min={sizes.min} max={sizes.max} step="1" value={size} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
-                {/if}
-                <button disabled={size >= sizes.max} aria-label="+" on:click={() => setSize(size + 1)}>+</button>
-            </div>
+            <SizeSlider value={size} min={sizes.min} max={sizes.max} {isNarrow} on:change={(e) => setSize(e.detail)} />
         {/if}
     </div>
 
@@ -142,36 +137,6 @@
     .title {
         font-size: 0.95em;
         font-weight: 600;
-    }
-
-    .size {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        flex-shrink: 0;
-    }
-    .size button {
-        width: 26px;
-        height: 26px;
-
-        font-size: 1.2em;
-        color: var(--text);
-        background: none;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-    }
-    .size button:hover {
-        background-color: var(--hover);
-    }
-    .size button:disabled {
-        opacity: 0.3;
-        cursor: default;
-    }
-    .size input {
-        width: 80px;
-        accent-color: var(--secondary);
-        cursor: pointer;
     }
 
     .list {

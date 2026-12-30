@@ -1,12 +1,14 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { Show, SlideData } from "../../../types/Show"
-    import { activeDrawerTab, activeEdit, dictionary, drawer, os, resized } from "../../stores"
+    import { activeDrawerTab, activeEdit, dictionary, drawer, os, resized, special } from "../../stores"
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
     import { draggedHeight, type DragStart } from "./panelHeight"
+    import SizeSlider from "./SizeSlider.svelte"
+    import { clampSlideSize, getColumns, getSlideSize, SLIDE_SIZE } from "./slideSize"
     import { backgroundTabOpen, clearTicks, createTickGuard, getTickedIndexes, tickAll, tickedSlides, tickRange, toggleTick } from "./tickedSlides"
 
     export let showId: string
@@ -54,10 +56,31 @@
         })
     }
 
-    const COLUMNS = 5
+    // SIZE
+
+    $: size = getSlideSize($special.slideStripSize)
+    $: columns = getColumns(size)
+
+    let width = 0
+    $: isNarrow = width > 0 && width < 330
+
+    function setSize(newSize: number) {
+        newSize = clampSlideSize(newSize)
+        if (newSize !== size) special.update((a) => ({ ...a, slideStripSize: newSize }))
+    }
+
+    let wheelTimeout: NodeJS.Timeout | null = null
+    function wheel(e: WheelEvent) {
+        if (!e.ctrlKey && !e.metaKey) return
+        e.preventDefault()
+        if (wheelTimeout) return
+
+        setSize(size + (e.deltaY < 0 ? 1 : -1))
+        wheelTimeout = setTimeout(() => (wheelTimeout = null), 120)
+    }
 
     let listElem: HTMLElement | undefined
-    $: if (listElem && layoutSlides.length) showActive($activeEdit.slide ?? 0)
+    $: if (listElem && layoutSlides.length && columns) showActive($activeEdit.slide ?? 0)
     function showActive(index: number) {
         // wait for a new slide to be drawn
         setTimeout(() => {
@@ -123,7 +146,7 @@
 
 <svelte:window on:dragstart={startDrag} on:dragend={endDrag} on:drop={endDrag} on:mousedown|capture={endDrag} on:mousemove={resize} on:mouseup={stopResize} />
 
-<div class="picker" bind:this={panelElem} style={height ? `flex: 0 1 ${height}px;max-height: none;` : ""}>
+<div class="picker" role="none" bind:this={panelElem} bind:clientWidth={width} on:wheel={wheel} style={height ? `flex: 0 1 ${height}px;max-height: none;` : ""}>
     <!-- "editTools" keeps the text and items selected -->
     <div class="resize editTools" role="none" on:mousedown={startResize} on:dblclick={resetHeight} />
 
@@ -142,9 +165,15 @@
         {#if !disabled}
             <button type="button" class="link headerAdd" on:click={add}>+ <T id="present.add_slide" /></button>
         {/if}
+        {#if layoutSlides.length}
+            <!-- "editTools" keeps the text and items selected -->
+            <div class="headerSize editTools">
+                <SizeSlider value={size} min={SLIDE_SIZE.min} max={SLIDE_SIZE.max} {isNarrow} on:change={(e) => setSize(e.detail)} />
+            </div>
+        {/if}
     </div>
 
-    <div class="slides" bind:this={listElem} style="--columns: {COLUMNS};">
+    <div class="slides" bind:this={listElem} style="--columns: {columns};">
         {#each layoutSlides as layoutSlide, index}
             {@const slide = show.slides?.[layoutSlide.id]}
             {#if slide}
@@ -203,6 +232,13 @@
         opacity: 0.7;
     }
 
+    /* the line keeps the height of its words */
+    .headerSize {
+        align-self: center;
+        margin-block: -6px;
+        margin-inline-end: -5px;
+    }
+
     .link {
         font: inherit;
         color: var(--secondary);
@@ -254,8 +290,13 @@
         background-color: var(--focus);
     }
 
+    /* about the shape of a slide, also when it is alone in its row */
     .add {
-        min-height: 60px;
+        aspect-ratio: 3 / 2;
+        align-self: stretch;
+        justify-self: stretch;
+        min-width: 0;
+        min-height: 44px;
         margin: 4px;
 
         font: inherit;
