@@ -74,6 +74,7 @@ import { receive, send } from "./request"
 import { closeApp, save } from "./save"
 import { client } from "./sendData"
 import { previewShortcuts } from "./shortcuts"
+import { isPlayKeyHeld } from "./shortcutsHelper"
 import { restartOutputs } from "./updateSettings"
 
 let mainReceiversInitialized = false
@@ -154,7 +155,7 @@ const receiveOUTPUTasMAIN: any = {
         activePopup.set("alert")
     },
     MAIN_SHORTCUT: (data: { key: string }) => {
-        if (previewShortcuts[data.key]) {
+        if (previewShortcuts[data.key] && !isPlayKeyHeld(data, get(activePopup))) {
             previewShortcuts[data.key]({ ...data, preventDefault: () => "" })
         }
     },

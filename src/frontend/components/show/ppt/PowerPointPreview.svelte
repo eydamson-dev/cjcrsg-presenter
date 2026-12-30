@@ -3,8 +3,9 @@
     import { Main } from "../../../../types/IPC/Main"
     import type { ShowRef } from "../../../../types/Projects"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { activeShow, os, outLocked, outputs, presentationApps, presentationData, special } from "../../../stores"
+    import { activePopup, activeShow, os, outLocked, outputs, presentationApps, presentationData, special } from "../../../stores"
     import { translateText } from "../../../utils/language"
+    import { isPlayKeyHeld } from "../../../utils/shortcutsHelper"
     import Icon from "../../helpers/Icon.svelte"
     import { getFileName, removeExtension } from "../../helpers/media"
     import { getActiveOutputs, getOutputContent, setOutput } from "../../helpers/output"
@@ -38,7 +39,7 @@
     }
 
     function keydown(e: KeyboardEvent) {
-        if ($outLocked || !$presentationApps?.length) return
+        if ($outLocked || !$presentationApps?.length || isPlayKeyHeld(e, $activePopup)) return
 
         if (e.key === " ") {
             e.preventDefault()

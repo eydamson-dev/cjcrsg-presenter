@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte"
-    import { activeEdit, activeShow, cachedShowsData, editColumns, showsCache } from "../../stores"
+    import { activeEdit, activePopup, activeShow, cachedShowsData, editColumns, showsCache } from "../../stores"
+    import { isPlayKeyHeld } from "../../utils/shortcutsHelper"
     import T from "../helpers/T.svelte"
     import { findMatchingOut } from "../helpers/output"
     import { getShowCacheId } from "../helpers/show"
@@ -21,7 +22,7 @@
     })
 
     function keydown(e: KeyboardEvent) {
-        if (e.ctrlKey || e.metaKey) return
+        if (e.ctrlKey || e.metaKey || isPlayKeyHeld(e, $activePopup)) return
 
         if (e.altKey) {
             e.preventDefault()

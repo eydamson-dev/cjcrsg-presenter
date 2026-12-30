@@ -4,6 +4,7 @@
     import { activeEdit, activePopup, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, resized, selected, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
+    import { isPlayKeyHeld } from "../../utils/shortcutsHelper"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
     import { addItem } from "../edit/scripts/itemHelpers"
     import { addStyleString } from "../edit/scripts/textStyle"
@@ -102,6 +103,7 @@
     // move the selected items with the arrow keys
     function keydown(e: KeyboardEvent) {
         if (!e.key.startsWith("Arrow") || !$activeEdit.items.length || isLocked || !slide) return
+        if (isPlayKeyHeld(e, $activePopup)) return
         if ((e.target as HTMLElement | null)?.closest?.(".edit, input, textarea, .popup, .drawer, .toolWindow")) return
         e.preventDefault()
 

@@ -3,6 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
+    import { isPlayKeyHeld } from "../../../utils/shortcutsHelper"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
     import { getSlideText } from "../../edit/scripts/textStyle"
@@ -56,6 +57,8 @@
             e.preventDefault()
             ctrlShortcut()
         }
+
+        if (isPlayKeyHeld(e, $activePopup)) return
 
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
         if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return

@@ -57,3 +57,13 @@ export function isTypingTarget(elem: Element | null): boolean {
 
     return elem.classList.contains("edit")
 }
+
+// clearing the screen: Escape, F1 to F5, and the blank key of a presenter remote
+const CLEAR_KEYS = /^(Escape|F[1-5]|\.)$/
+
+// The words in "Search lyrics online" are read with the same keys that move slides, so those must not play or change anything behind it.
+// Only that window: a presenter remote has to work with any other one open.
+export function isPlayKeyHeld(e: { key: string; ctrlKey?: boolean; metaKey?: boolean }, popupId: string | null): boolean {
+    if (popupId !== "search_lyrics") return false
+    return !e.ctrlKey && !e.metaKey && !CLEAR_KEYS.test(e.key)
+}
