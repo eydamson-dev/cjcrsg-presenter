@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -235,6 +235,13 @@ test("the folder of a branch is found", () => {
     const list = "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/two\nHEAD 2\nbranch refs/heads/feat/a\nlocked\n\nworktree /r/three\nHEAD 3\ndetached"
     assert.equal(findWorktree(list, "feat/a"), "/r/two")
     assert.equal(findWorktree(list, "feat"), null)
+})
+
+test("the scripts that were changed last are used, and the own ones when they are as new", () => {
+    const own = { repo: "/main", changed: 10 }
+    assert.equal(newestCopy(own, [own, { repo: "/feature", changed: 20 }]).repo, "/feature")
+    assert.equal(newestCopy(own, [{ repo: "/feature", changed: 5 }]), own)
+    assert.equal(newestCopy(own, [{ repo: "/feature", changed: 10 }]), own)
 })
 
 test("a step that was built in another way needs only its rows and its commit", () => {
