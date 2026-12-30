@@ -1,7 +1,7 @@
 <script lang="ts">
     import { uid } from "uid"
     import { activePopup, scriptures } from "../../../stores"
-    import { getShortBibleName } from "../../drawer/bible/scripture"
+    import { getShortName } from "../../bible/bibles"
     import { keysToID, sortByName } from "../../helpers/array"
     import T from "../../helpers/T.svelte"
     import HRule from "../../input/HRule.svelte"
@@ -44,7 +44,7 @@
                 name += id.toUpperCase()
             } else {
                 const bibleName: string = ($scriptures[id] || Object.values($scriptures).find((a) => a.id === id))?.name || ""
-                name += getShortBibleName(bibleName)
+                name += getShortName(bibleName)
             }
         })
 

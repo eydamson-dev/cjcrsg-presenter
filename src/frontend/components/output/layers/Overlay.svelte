@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { onDestroy, tick } from "svelte"
     import type { Item, Transition } from "../../../../types/Show"
     import { shouldItemBeShown } from "../../edit/scripts/itemHelpers"
     import { clone } from "../../helpers/array"
@@ -15,6 +15,8 @@
     export let preview = false
     export let transition: Transition
     export let styleIdOverride = ""
+    /** New items are an edit of what is shown, and don't get a transition. An overlay with an id always does this. */
+    export let inPlace = false
 
     $: transitionEnabled = !!((transition.type !== "none" && transition.duration) || transition.in || transition.out)
 
@@ -26,6 +28,13 @@
     // WIP similar to SlideContent.svelte
     let timeout: NodeJS.Timeout | null = null
     function updateItems() {
+        if ((id || inPlace) && show) {
+            editItems()
+            return
+        }
+
+        editId++
+        isEditing = false
         show = false
 
         // wait for previous items to start fading out (svelte will keep them until the transition is done!)
@@ -34,6 +43,19 @@
             currentItems = clone(overlay.items || [])
             show = true
         })
+    }
+
+    let isEditing = false
+    let editId = 0
+    async function editItems() {
+        const currentId = ++editId
+        // the items have to know this before they change
+        isEditing = true
+        await tick()
+        if (currentId !== editId) return
+        currentItems = clone(overlay.items || [])
+        await tick()
+        if (currentId === editId) isEditing = false
     }
 
     const showItemRef = { outputId, type: "default" }
@@ -60,8 +82,8 @@
         {#if show && shouldItemBeShown(item, (item.type || "text") === "text" ? [] : currentItems, showItemRef, conditionsUpdater)}
             {@const itemTransitionEnabled = (!mirror || preview) && transitionEnabled}
 
-            <SlideItemTransition transitionEnabled={itemTransitionEnabled} {isClearing} {preview} globalTransition={transition} {item} let:customItem>
-                <Textbox item={customItem} ref={{ type: "overlay", id }} {mirror} {preview} {outputId} {styleIdOverride} updateDynamicValues={!isClearing} />
+            <SlideItemTransition transitionEnabled={itemTransitionEnabled} {isClearing} {isEditing} {preview} globalTransition={transition} {item} let:customItem>
+                <Textbox item={customItem} ref={{ type: "overlay", id }} {mirror} {preview} {outputId} {styleIdOverride} {isEditing} updateDynamicValues={!isClearing} />
             </SlideItemTransition>
         {/if}
     {/each}

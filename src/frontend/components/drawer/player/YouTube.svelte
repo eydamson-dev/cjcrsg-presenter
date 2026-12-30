@@ -10,6 +10,7 @@
     // export let outputId
     export let preview = false
     export let mirror = false
+    export let background = false
 
     // export let startAt = 0
 
@@ -21,10 +22,11 @@
     const options = {
         playerVars: {
             autoplay: 1,
-            loop: videoData.loop,
             fs: 0,
             rel: 0,
-            controls: $special.hideCursor ? 0 : 1
+            controls: $special.hideCursor || background ? 0 : 1,
+            // no notes and links on top of the video
+            ...(background ? { disablekb: 1, iv_load_policy: 3 } : {})
             // enablejsapi: 1
             // cc_load_policy: true
         }
@@ -52,7 +54,12 @@
         timeInterval = setInterval(() => {
             if (!player) return
             try {
-                if (player.getPlayerState() === 1) actualVideoTime = player.getCurrentTime()
+                if (player.getPlayerState() === 1) {
+                    actualVideoTime = player.getCurrentTime()
+                    // just before the end, as YouTube shows other videos there. It tells the old time until it has started again.
+                    const length = player.getDuration()
+                    if (videoData.loop && length > 1 && actualVideoTime > length - 0.4 && Date.now() - restartedAt > 1000) restart()
+                }
 
                 // report back to the VideoShow preview
                 if (preview && !seeking) videoTime = player.getCurrentTime()
@@ -117,7 +124,18 @@
     // }
 
     function ended() {
-        dispatch("ended", true)
+        if (videoData.loop) restart()
+        else dispatch("ended", true)
+    }
+
+    // YouTube can only loop playlists by itself
+    let restartedAt = 0
+    function restart() {
+        if (!player) return
+        restartedAt = Date.now()
+        actualVideoTime = 0
+        player.seekTo(0, true)
+        player.playVideo()
     }
 
     // WIP main volume channel should control player videos even though it's not connected at the moment ?

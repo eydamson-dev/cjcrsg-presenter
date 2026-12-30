@@ -1,5 +1,5 @@
 import { get, writable, type Writable } from "svelte/store"
-import type { AIProviderId, MatchResult } from "../../../types/ai/Ai"
+import type { AIProviderId, LLMCompletionOptions, MatchResult } from "../../../types/ai/Ai"
 import { Main } from "../../../types/IPC/Main"
 import { requestMain } from "../../IPC/main"
 import { ai } from "../../stores"
@@ -68,8 +68,11 @@ export class LLMManager {
         }
 
         try {
-            const data = { providerId: this.providerId, model: this.model, options }
-            const response = await requestMain(Main.AI_LLM_COMPLETE, data, undefined, 60000)
+            const { address, plan, modelPlan, effort } = get(ai).llm || {}
+            // always the fast way, as the live listening can not wait
+            // Electron leaves out the messages with the role "system"
+            const data = { providerId: this.providerId, model: this.model, address, plan: modelPlan || plan, effort: effort?.fast, options: options as LLMCompletionOptions }
+            const response = await requestMain(Main.AI_LLM_COMPLETE, data, undefined, 65000)
 
             if (response?.error || !response?.text) {
                 if (response?.error) console.error("LLM error:", response.error)

@@ -1,11 +1,17 @@
-import type { BrowserWindow, Rectangle } from "electron"
+import type { BrowserWindow, Display, Rectangle } from "electron"
 import { screen } from "electron"
-import { isMac, mainWindow, toApp } from "../.."
+import { mainWindow, toApp } from "../.."
 import { MAIN, OUTPUT } from "../../../types/Channels"
 import type { Output } from "../../../types/Output"
 import { OutputHelper } from "../OutputHelper"
+import { getAppDisplay, getChurchDisplay, liesOn, sameBounds } from "./churchDisplay"
 import { setOutputAlwaysOnTop } from "./OutputAlwaysOnTop"
 import { OutputBounds } from "./OutputBounds"
+
+type OutputPlace = { id?: string; bounds: Rectangle; boundsLocked?: boolean; invisible?: boolean; screen?: string | null; forcedResolution?: any }
+
+// the place of a new output, before a monitor was found or chosen
+const FIRST_BOUNDS = { x: 0, y: 0, width: 1920, height: 1080 }
 
 export class OutputVisibility {
     static async toggleOutputs(data: { outputs: (Output & { id: string })[]; state: boolean; force?: boolean; autoStartup?: boolean; autoPosition?: boolean }) {
@@ -55,14 +61,27 @@ export class OutputVisibility {
 
         const bounds: Rectangle = this.resolveOutputBounds(output, autoPosition)
 
+        const isAutomatic = autoPosition || autoStartup
         const checkIfCovering = !force && !output.boundsLocked
-        const windowCoveringMain = checkIfCovering ? this.amountCovered(bounds, this.getMainWindowBounds()) > 0.5 : false
-        const invalidWindowPosition = windowCoveringMain && (autoPosition || autoStartup || this.isAlwaysOnTop(window))
+        const windowCoveringMain = checkIfCovering && (isAutomatic ? this.isCoveringApp(bounds) : this.amountCovered(bounds, this.getMainWindowBounds()) > 0.5)
+        // its monitor is not connected: the system would move the window over the app
+        const isOutside = checkIfCovering && isAutomatic && !displays.some((a) => liesOn(bounds, a.bounds))
+        const invalidWindowPosition = isOutside || (windowCoveringMain && (isAutomatic || this.isAlwaysOnTop(window)))
+
+        OutputHelper.getOutput(output.id).screen = output.screen
 
         if (state === true && !invalidWindowPosition) {
+            // in place before it is visible, so it is never seen over the app
+            if (!window.isVisible()) {
+                OutputBounds.disableWindowMoveListener()
+                window.setBounds(bounds)
+            }
             this.showWindow(window, output.alwaysOnTop !== false)
 
-            OutputHelper.Bounds.updateBounds({ id: output.id, bounds })
+            const display = autoPosition ? displays.find((a) => sameBounds(a.bounds, bounds)) : null
+            const isNewPlace = display && (display.id.toString() !== output.screen || !sameBounds(output.bounds, bounds))
+            if (isNewPlace) this.moveToDisplay(output.id, display)
+            else OutputHelper.Bounds.updateBounds({ id: output.id, bounds })
             return true
         } else {
             this.hideWindow(window, output)
@@ -74,7 +93,39 @@ export class OutputVisibility {
         }
     }
 
-    static resolveOutputBounds(output: Partial<Output> & { bounds: Rectangle; boundsLocked?: boolean; screen?: string | null }, autoPosition = false): Rectangle {
+    /** the monitor with the app's window */
+    static getAppDisplay(): Display | null {
+        return getAppDisplay(screen.getAllDisplays(), this.getMainWindowBounds())
+    }
+
+    /** the monitor an output should be moved to, null when it can stay where it is or there is no other monitor */
+    static findDisplay(output: OutputPlace): Display | null {
+        if (output.boundsLocked || output.invisible || output.forcedResolution?.width) return null
+        // more than one output: each keeps the place it was given
+        if (OutputHelper.getKeys().some((id) => id !== output.id)) return null
+
+        const displays = screen.getAllDisplays()
+        const appDisplay = this.getAppDisplay()
+        const isPlaced = !!(output.bounds?.width && output.bounds?.height) && (!!output.screen || !sameBounds(output.bounds, FIRST_BOUNDS))
+        const isOnOther = isPlaced && !!appDisplay && !liesOn(output.bounds, appDisplay.bounds) && displays.some((a) => liesOn(output.bounds, a.bounds))
+        if (isOnOther) return null
+
+        return getChurchDisplay(displays, this.getMainWindowBounds(), output.screen)
+    }
+
+    /** moves the output, and tells the app so the monitor is shown as chosen and is kept */
+    static moveToDisplay(id: string, display: Display) {
+        const output = OutputHelper.getOutput(id)
+        if (!output) return
+
+        const bounds = { ...display.bounds }
+        const screenId = display.id.toString()
+        output.screen = screenId
+        OutputHelper.Lifecycle.boundsChanged({ id, bounds, screen: screenId })
+        toApp(OUTPUT, { channel: "MOVE", data: { id, bounds, screen: screenId } })
+    }
+
+    static resolveOutputBounds(output: Partial<Output> & OutputPlace, autoPosition = false): Rectangle {
         const displays = screen.getAllDisplays()
         const primaryBounds = displays.length ? displays[0].bounds : { x: 0, y: 0, width: 1920, height: 1080 }
         const hasValidBounds = !!(output.bounds?.width && output.bounds?.height)
@@ -83,15 +134,13 @@ export class OutputVisibility {
         // never auto position locked bounds
         if (output.boundsLocked) return outputBounds
 
+        // a place on the app's monitor is not kept when there is another monitor
+        const foundDisplay = autoPosition ? this.findDisplay(output) : null
+        if (foundDisplay) return { ...foundDisplay.bounds }
+
         // 1. Primary: Preserve valid coordinates if already within an active physical display
         if (displays.length > 0 && hasValidBounds && output.bounds) {
-            const isCenterOnDisplay = displays.some((d) => {
-                const centerX = output.bounds.x + output.bounds.width / 2
-                const centerY = output.bounds.y + output.bounds.height / 2
-                return centerX >= d.bounds.x && centerX < d.bounds.x + d.bounds.width && centerY >= d.bounds.y && centerY < d.bounds.y + d.bounds.height
-            })
-
-            if (isCenterOnDisplay) return output.bounds
+            if (displays.some((d) => liesOn(output.bounds, d.bounds))) return output.bounds
         }
 
         // 2. Secondary fallback: Look up by target display ID if coordinates are off-screen (e.g. topology changed)
@@ -101,26 +150,50 @@ export class OutputVisibility {
             if (targetDisplay) return { ...targetDisplay.bounds }
         }
 
-        // fallback to second display auto positioning if not locked and autoPosition requested or bounds are undefined
-        // (not on macOS due to window detection quirks)
-        if ((autoPosition || !hasValidBounds) && displays.length > 1 && !isMac) {
-            return this.getSecondDisplay(outputBounds)
+        // fallback to the monitor without the app if not locked and autoPosition requested or bounds are undefined
+        if (autoPosition || !hasValidBounds) {
+            const churchDisplay = getChurchDisplay(displays, this.getMainWindowBounds(), output.screen)
+            if (churchDisplay) return { ...churchDisplay.bounds }
         }
 
         return outputBounds
     }
 
-    static getSecondDisplay(bounds: Rectangle) {
-        const displays = screen.getAllDisplays()
-        if (displays.length !== 2) return bounds
+    /** an output that is on the screen, on a monitor */
+    static isShown(id: string) {
+        const output = OutputHelper.getOutput(id)
+        return !!output?.window && !output.window.isDestroyed() && !output.invisible && output.window.isVisible()
+    }
 
-        const mainWindowBounds = this.getMainWindowBounds()
-        const amountCoveredByWindow = this.amountCovered(displays[1].bounds, mainWindowBounds)
+    /** the output hides most of the app's window, or most of the output is on it */
+    static isCoveringApp(bounds: Rectangle) {
+        const appBounds = this.getMainWindowBounds()
+        if (!appBounds) return false
+        return this.amountCovered(bounds, appBounds) > 0.5 || this.amountCovered(appBounds, bounds) > 0.5
+    }
 
-        let secondDisplay = displays[1]
-        if (amountCoveredByWindow > 0.5) secondDisplay = displays[0]
+    /** a monitor was unplugged: turn off what was on it, before the system moves it over the app */
+    static hideOutputsOnDisplay(display: { bounds: Rectangle }) {
+        this.hideOutputs((id) => {
+            const bounds = OutputHelper.getOutput(id).intendedBounds
+            return !!bounds && liesOn(bounds, display.bounds)
+        })
+    }
 
-        return { ...secondDisplay.bounds }
+    /** the app's own monitor was unplugged, and the system moved the app under the output */
+    static hideOutputsOverApp() {
+        this.hideOutputs((id) => {
+            const output = OutputHelper.getOutput(id)
+            return !output.boundsLocked && this.isCoveringApp(output.window.getBounds())
+        })
+    }
+
+    private static hideOutputs(shouldHide: (id: string) => boolean) {
+        const ids = OutputHelper.getKeys().filter((id) => this.isShown(id) && shouldHide(id))
+        if (!ids.length) return
+
+        ids.forEach((id) => this.hideWindow(OutputHelper.getOutput(id).window))
+        toApp(OUTPUT, { channel: "OUTPUT_STATE", data: ids.map((id) => ({ id, active: false })) })
     }
 
     static amountCovered(displayBounds: Rectangle, windowBounds: Rectangle | null) {

@@ -1,0 +1,90 @@
+import { writable } from "svelte/store"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const mocks = vi.hoisted(() => ({ store: vi.fn(), locked: [] as string[], order: ["a", "b", "a", "c"] }))
+vi.mock("../../stores", () => Object.fromEntries(["activeEdit", "selected", "showsCache"].map((id) => [id, writable({})])))
+vi.mock("../../show/slides", () => ({ replaceVirtualBreaks: (text: string) => text }))
+vi.mock("../../utils/language", () => ({ translateText: (text: string) => text }))
+vi.mock("../helpers/historyHelpers", () => ({ setDrawerTabData: vi.fn() }))
+vi.mock("../helpers/show", () => ({ getLayoutRef: () => mocks.order.map((id) => ({ id })), isSlideLocked: (_showId: string, id: string) => mocks.locked.includes(id) }))
+vi.mock("./storeShow", () => ({ storeShow: mocks.store }))
+
+import * as stores from "../../stores"
+import type { CommonChange } from "./commonTools"
+import { changeSlideBoxes } from "./slideActions"
+
+const { activeEdit, selected, showsCache } = stores as any
+const box = (left: number) => `left:${left}px;top:0px;width:100px;height:100px;`
+const CORNERS: CommonChange = { key: "corners", value: 30 }
+const ROUND = "border-radius:30px;"
+
+let slides: any
+function setShow(more = {}) {
+    slides = {
+        a: { settings: { template: "t" }, items: [{ style: box(10) }, { style: box(500) }, { style: box(900) }] },
+        b: { settings: {}, items: [{ style: box(20) }] },
+        c: { settings: {}, items: [{ style: box(30) }] }
+    }
+    showsCache.set({ show: { settings: { template: "t" }, slides, ...more } })
+}
+const select = (...data: any[]) => selected.set({ id: "slide", data })
+const stored = () => mocks.store.mock.calls[0]
+const boxes = (id: string) => stored()[1].slides[id].items.map((item: any) => item.style)
+
+beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.locked = []
+    activeEdit.set({ slide: 0, items: [] })
+    selected.set({ id: null, data: [] })
+    setShow()
+})
+
+describe("the boxes of a slide", () => {
+    it("changes the chosen items, or all when none are chosen", () => {
+        changeSlideBoxes("show", "a", [1], CORNERS)
+        expect(boxes("a")).toEqual([box(10), box(500) + ROUND, box(900)])
+        expect(boxes("b")).toEqual([box(20)])
+        expect(stored()[1].settings.template).toBeNull()
+        expect(stored()[1].slides.a.settings.template).toBeUndefined()
+        expect(slides.a.items[1].style).toBe(box(500))
+
+        mocks.store.mockClear()
+        changeSlideBoxes("show", "a", [], CORNERS)
+        expect(boxes("a")).toEqual([box(10) + ROUND, box(500) + ROUND, box(900) + ROUND])
+    })
+    it("moves each chosen item by the same amount, and leaves out one that is gone", () => {
+        changeSlideBoxes("show", "a", [7, 1, 2], { key: "left", value: 510 })
+        expect(boxes("a").map((style: string) => style.match(/left:(\d+)/)?.[1])).toEqual(["10", "510", "910"])
+    })
+    it("also changes the other selected slides, but not a locked one or one of another show", () => {
+        mocks.locked = ["c"]
+        // the same slide is also at place 2
+        select({ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 })
+        changeSlideBoxes("show", "a", [0], CORNERS)
+        expect(boxes("a")).toEqual([box(10) + ROUND, box(500), box(900)])
+        expect(boxes("b")).toEqual([box(20) + ROUND])
+        expect(boxes("c")).toEqual([box(30)])
+
+        mocks.store.mockClear()
+        select({ index: 1, showId: "other" })
+        changeSlideBoxes("show", "a", [0], CORNERS)
+        expect(boxes("b")).toEqual([box(20)])
+    })
+    it("goes back to the place each item had when the tab was opened", () => {
+        const opened = structuredClone(slides)
+        slides.a.items[0].style = box(70)
+        slides.a.items[1].style = box(80)
+        changeSlideBoxes("show", "a", [0, 1], { key: "reset" }, opened)
+        expect(boxes("a")).toEqual([box(10), box(500), box(900)])
+    })
+    it("changes nothing when the slide or the show is locked, or the item or slide is gone", () => {
+        changeSlideBoxes("show", "gone", [], CORNERS)
+        changeSlideBoxes("show", "a", [7], CORNERS)
+        mocks.locked = ["a"]
+        changeSlideBoxes("show", "a", [], CORNERS)
+        mocks.locked = []
+        setShow({ locked: true })
+        changeSlideBoxes("show", "a", [], CORNERS)
+        expect(mocks.store).not.toHaveBeenCalled()
+    })
+})

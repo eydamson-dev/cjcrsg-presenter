@@ -100,6 +100,9 @@
         }
     }
 
+    $: loop = !!videoData.loop
+    $: if (player && loaded) player.setLoop(loop).catch((err) => console.warn("Vimeo setLoop error:", err))
+
     $: if (!id && player) player.unload().catch((err) => console.warn("Vimeo unload error:", err))
 
     $: if (loaded && !seeking && videoTime !== undefined) seekPlayer()
@@ -175,8 +178,8 @@
 
 <div class="main" class:hide={!id}>
     {#if id}
-        <!-- TODO: looping vimeo video will reload the video -->
-        <iframe bind:this={iframe} on:load={iframeLoaded} data-vimeo-title="0" data-vimeo-autopause="0" data-vimeo-dnt="0" allow="autoplay;" {id} title="video" src="https://player.vimeo.com/video/{id}?autopause=0&controls=0&loop={videoData.loop}" width="640" height="360" />
+        <!-- "loop" is set on the player, as another address would load the video again -->
+        <iframe bind:this={iframe} on:load={iframeLoaded} data-vimeo-title="0" data-vimeo-autopause="0" data-vimeo-dnt="0" allow="autoplay;" {id} title="video" src="https://player.vimeo.com/video/{id}?autopause=0&controls=0" width="640" height="360" />
     {/if}
 </div>
 

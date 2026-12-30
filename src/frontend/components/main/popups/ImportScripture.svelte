@@ -3,6 +3,7 @@
     import { uid } from "uid"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
+    import { downloadingBibles, filterBibles, findFreeBibles, isFreeBibleAdded, toggleFreeBible } from "../../../converters/freeBibles"
     import { scriptures } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { replace } from "../../../utils/languageData"
@@ -62,10 +63,10 @@
         }
     }
 
-    let searchedBibles: CustomBibleListContent[] = []
-    let searchedRecommendedBibles: CustomBibleListContent[] = []
-    $: searchedBibles = bibles
-    $: searchedRecommendedBibles = clone(recommended)
+    let searchValue = ""
+    $: searchedBibles = filterBibles(bibles, searchValue)
+    $: searchedRecommendedBibles = filterBibles(clone(recommended), searchValue)
+    $: freeBibles = findFreeBibles(searchValue, window.navigator.language)
 
     function toggleScripture(bible: CustomBibleListContent) {
         scriptures.update((a) => {
@@ -79,22 +80,9 @@
         })
     }
 
-    function search(e: any) {
-        let value = e.detail.toLowerCase()
-
-        if (value.length < 2) {
-            searchedBibles = bibles
-            searchedRecommendedBibles = clone(recommended)
-            return
-        }
-
-        searchedBibles = bibles.filter((a) => value.split(" ").find((value) => a.name.toLowerCase().includes(value)))
-        searchedRecommendedBibles = clone(recommended).filter((a) => value.split(" ").find((value) => a.name.toLowerCase().includes(value)))
-    }
-
     let importType = ""
     const importTypes = [
-        { id: "api", name: "API", icon: "web" }, // translate | scripture_alt
+        { id: "api", name: translateText("bible.internet"), icon: "web" }, // translate | scripture_alt
         { id: "local", name: translateText("cloud.local"), icon: "folder" } // scripture
     ]
 
@@ -117,16 +105,34 @@
 {/if}
 
 {#if importType === "api"}
-    {#if error}
-        <T id="error.bible_api" />
-    {:else}
-        <div class="info">
-            {translateText("captions.powered_by")} API.Bible & YouVersion
-        </div>
+    <div class="info">
+        {translateText("captions.powered_by")} API.Bible & YouVersion
+    </div>
 
-        <MaterialTextInput label="main.search" id="scriptureApiSearchInput" value="" on:input={search} autofocus />
+    <MaterialTextInput label="main.search" id="scriptureApiSearchInput" value="" on:input={(e) => (searchValue = e.detail)} autofocus />
 
-        <div class="list">
+    <div class="list">
+        {#each freeBibles as bible (bible.id)}
+            {@const isDownloading = $downloadingBibles.includes(bible.id)}
+            <div class="free">
+                <!-- made again when a download ends, so a failed one is not left ticked -->
+                {#key isDownloading}
+                    <MaterialCheckbox label={bible.name} title={bible.name} data={bible.maker} disabled={isDownloading} checked={isFreeBibleAdded(bible, $scriptures)} on:change={() => toggleFreeBible(bible)} />
+                {/key}
+                {#if isDownloading}
+                    <div class="freeLoader"><Loader size={0.55} /></div>
+                {/if}
+            </div>
+        {/each}
+        {#if freeBibles.length && (error || searchedRecommendedBibles.length || searchedBibles.length)}
+            <hr />
+        {/if}
+
+        {#if error}
+            <Center faded>
+                <T id="error.bible_api" />
+            </Center>
+        {:else}
             {#if searchedRecommendedBibles.length}
                 {#each searchedRecommendedBibles as bible}
                     <MaterialCheckbox label={bible.name} title="{bible.source === 'youversion' ? '[YouVersion] ' : ''}{bible.name}" data={bible.description} style={bible.source === "youversion" ? "border-left: 2px solid #4a3a30;" : bible.source === "api.bible" ? "border-left: 2px solid #253354;" : ""} checked={!!Object.values($scriptures).find((a) => a.id === bible.sourceKey)} on:change={() => toggleScripture(bible)} />
@@ -142,7 +148,7 @@
                     {#each searchedBibles as bible}
                         <MaterialCheckbox label={bible.name} title="{bible.source === 'youversion' ? '[YouVersion] ' : ''}{bible.name}" data={bible.description} style={bible.source === "youversion" ? "border-left: 2px solid #4a3a30;" : bible.source === "api.bible" ? "border-left: 2px solid #253354;" : ""} checked={!!Object.values($scriptures).find((a) => a.id === bible.sourceKey)} on:change={() => toggleScripture(bible)} />
                     {/each}
-                {:else if !searchedRecommendedBibles.length}
+                {:else if !searchedRecommendedBibles.length && !freeBibles.length}
                     <Center faded>
                         <T id="empty.search" />
                     </Center>
@@ -152,8 +158,8 @@
                     <Loader />
                 </Center>
             {/if}
-        </div>
-    {/if}
+        {/if}
+    </div>
 {:else if importType === "local"}
     {#if localBibles.length}
         <div class="existingBiblesList">
@@ -213,6 +219,19 @@
         border-radius: 0;
         cursor: pointer;
         padding: 16px 20px;
+    }
+
+    .free {
+        position: relative;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .freeLoader {
+        position: absolute;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
     }
 
     hr {

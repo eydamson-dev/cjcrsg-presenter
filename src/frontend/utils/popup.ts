@@ -3,6 +3,7 @@ import { get } from "svelte/store"
 import type { Popups } from "../../types/Main"
 import AiChat from "../ai/components/floating/AiChat.svelte"
 import AiModelManager from "../ai/components/popups/AiModelManager.svelte"
+import ConnectAi from "../components/bible/chat/ConnectAi.svelte"
 import About from "../components/main/popups/About.svelte"
 import Action from "../components/main/popups/Action.svelte"
 import ActionHistory from "../components/main/popups/ActionHistory.svelte"
@@ -40,7 +41,6 @@ import CustomText from "../components/main/popups/CustomText.svelte"
 import DeleteDuplicatedShows from "../components/main/popups/DeleteDuplicatedShows.svelte"
 import DeleteShow from "../components/main/popups/DeleteShow.svelte"
 import DisplayDuration from "../components/main/popups/DisplayDuration.svelte"
-import DrawerSearchOptions from "../components/main/popups/DrawerSearchOptions.svelte"
 import DynamicValues from "../components/main/popups/DynamicValues.svelte"
 import EditChart from "../components/main/popups/EditChart.svelte"
 import EditEvent from "../components/main/popups/EditEvent.svelte"
@@ -188,14 +188,14 @@ export const popups: { [key in Popups]: ComponentType } = {
     effect_items: EffectItems,
     timeline: TimelineSettings,
     timecode: Timecode,
-    drawer_search_options: DrawerSearchOptions,
     template_info: TemplateInfo,
     cleaning_utility: CleaningUtility,
     pco_picker: PcoServicePicker,
     sync_folders: SyncFolders,
     node_options: NodeOptions,
     ai_model_manager: AiModelManager,
-    ai_chat: AiChat
+    ai_chat: AiChat,
+    connect_ai: ConnectAi
 }
 
 export function waitForPopupData(popupId: Popups): Promise<any> {

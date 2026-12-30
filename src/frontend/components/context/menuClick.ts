@@ -24,6 +24,7 @@ import {
     activePage,
     activePlayerTagFilter,
     activePopup,
+    autoOutput,
     activeRecording,
     activeRename,
     activeShow,
@@ -55,7 +56,6 @@ import {
     mediaFolders,
     mediaOptions,
     openedInteractionId,
-    openScripture,
     outLocked,
     outputs,
     overlayCategories,
@@ -100,7 +100,8 @@ import { getActionTriggerId } from "../actions/actions"
 import { moveStageConnection } from "../actions/apiHelper"
 import { midiInListen } from "../actions/midi"
 import { hidInListen } from "../actions/hid"
-import { createScriptureShow, openActiveInRouteBible } from "../drawer/bible/scripture"
+import { addVersesToService } from "../bible/openBible"
+import { openActiveInRouteBible } from "../drawer/bible/scripture"
 import { deleteCalendarEvents } from "../drawer/calendar/calendars"
 import { startOutputRecording, stopMediaRecorder } from "../drawer/live/recorder"
 import { playPauseGlobal } from "../drawer/timers/timers"
@@ -111,14 +112,17 @@ import { clone, removeDuplicates, sortObjectNumbers } from "../helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../helpers/clipboard"
 import { history, redo, undo } from "../helpers/history"
 import { getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension, splitPath } from "../helpers/media"
-import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, toggleOutputs, updateActiveSceneOutputs } from "../helpers/output"
+import { defaultOutput, getCurrentStyle, getFirstActiveOutput, isOutputBound, resolveOutputId, setOutput, toggleOutput, updateActiveSceneOutputs } from "../helpers/output"
 import { select } from "../helpers/select"
 import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow, removeTemplatesFromShow, updateShowsList } from "../helpers/show"
-import { changeSingleOutputStyle, sendMidi } from "../helpers/showActions"
+import { changeSingleOutputStyle, sendMidi, swichProjectItem } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { openChooseMonitor, openOutputSettings, showMonitorNumbers } from "../main/outputButton"
+import { makeRoomForItem } from "../service/drawerSpace"
 import { isEditingSlides, presentScreen } from "../present/presentScreen"
+import { addToSlide, useAsBackground } from "../present/backgroundMenu"
 import { changeSongWords } from "../present/songActions"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
@@ -154,6 +158,13 @@ function moveSelected(obj: ObjData, kind: ItemKind) {
 }
 
 const clickActions = {
+    // background
+    background_song: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_slides: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_all_slides: (obj: ObjData) => useAsBackground(obj.contextElem, "all"),
+    background_scripture: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_template: (obj: ObjData) => useAsBackground(obj.contextElem),
+    background_add: (obj: ObjData) => addToSlide(obj.contextElem),
     // file
     save: () => save(),
     import_more: () => activePopup.set("import"),
@@ -292,6 +303,8 @@ const clickActions = {
         else if (obj.contextElem?.classList?.contains("#project_template")) activeRename.set("project_" + id)
         else if (obj.contextElem?.classList?.contains("#video_subtitle")) activeRename.set("subtitle_" + id)
         else if (obj.contextElem?.classList?.contains("#video_marker")) activeRename.set("marker_" + id)
+        // the Bibles are also listed on the Bible page, where no drawer tab is theirs
+        else if (id === "category_scripture") activeRename.set("category_scripture_" + data)
         else if (id?.includes("category")) activeRename.set("category_" + get(activeDrawerTab) + "_" + data)
         else console.error("Missing rename", obj)
     },
@@ -897,12 +910,10 @@ const clickActions = {
     },
 
     // output
-    force_output: () => toggleOutputs(null, { force: true }),
-    align_with_screen: () => send(OUTPUT, ["ALIGN_WITH_SCREEN"]),
-    choose_screen: () => {
-        popupData.set({ activateOutput: true })
-        activePopup.set("choose_screen")
-    },
+    choose_screen: () => openChooseMonitor(),
+    show_monitor_numbers: () => showMonitorNumbers(),
+    turn_on_at_start: () => autoOutput.update((a) => !a),
+    output_settings: () => openOutputSettings(),
     toggle_output: (obj: ObjData) => {
         const id = obj.contextElem?.id || ""
         toggleOutput(id)
@@ -986,15 +997,6 @@ const clickActions = {
     },
     newScripture: () => activePopup.set("import_scripture"),
 
-    open_reference: (obj: ObjData) => {
-        if (obj.contextElem?.classList.contains("#scripture_search_result")) {
-            const book = Number(obj.contextElem.dataset.book)
-            const chapter = Number(obj.contextElem.dataset.chapter)
-            const verse = Number(obj.contextElem.dataset.verse)
-
-            if (book && chapter && verse) openScripture.set({ book, chapter, verses: [[verse]], play: false })
-        }
-    },
     route_bible: () => openActiveInRouteBible(),
     createCollection: () => {
         activePopup.set("create_collection")
@@ -1025,12 +1027,13 @@ const clickActions = {
             show.layouts[layoutId].slides = layoutSlides
 
             history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject) } }, location: { page: "show", id: "show" } })
-        } else if (obj.contextElem?.classList.contains("chapters")) {
-            triggerFunction("scripture_selectAll")
-            setTimeout(createScriptureShow)
-        } else if (obj.sel?.id === "scripture") {
-            createScriptureShow()
         }
+    },
+    add_scripture: (obj: ObjData) => {
+        if (obj.contextElem?.classList.contains("chapters")) {
+            triggerFunction("scripture_selectAll")
+            setTimeout(addVersesToService)
+        } else addVersesToService()
     },
 
     // project
@@ -1170,6 +1173,16 @@ const clickActions = {
         const currentProject = isTemplate ? get(projectTemplates)[projectId || ""] : get(projects)[projectId || ""]
         const index: number = obj.sel?.data[0] ? obj.sel.data[0].index + 1 : currentProject?.shows?.length || 0
         history({ id: "UPDATE", newData: { key: "shows", index }, oldData: { id: projectId }, location: { page: "show", id: "section" } })
+    },
+    scripture_edit_slides: (obj: ObjData) => {
+        const item = obj.sel?.data[0]
+        if (!item) return
+
+        activeShow.set({ id: item.id, type: "show", index: item.index })
+        swichProjectItem(item.index, item.id)
+        makeRoomForItem()
+        if (get(activeEdit).id) activeEdit.set({ type: "show", slide: 0, items: [], showId: item.id })
+        activePage.set("show")
     },
     mark_played: (obj: ObjData) => {
         const indexes = (obj.sel?.data || []).map((item) => Number(item.index))

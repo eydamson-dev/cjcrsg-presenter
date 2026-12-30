@@ -1,6 +1,4 @@
 import { screen, type BrowserWindow, type Rectangle } from "electron"
-import { toApp } from "../.."
-import { OUTPUT } from "../../../types/Channels"
 import { OutputHelper } from "../OutputHelper"
 
 export class OutputBounds {
@@ -70,30 +68,5 @@ export class OutputBounds {
         if (!window || window.isDestroyed()) return
 
         window.moveTop()
-    }
-
-    static alignWithScreens() {
-        OutputHelper.getKeys().forEach((outputId) => {
-            const output = OutputHelper.getOutput(outputId)
-            if (output.boundsLocked) return
-            if (output.invisible) return // capture-only outputs have no physical screen to align to (and are DPI-corrected)
-            if (!output.window || output.window.isDestroyed()) return
-
-            const displays = screen.getAllDisplays()
-            if (displays.length === 0) return
-
-            const wBounds = output.window.getBounds()
-            const centerLeft = wBounds.x + wBounds.width / 2
-            const centerTop = wBounds.y + wBounds.height / 2
-
-            const point = { x: centerLeft, y: centerTop }
-            const targetDisplay = screen.getDisplayNearestPoint(point)
-            output.screen = targetDisplay.id.toString()
-
-            if (JSON.stringify(wBounds) !== JSON.stringify(targetDisplay.bounds)) {
-                output.window.setBounds(targetDisplay.bounds)
-            }
-            toApp(OUTPUT, { channel: "MOVE", data: { id: outputId, bounds: targetDisplay.bounds, screen: targetDisplay.id.toString() } })
-        })
     }
 }

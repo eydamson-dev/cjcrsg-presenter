@@ -4,11 +4,12 @@ import { groups, showsCache } from "../../stores"
 import { translateText } from "../../utils/language"
 import { getItemText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
-import { getGlobalGroup } from "../helpers/show"
+import { getGlobalGroup, isSlideLocked } from "../helpers/show"
 import { getFormattedShow } from "../show/formatTextEditor"
 import { setLinesPerSlide } from "../show/lyrics/lyricsText"
 import { toggleShowLock } from "../show/showOptions"
-import { addMedia } from "./slideActions"
+import { getBoxChange, getOpenedStyle, getUndoKey, type CommonChange } from "./commonTools"
+import { keepSongBackground } from "./slideBackgrounds"
 import { cleanUpLyrics, getNameLines, readPage, writePage, writeSong, type SongPage } from "./songPage"
 import { storeShow } from "./storeShow"
 import { changeTextItem, isTextItem, type TextChange } from "./textStyles"
@@ -60,6 +61,19 @@ function setSongText(showId: string, songText: string, override = "", originalSh
         })
     }
 
+    // a new part gets the color that was chosen for the whole song
+    const oldSettings = Object.values(oldShow.slides || {}).map((slide) => slide?.settings)
+    const color = oldSettings[0]?.color
+    if (color && oldSettings.every((settings) => settings?.ownBackground && settings.color === color)) {
+        Object.entries(show.slides).forEach(([id, slide]) => {
+            if (!oldShow.slides[id]) slide.settings = { ...slide.settings, color, ownBackground: true }
+        })
+    }
+
+    // the part that had the background of the whole song might not be the first one anymore
+    const layoutId = show.layouts[oldShow.settings?.activeLayout] ? oldShow.settings.activeLayout : Object.keys(show.layouts)[0]
+    show.layouts[layoutId].slides = keepSongBackground(oldShow.layouts[layoutId].slides, show.layouts[layoutId].slides, oldShow.slides, show.slides, oldShow.media)
+
     storeShow(showId, { slides: show.slides, layouts: show.layouts }, override)
 }
 
@@ -82,23 +96,42 @@ export function cleanUpSong(showId: string, song: SongPage) {
     return true
 }
 
-function changeSlides(showId: string, change: (slide: Slide) => void) {
+function changeSlides(showId: string, change: (slide: Slide, id: string) => void) {
     const slides = clone(get(showsCache)[showId]?.slides || {})
-    Object.values(slides).forEach((slide) => slide && !slide.locked && change(slide))
+    Object.entries(slides).forEach(([id, slide]) => slide && !isSlideLocked(showId, id) && change(slide, id))
     return slides
 }
 
 export const changeSongStyle = (showId: string, change: TextChange) => changeSongText(showId, (item) => changeTextItem(item, change), `song_style_${change.key}`)
 export const changeSongWithTool = (showId: string, change: ToolChange, defaultStyle: string) => changeSongText(showId, (item) => changeItemWithTool(item, change, defaultStyle), `song_tool_${change.id}_${change.key || ""}`)
 
-function changeSongText(showId: string, change: (item: Item) => Item, override: string) {
+/** The box that the tools show the values of: the first one that can be changed. */
+export function getSongBox(showId: string, _updater?: Show): Item | undefined {
+    const show = get(showsCache)[showId]
+    const layoutSlides = show?.layouts?.[show.settings?.activeLayout]?.slides || []
+    const slideIds = [...layoutSlides.map(({ id }) => id), ...Object.keys(show?.slides || {})].filter((id) => !isSlideLocked(showId, id))
+    const items = slideIds.flatMap((id) => show.slides[id]?.items || []).filter(isTextItem)
+    return items.find((item) => getItemText(item).trim()) || items[0]
+}
+
+/** Changes the box around the words, on every slide. "opened" has the slides from when the tab was opened, for Size and Reset. */
+export function changeSongBox(showId: string, change: CommonChange, opened?: Show["slides"]) {
+    const first = getSongBox(showId)
+    if (!first || get(showsCache)[showId].locked) return
+
+    const changeBox = getBoxChange(change, first.style)
+    const undoKey = getUndoKey(change)
+    changeSongText(showId, (item, slideId, i) => ({ ...item, style: changeBox(item.style, getOpenedStyle(opened, slideId, i)) }), undoKey && `song_box_${undoKey}`)
+}
+
+function changeSongText(showId: string, change: (item: Item, slideId: string, index: number) => Item, override: string) {
     const show = get(showsCache)[showId]
     if (!show) return
 
-    const slides = changeSlides(showId, (slide) => {
-        slide.items = (slide.items || []).map((item) => {
+    const slides = changeSlides(showId, (slide, slideId) => {
+        slide.items = (slide.items || []).map((item, i) => {
             if (!isTextItem(item)) return item
-            const newItem = change(item)
+            const newItem = change(item, slideId, i)
             // it's measured again
             delete newItem.autoFontSize
             return newItem
@@ -127,44 +160,9 @@ export function setSongOrder(showId: string, layoutSlides: Show["layouts"][strin
     const oldSlides = show.layouts[layoutId].slides
     const slides = clone(layoutSlides)
 
-    // the background of the song is on its first slide
-    const background = oldSlides[0]?.background
-    if (background && slides[0] && !oldSlides.slice(1).some((slide) => slide.background)) {
-        slides.forEach((slide) => delete slide.background)
-        slides[0].background = background
-    }
-
     const layouts = clone(show.layouts)
-    layouts[layoutId].slides = slides
+    layouts[layoutId].slides = keepSongBackground(oldSlides, slides, show.slides, show.slides, show.media)
     storeShow(showId, { layouts })
-}
-
-/** Uses one picture or video for the whole song. Without any path the background is removed. */
-export function setSongBackground(showId: string, path: string) {
-    const show = get(showsCache)[showId]
-    const layoutId = show?.settings?.activeLayout
-    if (!show?.layouts?.[layoutId]?.slides?.length) return
-
-    const layouts = clone(show.layouts)
-    const { slides } = layouts[layoutId]
-    slides.forEach((slide) => {
-        delete slide.background
-        Object.values(slide.children || {}).forEach((child: any) => delete child?.background)
-    })
-
-    const media = clone(show.media || {})
-    if (path) {
-        // it continues on the next slides
-        const firstSlide = slides.find((slide) => !slide.disabled) || slides[0]
-        firstSlide.background = addMedia(media, path)
-    }
-
-    storeShow(showId, { layouts, media })
-}
-
-export function setSongColor(showId: string, color: string) {
-    const slides = changeSlides(showId, (slide) => (slide.settings = { ...slide.settings, color }))
-    storeShow(showId, { slides }, "song_color")
 }
 
 /** Allows changes again, also in the parts that are locked by themselves. */

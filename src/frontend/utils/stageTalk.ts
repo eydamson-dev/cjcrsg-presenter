@@ -4,12 +4,13 @@ import type { OutSlide } from "../../types/Show"
 import { runAction } from "../components/actions/actions"
 import { clone, keysToID } from "../components/helpers/array"
 import { getBase64Path } from "../components/helpers/media"
+import { shownMedia, shownTimers } from "../components/present/heldEdits"
 import { checkWindowCapture, getFirstOutput } from "../components/helpers/output"
 import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers/projectProgress"
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { getCustomStageLabel } from "../components/stage/stage"
-import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageShows, timeFormat, timers, variables } from "../stores"
+import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageShows, timeFormat, variables } from "../stores"
 import { connections } from "./../stores"
 import { chatMessages, receiveChatMessage } from "../components/chat/chat"
 import { translateText } from "./language"
@@ -25,7 +26,7 @@ export async function sendBackgroundToStage(outputId, updater = get(outputs), re
     if (typeof path !== "string") path = ""
 
     if (returnPath) {
-        return clone({ path, mediaStyle: get(media)[path] || {}, next, next2 })
+        return clone({ path, mediaStyle: get(shownMedia)[path] || {}, next, next2 })
     }
 
     if (!path && !next.path?.length) {
@@ -36,7 +37,7 @@ export async function sendBackgroundToStage(outputId, updater = get(outputs), re
     const stageConnections = Object.keys(get(connections).STAGE || {})?.length || 0
     const base64path = stageConnections > 0 ? await getBase64Path(path) : ""
 
-    const bg = clone({ path: base64path, filePath: path, mediaStyle: get(media)[path] || {}, next, next2 })
+    const bg = clone({ path: base64path, filePath: path, mediaStyle: get(shownMedia)[path] || {}, next, next2 })
 
     if (returnPath) return bg
 
@@ -101,7 +102,7 @@ export const receiveSTAGE = {
         // initial
         sendData(STAGE, { id: connectionId, channel: "OUT" })
         sendData(STAGE, { id: connectionId, channel: "SHOW_DATA" })
-        window.api.send(STAGE, { id: connectionId, channel: "TIMERS", data: get(timers) })
+        window.api.send(STAGE, { id: connectionId, channel: "TIMERS", data: get(shownTimers) })
         window.api.send(STAGE, { id: connectionId, channel: "EVENTS", data: get(events) })
         window.api.send(STAGE, { id: connectionId, channel: "VARIABLES", data: get(variables) })
         window.api.send(STAGE, { id: connectionId, channel: "METRONOME", data: get(metronome) })

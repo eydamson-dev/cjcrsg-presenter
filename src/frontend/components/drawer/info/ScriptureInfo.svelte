@@ -2,15 +2,14 @@
     import type { MediaStyle } from "../../../../types/Main"
     import type { BibleContent } from "../../../../types/Scripture"
     import type { Item } from "../../../../types/Show"
-    import { activeEdit, activePage, activeScripture, activeStyle, drawerTabsData, media, outputs, scriptureSettings, settingsTab, styles, templates } from "../../../stores"
-    import { setDefaultScriptureTemplates } from "../../../utils/createData"
-    import { confirmCustom } from "../../../utils/popup"
+    import { activeScripture, drawerTabsData, media, outputs, scriptureSettings, styles, templates } from "../../../stores"
     import { mediaExtensions } from "../../../values/extensions"
     import T from "../../helpers/T.svelte"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import { getMediaStyle } from "../../helpers/media"
     import { getAllNormalOutputs, getFirstActiveOutput } from "../../helpers/output"
+    import { getTemplateBackground, setTemplateBackgroundPath } from "../../helpers/templateBackground"
     import InputRow from "../../input/InputRow.svelte"
     import Link from "../../inputs/Link.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -19,13 +18,16 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import { editScriptureTemplate, pickDefaultTemplate, useNewTemplates } from "../../bible/scriptureTemplate"
+    import { areVersesOnOwnLines } from "../../bible/verseStyle"
     import Media from "../../output/layers/Media.svelte"
     import { canAddToService } from "../../service/openService"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
+    import TemplateBackgroundIcon from "../pages/TemplateBackgroundIcon.svelte"
     import { createScriptureShow, getActiveScripturesContent, getMergedAttribution, getScriptureSlidesNew, textKeys, useOldScriptureSystem } from "../bible/scripture"
 
-    export let optionsOpen: boolean
+    export let optionsOpen = false
 
     let biblesContent: BibleContent[] = []
     let selectedChapters: number[] = []
@@ -48,21 +50,13 @@
     // background
     $: templateId = styleScriptureTemplate || $scriptureSettings.template || "scripture" // $styles[styleId]?.templateScripture || ""
     $: template = $templates[templateId] || {}
-    $: templateBackground = template.settings?.backgroundPath
+    $: templateBackground = getTemplateBackground(template.settings)
 
     // auto change template based on number of bibles (if default)
     // if collection, but only one of the Bibles load, biblesContent will be length 1 & not change the template, which is fine, but maybe confusing
-    $: if (activeScriptureId || templateId || biblesContent.length) setTimeout(checkTemplate, 100)
+    $: bibleCount = biblesContent.length
+    $: if (activeScriptureId || templateId || bibleCount) setTimeout(() => pickDefaultTemplate(bibleCount), 100)
     $: isDefault = typeof templateId === "string" ? templateId.includes("scripture") && !templateId.includes("LT") : false
-    function checkTemplate() {
-        if (!isDefault || !biblesContent.length) return
-
-        let newTemplateId = "scripture_" + biblesContent.length
-        scriptureSettings.update((a) => {
-            a.template = $templates[newTemplateId] ? newTemplateId : "scripture"
-            return a
-        })
-    }
 
     $: {
         if (selectedVerses.length || $scriptureSettings) getSlides({ biblesContent, selectedChapters, selectedVerses })
@@ -122,21 +116,6 @@
         update("customText", customText)
     }
 
-    function editTemplate() {
-        if (styleScriptureTemplate) {
-            activeStyle.set(styleId)
-            settingsTab.set("styles")
-            activePage.set("settings")
-            return
-        }
-
-        // activeDrawerTab.set("templates")
-        // closeDrawer()
-        // setDrawerTabData("templates", "all")
-        activeEdit.set({ type: "template", id: templateId, items: [] })
-        activePage.set("edit")
-    }
-
     $: containsJesusWords = Object.values(biblesContent?.[0]?.verses?.[0] || {})?.find((text: any) => text?.includes('<span class="wj"') || text?.includes("<red") || text?.includes("color:red;") || text?.includes("!{"))
 
     $: previousSlides = "{}"
@@ -163,37 +142,30 @@
     $: useOldSystem = useOldScriptureSystem(templateId, $templates) && !styleScriptureTemplate
     $: usingDefault = typeof templateId === "string" ? templateId.includes("scripture") : false
     async function convertToNew() {
-        if (!usingDefault) {
-            if (!(await confirmCustom("This will apply the default template, and convert that to the new format. Your current template will not change.<br>You can use it as an example to adapt your existing templates. Continue?"))) return
-        }
-
-        setDefaultScriptureTemplates()
-        update("template", "scripture")
-        useOldSystem = false
+        await useNewTemplates(!usingDefault)
     }
 
-    function setTemplateSettings(key: string, value: any) {
+    function setBackgroundPath(path: string) {
         if (!templateId) return
 
-        let settings = template.settings || {}
-        settings[key] = value
-
-        let newData = { key: "settings", data: clone(settings) }
+        const newData = { key: "settings", data: setTemplateBackgroundPath(clone(template.settings), path) }
 
         history({ id: "UPDATE", newData, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
     }
 
     // get styling
-    $: bgPath = templateBackground
+    $: bgPath = templateBackground?.path || ""
     let mediaStyle: MediaStyle = {}
     $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], outputStyle)
 </script>
 
 <!-- scripture is for focusedArea -->
-<div class="scroll split scripture" style="padding-bottom: 46px;">
+<div class="scripture scroll split" style="padding-bottom: 46px;">
     <Zoomed style="width: 100%;" {background}>
         {#if selectedVerses.length}
-            {#if bgPath}
+            {#if templateBackground?.type}
+                <TemplateBackgroundIcon background={templateBackground} />
+            {:else if bgPath}
                 <Media path={bgPath} {mediaStyle} videoData={{ paused: false, muted: true, loop: true }} mirror />
             {/if}
 
@@ -225,7 +197,7 @@
                 <MaterialNumberInput label="edit.size (%)" value={$scriptureSettings.numberSize || 50} defaultValue={50} on:change={(e) => update("numberSize", e.detail)} /> -->
 
             <!-- {#if $scriptureSettings.versesOnIndividualLines || sorted.length > 1} -->
-            <MaterialToggleSwitch label="scripture.verses_on_individual_lines" checked={$scriptureSettings.versesOnIndividualLines} defaultValue={false} on:change={(e) => update("versesOnIndividualLines", e.detail)} />
+            <MaterialToggleSwitch label="scripture.verses_on_individual_lines" checked={areVersesOnOwnLines($scriptureSettings)} defaultValue={true} on:change={(e) => update("versesOnIndividualLines", e.detail)} />
             <!-- {/if} -->
 
             <!-- Long verses -->
@@ -255,43 +227,47 @@
             {#if $scriptureSettings.smartSplit === false}
                 <MaterialNumberInput label="scripture.max_verses" value={$scriptureSettings.versesPerSlide} defaultValue={3} min={1} max={100} on:change={(e) => update("versesPerSlide", e.detail)} hideWhenZero />
             {/if}
-        {:else}
-            <!-- Template -->
-            <InputRow style={templateBackground ? "" : "margin-bottom: 10px;"}>
-                <MaterialPopupButton id="scripture_drawer" label="info.template" disabled={!!styleScriptureTemplate} value={templateId} name={template?.name} popupId="select_template" icon="templates" on:change={(e) => update("template", e.detail)} allowEmpty={!isDefault} />
-                {#if (templateId && template) || styleScriptureTemplate}
-                    <MaterialButton title="titlebar.edit" icon="edit" on:click={editTemplate} />
-                {/if}
-            </InputRow>
+        {/if}
 
-            <!-- Template Settings - Quick Edit -->
-            {#if templateBackground}
-                <InputRow style="margin-bottom: 10px;border-left: 4px solid var(--primary-lighter);">
-                    <MaterialFilePicker label="edit.background_media" value={templateBackground} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setTemplateSettings("backgroundPath", e.detail)} />
-                </InputRow>
-            {/if}
-
-            {#if useOldSystem || (styleScriptureTemplate ? useOldScriptureSystem(styleScriptureTemplate) : false)}
-                <p style="margin-bottom: 10px;font-size: 0.9rem;opacity: 0.7;white-space: normal;">
-                    You are using a template with no scripture values! - <Link url="https://freeshow.app/docs/scripture#template">Read more</Link>
-                </p>
-            {/if}
-            {#if useOldSystem}
-                <MaterialButton variant="outlined" style="margin-bottom: 10px;" on:click={convertToNew}>
-                    {#if usingDefault}
-                        Convert template to new system
-                    {:else}
-                        Use default template
+        {#if !optionsOpen}
+            <div class="templateSettings">
+                <!-- Template -->
+                <InputRow style={templateBackground ? "" : "margin-bottom: 10px;"}>
+                    <MaterialPopupButton id="scripture_drawer" label="info.template" disabled={!!styleScriptureTemplate} value={templateId} name={template?.name} popupId="select_template" icon="templates" on:change={(e) => update("template", e.detail)} allowEmpty={!isDefault} />
+                    {#if (templateId && template) || styleScriptureTemplate}
+                        <MaterialButton title="titlebar.edit" icon="edit" on:click={editScriptureTemplate} />
                     {/if}
-                </MaterialButton>
-            {/if}
+                </InputRow>
 
-            <!-- info={selectedVerses[0]?.length > 1 ? `${Math.ceil(selectedVerses[0].length / $scriptureSettings.versesPerSlide)}` : ""} -->
-            {#if !$canAddToService}
-                <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={createScriptureShow}>
-                    <T id="new.show_convert" />
-                </MaterialButton>
-            {/if}
+                <!-- Template Settings - Quick Edit -->
+                {#if templateBackground}
+                    <InputRow style="margin-bottom: 10px;border-left: 4px solid var(--primary-lighter);">
+                        <MaterialFilePicker label="edit.background_media" value={templateBackground.name || templateBackground.path} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => setBackgroundPath(e.detail)} />
+                    </InputRow>
+                {/if}
+
+                {#if useOldSystem || (styleScriptureTemplate ? useOldScriptureSystem(styleScriptureTemplate) : false)}
+                    <p style="margin-bottom: 10px;font-size: 0.9rem;opacity: 0.7;white-space: normal;">
+                        You are using a template with no scripture values! - <Link url="https://freeshow.app/docs/scripture#template">Read more</Link>
+                    </p>
+                {/if}
+                {#if useOldSystem}
+                    <MaterialButton variant="outlined" style="margin-bottom: 10px;" on:click={convertToNew}>
+                        {#if usingDefault}
+                            Convert template to new system
+                        {:else}
+                            Use default template
+                        {/if}
+                    </MaterialButton>
+                {/if}
+
+                <!-- info={selectedVerses[0]?.length > 1 ? `${Math.ceil(selectedVerses[0].length / $scriptureSettings.versesPerSlide)}` : ""} -->
+                {#if !$canAddToService}
+                    <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={createScriptureShow}>
+                        <T id="new.show_convert" />
+                    </MaterialButton>
+                {/if}
+            </div>
         {/if}
     </div>
 </div>
@@ -314,6 +290,11 @@
         flex-direction: column;
         padding: 10px;
         flex: 1;
+    }
+
+    .templateSettings {
+        display: flex;
+        flex-direction: column;
     }
 
     .settings :global(.dropdown) {

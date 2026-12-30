@@ -5,7 +5,7 @@ import { sectionColors } from "../edit/values/item"
 import type { ItemType } from "../../../types/Show"
 
 // The edit tools of FreeShow as a row of buttons, where each button opens a small window with the fields of its section.
-// "EditTools embedded" turns it on, and "EditValues" draws it. Everywhere else the sections are in a list.
+// "SlideItemTools" and "SongTools" turn it on, and "EditValues" draws it. Everywhere else the sections are in a list.
 
 type Sections = { [key: string]: EditBoxSection }
 
@@ -27,8 +27,6 @@ export const isShownAsButtons = (type: string) => (type === "text" || type === "
 /** seldom used, in the "More…" window */
 const MORE_SECTIONS = ["chords", "scrolling", "special", "shape_outside", "backdrop_filters", "CSS"]
 
-const AUTO_SIZE = "increase_text"
-
 const isKey = (key: string, value?: string) => (input: EditInput) => (input.key || input.id) === key && (value === undefined || input.value === value)
 
 /** Leaves out everything that is in the text controls already. The inputs are not copied, as their values are changed later. */
@@ -43,12 +41,8 @@ export function getButtonSections(sections: Sections, type: string): Sections {
     const justify = (align?.inputs.flat() || []).filter(isKey("text-align", "justify"))
     justify.forEach((input) => (input.values.offValue = "center"))
 
-    const autoSize = mainInputs.filter(isKey("textFit"))
-    autoSize.forEach((input) => (input.values.style = ""))
-
+    // "textFit" is left out: auto size has its own buttons above
     return {
-        // the id is also the icon
-        [AUTO_SIZE]: { name: "edit.auto_size", inputs: [autoSize] },
         text: {
             ...text,
             name: "present.spacing",
@@ -64,7 +58,7 @@ export function getEditButtons(sections: Sections, type: string, itemType: ItemT
         .filter((id) => !MORE_SECTIONS.includes(id))
         .map((id) => {
             if (id === "default") return type === "item" ? { id, name: "present.box", icon: "item", sections: [id] } : { id, name: `items.${itemType}`, icon: itemBoxes[itemType]?.icon, sections: [id] }
-            return { id, name: sections[id].name || `edit.${id}`, icon: id, iconWhenSmall: id === AUTO_SIZE, color: sectionColors[id as keyof typeof sectionColors], sections: [id] }
+            return { id, name: sections[id].name || `edit.${id}`, icon: id, color: sectionColors[id as keyof typeof sectionColors], sections: [id] }
         })
 
     const more = ids.filter((id) => MORE_SECTIONS.includes(id))

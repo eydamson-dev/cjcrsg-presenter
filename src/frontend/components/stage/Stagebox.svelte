@@ -530,10 +530,10 @@
                         {:else if id.includes("clock")}
                             <Clock style={false} fontStyle="font-size: {edit ? autoSize : fontSize}px;" seconds={item.clock?.seconds ?? true} dateFormat={item.clock?.show_date ? "DD/MM/YYYY" : "none"} />
                         {:else if id.includes("first_active_timer")}
-                            <Timer item={stageItemToItem(item)} id={firstTimerId} {today} style="font-size: {autoSize}px;" />
+                            <Timer item={stageItemToItem(item)} id={firstTimerId} {today} style="font-size: {autoSize}px;" forOutput />
                         {:else if id.includes("timers")}
                             {#if $timers[id.split("#")[1]]}
-                                <Timer item={stageItemToItem(item)} id={id.split("#")[1]} {today} style="font-size: {autoSize}px;" />
+                                <Timer item={stageItemToItem(item)} id={id.split("#")[1]} {today} style="font-size: {autoSize}px;" forOutput />
                             {/if}
                         {:else if id.includes("variables")}
                             {#if $variables[id.split("#")[1]]}

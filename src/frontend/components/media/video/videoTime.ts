@@ -1,3 +1,9 @@
+/** The seconds between two times. In a video that starts again at the end, the last second is right before the first. */
+export function getLoopedDifference(a: number, b: number, loopDuration: number): number {
+    const difference = Math.abs(a - b)
+    return loopDuration > 0 ? Math.min(difference, Math.abs(loopDuration - difference)) : difference
+}
+
 type TimeCallback = (time: number) => void
 
 export class TimeInterpolator {

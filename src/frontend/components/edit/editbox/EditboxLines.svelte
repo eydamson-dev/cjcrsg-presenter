@@ -14,6 +14,7 @@
     import { _show } from "../../helpers/shows"
     import { getStyles } from "../../helpers/style"
     import autosize, { getAutoSizeOptions } from "../scripts/autosize"
+    import { readText } from "../scripts/readText"
     import { calculateShapeVerticalOffset, getShapeFloatSide } from "../scripts/shapeOutside"
     import { addStyle, getItemStyleAtPos, getItemText, getLineText, getSelectionRange, isSelectionBackward, restoreSelection, setCaret } from "../scripts/textStyle"
     import EditboxChords from "./EditboxChords.svelte"
@@ -385,6 +386,13 @@
     // itemStyle covers resizing the textbox and lineGap the line spacing
     $: if (html || itemStyle || isAuto || itemFontSize || lineGap) scheduleAutoSize()
 
+    // the stored item is updated after the field, so look at what is in the field now
+    $: fieldText = html.replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
+    $: isEmpty = html ? !fieldText : !getItemText(item).length
+
+    // "Type something" is only for a slide without any words
+    $: otherHasWords = !!ref.showId && (ref.type || "show") === "show" && !!$showsCache[ref.showId]?.slides?.[ref.id]?.items?.some((a, i) => i !== index && getItemText(a).trim())
+
     let autoSize = 0
     let alignElem: HTMLElement | undefined
 
@@ -503,7 +511,7 @@
                 }
                 if (child.nodeName !== "SPAN") {
                     // merge stray elements the browser sometimes creates on backspace/delete (e.g. <font>) into the previous segment
-                    const strayText = child.nodeType === Node.ELEMENT_NODE ? (child.innerText || "").replaceAll("\n", "") : ""
+                    const strayText = child.nodeType === Node.ELEMENT_NODE ? readText(child).replaceAll("\n", "") : ""
                     if (strayText) {
                         let lastNode = newLines[pos].text.length - 1
                         if (lastNode < 0) newLines[pos].text.push({ style: item.lines?.[sourceLine]?.text?.[0]?.style || "", value: strayText })
@@ -516,7 +524,7 @@
                 const sourceText = plain ? attrIndex(child, "data-text-index", j) : j
                 let style = plain ? item.lines?.[sourceLine]?.text[sourceText]?.style || "" : child.getAttribute("style") || ""
 
-                let lineText = child.innerText
+                let lineText = readText(child)
                 // empty line
                 if (lineText === "\n") lineText = ""
                 if (plain && !lineText && !style) {
@@ -657,8 +665,7 @@
         let lineElem = textElem.children[lineIndex]
         if (!lineElem) return ""
         new Array(...lineElem.childNodes).forEach((child: any) => {
-            if (child.nodeName === "#text") text += child.textContent
-            else text += child.innerText
+            text += readText(child)
         })
 
         return text.trim()
@@ -774,7 +781,7 @@
 
 {#if item?.lines}
     <div bind:this={alignElem} class="align" class:chords={chordsMode} class:plain style={plain ? null : item.align || null}>
-        {#if item.lines?.length < 2 && !getItemText(item).length}
+        {#if item.lines?.length < 2 && isEmpty && !otherHasWords}
             <span class="placeholder">
                 <p>
                     {#if chordsMode}
@@ -939,11 +946,6 @@
         /* display: contents; */
         width: 100%;
         /* line-height: normal; */
-    }
-
-    .edit :global(.break span) {
-        /* text transform changes actual text on edit if set to e.g. Uppercase */
-        text-transform: none !important;
     }
 
     .edit:not(.plain .edit) :global(span) {

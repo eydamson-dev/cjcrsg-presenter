@@ -29,6 +29,9 @@ export function handleKeydown(e: KeyboardEvent, contextActive: boolean, searchQu
     if (!contextActive) return null
 
     if (e.key === "Escape") {
+        // the menu uses the key up: the listeners after this one would find the menu closed and clear the screen
+        e.preventDefault()
+        e.stopImmediatePropagation()
         closeContextMenu()
         return { searchQuery: "", highlightedItemId: null, highlightedPath: [] }
     }

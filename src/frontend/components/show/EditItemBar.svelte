@@ -8,8 +8,8 @@
 
     export let show: ProjectShowRef
 
-    // the name of the editor for each item that has one
-    const editors = { image: "media", video: "media", audio: "audio", overlay: "overlay", effect: "effect", camera: "camera" } as const
+    // the name of the editor for each item that has one. A picture or video has its tools on this page
+    const editors = { audio: "audio", overlay: "overlay", effect: "effect", camera: "camera" } as const
     $: type = editors[show.type || ""] as (typeof editors)[keyof typeof editors] | undefined
 
     const overlayAccess = getAccess("overlays")

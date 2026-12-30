@@ -7,6 +7,7 @@
     import { getResolution } from "../helpers/output"
     import Loader from "../main/Loader.svelte"
     import Label from "./Label.svelte"
+    import PlayButton from "./PlayButton.svelte"
 
     export let loaded = true
     export let preview = false
@@ -23,6 +24,10 @@
     export let white = true
     export let showPlayOnHover = false
     export let showApplyOnHover = false
+    /** a button that shows it on the screen, and takes it off again while "active" */
+    export let play: null | (() => void) = null
+    export let besideAdd = false
+    export let playInset = 7
     export let checkered = false
     export let mode: "grid" | "list" | "lyrics" = "grid"
     export let resolution: Resolution = getResolution(null, { $outputs, $styles })
@@ -31,14 +36,15 @@
 </script>
 
 <!-- display: table; -->
-<div class="main" style="{outlineColor ? 'outline: 2px solid ' + outlineColor + ';' : ''}flex-direction: {mode === 'grid' ? 'column' : 'row'};width: {mainWidth}%;" class:preview class:active>
+<!-- the menu is also for the name and the play button -->
+<div class="main {$$props.class || ''}" data-media={mediaData} style="{outlineColor ? 'outline: 2px solid ' + outlineColor + ';' : ''}flex-direction: {mode === 'grid' ? 'column' : 'row'};width: {mainWidth}%;" class:preview class:active>
     <div class="over" style="flex-direction: {mode === 'grid' ? 'column' : 'row'};width: 100%;" on:mousedown on:click on:dblclick on:keydown={triggerClickOnEnterSpace} tabindex="0" role="button">
         {#if preview}
             <div class="overlay" />
         {:else}
             <div class="hover overlay" />
         {/if}
-        <div data-title={showPlayOnHover ? translateText(active ? "clear.general" : "media.play") : ""} data-media={mediaData} class="card {$$props.class || ''}" class:checkered style="{$$props.style || ''};aspect-ratio: {resolution.width}/{resolution.height};" on:mouseenter on:mouseleave on:mousemove>
+        <div data-title={showPlayOnHover ? translateText(active ? "clear.general" : "media.play") : ""} class="card" class:checkered style="{$$props.style || ''};aspect-ratio: {resolution.width}/{resolution.height};" on:mouseenter on:mouseleave on:mousemove>
             {#if !loaded}
                 <div class="loader">
                     <Loader />
@@ -56,6 +62,9 @@
         </div>
         <Label {label} {count} {renameId} {title} {icon} {white} {color} {mode} />
     </div>
+    {#if play}
+        <PlayButton {active} {play} beside={besideAdd} inset={playInset} />
+    {/if}
 </div>
 
 <style>

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
-    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles } from "../../../stores"
+    import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, selected, showsCache, slideNotesActive, special, styles } from "../../../stores"
     import { transposeText } from "../../../utils/chordTranspose"
     import { DEFAULT_WIDTH } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
@@ -11,17 +11,21 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { history } from "../../helpers/history"
-    import { getExtension, getMedia, getMediaFileFromClipboard, getMediaLayerType, getMediaStyle, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { getExtension, getMedia, getMediaFileFromClipboard, getMediaLayerType, getMediaStyle, getMediaType, mediaSize } from "../../helpers/media"
     import { getFirstActiveOutput, getResolution, getSlideFilter } from "../../helpers/output"
     import { getLayoutRef, isSlideLocked } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
     import { getStyles } from "../../helpers/style"
+    import { getDropWords } from "../../helpers/templateDrop"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
+    import { changeStyle, getElementCSS, getFrameCSS, layBackgroundStyle, withoutPlace } from "../../present/backgroundStyle"
     import { formatText } from "../../show/formatTextEditor"
     import { getPlainEditorText } from "../../show/getTextEditor"
     import Notes from "../../show/tools/Notes.svelte"
+    import BackgroundName from "../../slide/BackgroundName.svelte"
+    import { getWebsitePicture } from "../../helpers/websitePicture"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { getStyleResolution } from "../../slide/getStyleResolution"
@@ -95,24 +99,34 @@
     $: bgPath = backgroundPath || background?.id || ""
     $: if (bgPath) loadBackground()
     async function loadBackground() {
-        mediaPath = bgPath
-        thumbnailPath = getThumbnailPath(mediaPath, mediaSize.slideSize)
+        const path = bgPath
 
         if (background?.type === "player" || $playerVideos[bgPath]) {
             const playerVid = $playerVideos[bgPath] || (background as any)?.data || background
             if (playerVid?.id) {
+                thumbnailPath = ""
                 if (playerVid.type === "youtube") thumbnailPath = `https://i.ytimg.com/vi/${playerVid.id}/sddefault.jpg`
                 else if (playerVid.type === "vimeo") thumbnailPath = `https://vumbnail.com/${playerVid.id}_medium.jpg`
+                mediaPath = path
                 return
             }
         }
 
-        const media = await getMedia(bgPath, mediaSize.slideSize)
-        if (!media) return
+        // the small picture might not be made yet, so nothing is shown before it is there
+        const media = await getMedia(path, mediaSize.slideSize)
+        if (path !== bgPath) return
 
-        mediaPath = media.path
-        thumbnailPath = media.thumbnail
+        mediaPath = media?.path || path
+        thumbnailPath = media?.thumbnail || ""
     }
+
+    // a website has no small picture of its own, only the one the Media tab made
+    $: player = background?.type === "player" || $playerVideos[bgPath] ? $playerVideos[bgPath] || (background as any)?.data : null
+    $: websiteName = player?.type === "website" ? (background && "name" in background ? background.name : "") || player.name || player.id || bgPath : ""
+
+    let failedPicture = ""
+    $: madePicture = getWebsitePicture(player)
+    $: websitePicture = madePicture !== failedPicture ? madePicture : ""
 
     $: currentOutput = getFirstActiveOutput($outputs)
     $: transparentOutput = !!currentOutput?.transparent
@@ -120,6 +134,12 @@
 
     let mediaStyle: MediaStyle = {}
     $: if (mediaPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+
+    $: backgroundStyle = background && "style" in background ? background.style : undefined
+    $: isFile = !player && (!background?.type || ["image", "video"].includes(background.type))
+    $: shownMediaStyle = layBackgroundStyle(player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle, isFile ? backgroundStyle : withoutPlace(backgroundStyle))
+    // the color of the slide is seen through it, as on the screen
+    $: isOpaque = !changeStyle(backgroundStyle)?.opacity
 
     $: {
         if (active.length) setTimeout(updateStyles)
@@ -238,6 +258,8 @@
 
     $: slideFilter = getSlideFilter(layoutSlide)
 
+    $: dropWords = getDropWords($selected.id, "slide", currentShow?.reference?.type === "scripture" ? "present.drop_scripture" : "")
+
     onMount(() =>
         // timeout to prevent number 2 from getting typed if changing with shortcuts
         setTimeout(() => {
@@ -342,12 +364,26 @@
 <div class="editArea" class:embedded>
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
-            <DropArea id="edit" file>
-                <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
+            <DropArea id="edit" title={embedded ? dropWords.title : ""} subtitle={dropWords.subtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
+                <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background && isOpaque ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
-                    {#if !altKeyPressed && background}
-                        <div class="background" style="zoom: {1 / ratio};opacity: 0.5;{slideFilter};height: 100%;width: 100%;">
-                            <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} {mediaStyle} />
+                    {#if !altKeyPressed && background && mediaPath}
+                        <div class="background" style="zoom: {1 / ratio};opacity: {embedded ? 1 : 0.5};{slideFilter};height: 100%;width: 100%;">
+                            {#if websiteName}
+                                <!-- the name would be seen through a picture with less opacity -->
+                                {#if !websitePicture || !shownMediaStyle.backgroundStyle}
+                                    <BackgroundName icon="web" name={websiteName} />
+                                {/if}
+                                {#if websitePicture}
+                                    <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>
+                                        <div class="stillFrame" style={getElementCSS(withoutPlace(backgroundStyle))}>
+                                            <img class="websitePicture" src={websitePicture} alt="" on:error={() => (failedPicture = madePicture)} />
+                                        </div>
+                                    </div>
+                                {/if}
+                            {:else}
+                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} mediaStyle={shownMediaStyle} />
+                            {/if}
                         </div>
                     {/if}
 
@@ -474,6 +510,23 @@
         /* overflow: overlay;
         z-index: 1; */
         /* scrollbar-gutter: stable both-edges; */
+    }
+
+    .background {
+        position: relative;
+    }
+    .background .stillFrame {
+        position: absolute;
+        inset: 0;
+    }
+    .background .websitePicture {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
     }
 
     /* disable "glitchy" scroll bars */

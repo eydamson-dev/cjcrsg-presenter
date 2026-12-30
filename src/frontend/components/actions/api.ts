@@ -10,7 +10,7 @@ import { sendMain } from "../../IPC/main"
 import { slideTimelineSpeedMultiplier } from "../../stores"
 import { getChatMessages, receiveChatMessage } from "../chat/chat"
 import { transposeText } from "../../utils/chordTranspose"
-import { triggerFunction } from "../../utils/common"
+import { stepLiveVerses } from "../bible/showVerses"
 import { obsSetScene, obsStartLivestream, obsStartRecording, obsStopLivestream, obsStopRecording } from "../../utils/obsTalk"
 import { save } from "../../utils/save"
 import { togglePlayingMedia } from "../../utils/shortcuts"
@@ -283,8 +283,8 @@ export const API_ACTIONS = {
 
     // SCRIPTURE
     start_scripture: (data: API_scripture) => startScripture(data), // BC
-    scripture_next: () => triggerFunction("scripture_next"), // BC
-    scripture_previous: () => triggerFunction("scripture_previous"), // BC
+    scripture_next: () => stepLiveVerses(true), // BC
+    scripture_previous: () => stepLiveVerses(false), // BC
 
     // OUTPUT
     start_scene: (data: API_id) => startScene(data.id),

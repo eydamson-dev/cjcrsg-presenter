@@ -60,8 +60,11 @@ export class OutputLifecycle {
         screen.on("display-added", () => {
             setTimeout(() => this.restoreAllOutputBounds(), 1000)
         })
-        screen.on("display-removed", () => {
+        screen.on("display-removed", (_e, display) => {
+            OutputVisibility.hideOutputsOnDisplay(display)
             this.restoreAllOutputBounds()
+            // the system needs a moment to move the app away from an unplugged monitor
+            setTimeout(() => OutputVisibility.hideOutputsOverApp(), 1000)
         })
     }
 
@@ -81,7 +84,15 @@ export class OutputLifecycle {
                 return
             }
 
-            const targetBounds = OutputVisibility.resolveOutputBounds({ ...output, bounds: output.intendedBounds, id })
+            let targetBounds = OutputVisibility.resolveOutputBounds({ ...output, bounds: output.intendedBounds, id })
+
+            // the monitors can have changed places: follow its own monitor, never go over the app
+            if (!output.boundsLocked && OutputVisibility.isShown(id) && OutputVisibility.isCoveringApp(targetBounds)) {
+                const ownDisplay = screen.getAllDisplays().find((a) => a.id.toString() === output.screen)
+                if (!ownDisplay || OutputVisibility.isCoveringApp(ownDisplay.bounds)) return
+                targetBounds = { ...ownDisplay.bounds }
+            }
+
             const currentBounds = output.window.getBounds()
             if (JSON.stringify(currentBounds) !== JSON.stringify(targetBounds)) {
                 OutputHelper.Bounds.updateBounds({ id, bounds: targetBounds })
@@ -186,9 +197,16 @@ export class OutputLifecycle {
     }
 
     // the send size follows this output; the render size follows its class
-    static boundsChanged(data: { id: string; bounds: Rectangle }) {
+    static boundsChanged(data: { id: string; bounds: Rectangle; screen?: string | null; boundsLocked?: boolean; forcedResolution?: any }) {
+        // the app's monitor was chosen in the settings while the output is on
+        if (data.bounds && OutputVisibility.isShown(data.id) && OutputVisibility.isCoveringApp(data.bounds)) {
+            const display = OutputVisibility.findDisplay(data)
+            if (display) return OutputVisibility.moveToDisplay(data.id, display)
+        }
+
         OutputHelper.Bounds.updateBounds(data)
         const output = OutputHelper.getOutput(data.id)
+        if (output && data.screen !== undefined) output.screen = data.screen
         const config = RenderGroups.getConfig(data.id)
         if (!output || !config || !data.bounds?.width || !data.bounds?.height) return
         if (output.invisible) output.sendSize = { width: data.bounds.width, height: data.bounds.height }

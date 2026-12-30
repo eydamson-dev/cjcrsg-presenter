@@ -1,9 +1,10 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
+    import type { ItemType } from "../../../types/Show"
+    import { activeEdit, activePopup, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, resized, selected, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
-    import EditTools from "../edit/EditTools.svelte"
+    import { isPlayKeyHeld } from "../../utils/shortcutsHelper"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
     import { addItem } from "../edit/scripts/itemHelpers"
     import { addStyleString } from "../edit/scripts/textStyle"
@@ -17,16 +18,19 @@
     import { toggleShowLock } from "../show/showOptions"
     import Reference from "../slide/Reference.svelte"
     import Center from "../system/Center.svelte"
-    import BackgroundRow from "./BackgroundRow.svelte"
+    import AddOther from "./AddOther.svelte"
     import ItemHeader from "./ItemHeader.svelte"
-    import { changeSlideText, removeSlideBackground, setSlideBackground, setSlideColor } from "./slideActions"
+    import { changeSlideItems } from "./itemActions"
+    import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
+    import SlideItemTools from "./SlideItemTools.svelte"
     import SlidePicker from "./SlidePicker.svelte"
     import PictureButton from "./PictureButton.svelte"
     import { storeShow } from "./storeShow"
     import TextControls from "./TextControls.svelte"
     import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
     import { trackTextSelection } from "./textSelection"
+    import { autoSizeChange, changeItemWithTool } from "./textTools"
 
     /** a new editor is created for each show */
     export let showId: string
@@ -60,7 +64,7 @@
     $: isLocked = isShowLocked || (!!ref && isSlideLocked(showId, ref.id, $showsCache))
 
     function addSlide() {
-        if (!isShowLocked) history({ id: "SLIDES" })
+        if (!isShowLocked) history({ id: "SLIDES", newData: { onlyText: true } })
     }
 
     function unlock() {
@@ -79,6 +83,10 @@
     const selection = trackTextSelection(".editArea.embedded")
     onDestroy(() => selection.stop())
 
+    // an item that was selected can be gone, like after an undo
+    $: if (slide && $activeEdit.items.some((i) => !items[i])) setTimeout(deselectMissing)
+    const deselectMissing = () => activeEdit.update((a) => ({ ...a, items: a.items.filter((i) => items[i]) }))
+
     // change all of the text when nothing is selected
     $: targets = $activeEdit.items.length ? textItems.filter((i) => $activeEdit.items.includes(i)) : textItems
     $: textStyles = readTextStyles(items[targets[0]], $selection)
@@ -90,6 +98,20 @@
         selection.keep(() => changeSlideText(showId, id, targets, change, targets.length === 1 ? $selection : null))
     }
 
+    function changeAutoSize(value: string) {
+        if (isLocked || !ref) return
+
+        const { id } = ref
+        selection.keep(() =>
+            changeSlideItems(showId, id, targets, (old) => {
+                const item = changeItemWithTool(old, autoSizeChange(value))
+                // it's measured again
+                delete item.autoFontSize
+                return item
+            })
+        )
+    }
+
     // the category or the output can decide what the text looks like
     $: isScripture = currentShow?.reference?.type === "scripture"
     $: overriddenBy = $templates[$categories[currentShow?.category || ""]?.template || ""] ? "tips.category_template" : [$outputs, $styles] && allOutputsHasStyleTemplate(isScripture) ? "tips.style_template_active" : ""
@@ -97,6 +119,7 @@
     // move the selected items with the arrow keys
     function keydown(e: KeyboardEvent) {
         if (!e.key.startsWith("Arrow") || !$activeEdit.items.length || isLocked || !slide) return
+        if (isPlayKeyHeld(e, $activePopup)) return
         if ((e.target as HTMLElement | null)?.closest?.(".edit, input, textarea, .popup, .drawer, .toolWindow")) return
         e.preventDefault()
 
@@ -113,21 +136,33 @@
 
     // ADD
 
-    async function add(type: "text" | "timer" | "media", src = "") {
+    async function add(type: ItemType, options: object = {}) {
         if (isLocked) return
-        if (!refs.length) {
-            addSlide()
-            await tick()
-            // the new slide is opened a bit later
-            await new Promise((resolve) => setTimeout(resolve, 50))
-        }
-
-        addItem(type, null, src ? { src } : {})
+        await ensureSlide()
+        addItem(type, null, options)
     }
+
+    // the window adds the icon to the open slide
+    async function chooseIcon() {
+        if (isLocked) return
+        await ensureSlide()
+        selected.set({ id: "slide_icon", data: [{ ...$activeEdit }] })
+        activePopup.set("icon")
+    }
+
+    async function ensureSlide() {
+        if (refs.length) return
+        addSlide()
+        await tick()
+        // the new slide is opened a bit later
+        await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+
+    let editorElem: HTMLElement
+    const editorHeight = () => editorElem.offsetHeight
 
     // BACKGROUND
 
-    let backgroundOpened = false
     $: background = getBackgroundMedia(currentShow, layoutSlides, index)?.media
     $: styleColor = $styles[getFirstActiveOutput($outputs)?.style || ""]?.background || ""
     $: slideColor = slide?.settings?.color || styleColor
@@ -155,22 +190,18 @@
 {/if}
 
 <!-- "editTools" keeps the text and items selected -->
-<div class="tools editTools">
+<div class="tools editTools" class:low={$drawer.height > 40}>
     <div class="add">
         <MaterialButton variant="outlined" icon="text" style={BUTTON} disabled={isLocked} on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
-        <PictureButton disabled={isLocked} on:picked={(e) => add("media", e.detail)}><T id="present.add_picture" /></PictureButton>
+        <PictureButton disabled={isLocked} on:picked={(e) => add("media", { src: e.detail })}><T id="present.add_picture" /></PictureButton>
         <MaterialButton variant="outlined" icon="clock" style={BUTTON} disabled={isLocked} on:click={() => add("timer")}><T id="present.add_timer" /></MaterialButton>
-        <MaterialButton variant="outlined" icon="slide" isActive={backgroundOpened} style={BUTTON} disabled={isLocked || !slide} on:click={() => (backgroundOpened = !backgroundOpened)}><T id="present.background" /></MaterialButton>
+        <AddOther disabled={isLocked} on:add={(e) => add(e.detail.type, e.detail.options)} on:icon={chooseIcon} />
     </div>
 
-    {#if backgroundOpened && slide && !isLocked}
-        <BackgroundRow path={background?.path || background?.id || ""} color={slideColor} on:picture={(e) => setSlideBackground(showId, ref, e.detail)} on:remove={() => removeSlideBackground(showId, refs, index)} on:color={(e) => setSlideColor(showId, ref.id, e.detail)} />
-    {/if}
-
     {#if slide}
-        <EditTools embedded>
-            <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
-        </EditTools>
+        <SlideItemTools {showId} show={currentShow} slideId={ref.id} {index} hasBackground={!!background} {isLocked}>
+            <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} autoSize={items[targets[0]]?.textFit || "none"} on:autoSize={(e) => changeAutoSize(e.detail)} on:change={(e) => changeText(e.detail)} />
+        </SlideItemTools>
     {:else}
         <div class="space" />
     {/if}
@@ -187,7 +218,7 @@
     </div>
 {/if}
 
-<div class="editor">
+<div class="editor" class:sized={$resized.slidesPanel} bind:this={editorElem}>
     {#key $refreshEditSlide}
         {#if slide}
             <SlideEditor embedded />
@@ -211,7 +242,7 @@
 </div>
 
 {#if currentShow}
-    <SlidePicker {showId} show={currentShow} {layoutSlides} disabled={isShowLocked} add={addSlide} />
+    <SlidePicker {showId} show={currentShow} {layoutSlides} disabled={isShowLocked} add={addSlide} {editorHeight} />
 {/if}
 
 <style>
@@ -233,11 +264,23 @@
         .add {
             gap: 4px;
         }
-        .add :global(button) {
+        .add > :global(button),
+        .add > :global(.addOther button) {
             padding-inline: 5px !important;
             font-size: 0.78em;
         }
-        .add :global(button svg) {
+        .add > :global(button svg),
+        .add > :global(.addOther button svg) {
+            display: none;
+        }
+    }
+
+    /* the Background tab needs the room, when there is little of it */
+    :global(.tools.low:has(.backgroundContent) > .add) {
+        display: none;
+    }
+    @media screen and (max-height: 800px) {
+        :global(.tools:has(.backgroundContent) > .add) {
             display: none;
         }
     }
@@ -285,6 +328,19 @@
         min-height: 90px;
         padding: 12px 14px;
         overflow: hidden;
+    }
+
+    /* the slides under it stay in view, with their tick boxes */
+    @media screen and (max-height: 700px) {
+        .editor {
+            min-height: 60px;
+            padding-block: 5px;
+        }
+    }
+
+    /* a chosen height of the slides panel leaves this much */
+    .editor.sized {
+        min-height: 144px;
     }
 
     .space {

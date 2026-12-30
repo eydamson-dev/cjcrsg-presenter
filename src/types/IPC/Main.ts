@@ -12,7 +12,7 @@ import type { _store } from "../../electron/data/store"
 import type { EncoderDetection } from "../../electron/streaming/encoderDetection"
 import type { TimecodeMode } from "../../electron/timecode/timecode"
 import type { PerformanceMetrics } from "../../electron/utils/performance"
-import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
+import type { AiConnectResult, AIProviderId, AiSetupOptions, EngineStatus, LLMCompletionOptions, ModelOption, OpenCodePlan } from "../ai/Ai"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
 import type { Output } from "../Output"
@@ -208,6 +208,9 @@ export enum Main {
     AI_GET_STATUS = "AI_GET_STATUS",
     AI_SETUP = "AI_SETUP",
     AI_SET_KEY = "AI_SET_KEY",
+    AI_CONNECT = "AI_CONNECT",
+    AI_LIST_MODELS = "AI_LIST_MODELS",
+    AI_HAS_KEY = "AI_HAS_KEY",
     AI_LLM_COMPLETE = "AI_LLM_COMPLETE"
 }
 
@@ -332,7 +335,10 @@ export interface MainSendPayloads {
     [Main.AI_GET_STATUS]: { engineId?: string; modelId?: string; customPath?: string } | undefined
     [Main.AI_SETUP]: AiSetupOptions
     [Main.AI_SET_KEY]: { providerId: AIProviderId; key: string }
-    [Main.AI_LLM_COMPLETE]: { providerId: AIProviderId; model: string; options: { systemPrompt?: string; prompt: string; jsonSchema?: any; temperature?: number; maxTokens?: number } }
+    [Main.AI_CONNECT]: { providerId: AIProviderId; key?: string; address?: string; model?: string; modelPlan?: "zen"; effort?: string }
+    [Main.AI_LIST_MODELS]: { providerId: AIProviderId; key?: string; address?: string; plan?: OpenCodePlan }
+    [Main.AI_HAS_KEY]: { providerId: AIProviderId }
+    [Main.AI_LLM_COMPLETE]: { providerId: AIProviderId; model: string; address?: string; plan?: OpenCodePlan; effort?: string; options: Omit<LLMCompletionOptions, "signal"> }
 }
 
 export interface MainReturnPayloads {
@@ -371,7 +377,7 @@ export interface MainReturnPayloads {
     [Main.BIBLE]: { id: string; error?: string; content?: [string, Bible] }
     [Main.SHOW]: { id: string; error?: string; content?: [string, Show] }
     ///
-    [Main.GET_DISPLAYS]: Display[]
+    [Main.GET_DISPLAYS]: (Display & { hasApp: boolean })[]
     [Main.GET_PATHS]: MainFilePaths
     [Main.DATA_PATH]: string
     [Main.GET_STORE_VALUE]: any
@@ -451,6 +457,9 @@ export interface MainReturnPayloads {
     [Main.AI_GET_STATUS]: Promise<{ [key: string]: EngineStatus }>
     [Main.AI_SETUP]: Promise<boolean>
     [Main.AI_SET_KEY]: Promise<boolean>
+    [Main.AI_CONNECT]: Promise<AiConnectResult>
+    [Main.AI_LIST_MODELS]: Promise<ModelOption[]>
+    [Main.AI_HAS_KEY]: boolean
     [Main.AI_LLM_COMPLETE]: Promise<{ text: string; error?: string; code?: string; retryAfter?: number }>
 }
 

@@ -10,12 +10,14 @@
     import Icon from "../../helpers/Icon.svelte"
     import { getMediaLayerType, getMediaStyle, getMediaType, loadThumbnail } from "../../helpers/media"
     import { findMatchingOut, getAllActiveOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+    import { editMedia } from "../../present/heldEdits"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
     import AddToService from "../../service/AddToService.svelte"
     import { canAddToService } from "../../service/openService"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { selectClicked } from "../mediaCardActions"
     import MediaLoader from "./MediaLoader.svelte"
 
     export let name: string
@@ -109,15 +111,18 @@
         // }, 200)
     }
 
-    let wait = false
+    // only selects, so nothing changes on the screen by accident
     function click(e: any) {
-        if (e.ctrlKey || e.metaKey || e.shiftKey || $outLocked || wait || iconClicked) return
+        if (!iconClicked) selectClicked(e, "media", { name, path, type, contentProvider })
+    }
+
+    let wait = false
+    function play() {
+        if ($outLocked || wait) return
 
         // don't hide again when double clicking
         wait = true
-        setTimeout(() => {
-            wait = false
-        }, 800)
+        setTimeout(() => (wait = false), 800)
 
         const activeOutputs = getAllActiveOutputs()
 
@@ -189,23 +194,10 @@
     function removeStyle(key: string) {
         iconClicked = setTimeout(() => (iconClicked = null), 50)
 
-        media.update((a) => {
-            if (!a[path]) return a
-
-            if (key === "filters") {
-                delete a[path].fit
-                delete a[path].flipped
-                delete a[path].flippedY
-                delete a[path].blend
-                delete a[path].filter
-                delete a[path].cropping
-            } else if (key === "tags") {
-                a[path].tags = []
-            } else {
-                delete a[path][key]
-            }
-
-            return a
+        const keys = key === "filters" ? ["fit", "flipped", "flippedY", "blend", "filter", "cropping"] : [key]
+        editMedia(path, (file) => {
+            if (key === "tags") file.tags = []
+            else keys.forEach((id) => delete file[id])
         })
     }
 </script>
@@ -224,7 +216,8 @@
         title={contentProvider ? "" : path}
         icon={thumbnail ? icon : null}
         white={type === "image"}
-        showPlayOnHover
+        {play}
+        besideAdd={$canAddToService}
         checkered={$mediaOptions.mode === "grid" && mediaStyle.fit !== "blur" && !failed}
         on:mousedown={mousedown}
         on:click={click}

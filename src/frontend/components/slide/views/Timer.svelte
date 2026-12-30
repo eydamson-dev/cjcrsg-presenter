@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import type { Item } from "../../../../types/Show"
     import { activeDrawerTab, activeTimers, drawer, timers } from "../../../stores"
     import { getCurrentTimerValue } from "../../drawer/timers/timers"
@@ -8,6 +8,8 @@
     // import { blur } from "svelte/transition"
     import type { StageItem } from "../../../../types/Stage"
     import { joinTimeBig } from "../../helpers/time"
+    import { shownTimers } from "../../present/heldEdits"
+    import { timerTry } from "../../present/timerTry"
 
     export let item: null | Item | StageItem = null
     // export let timer: any = item?.timer
@@ -17,10 +19,12 @@
     export let style = ""
     export let edit = false
     export let showMs = false
+    /** An output keeps the old settings of an edited timer until it is updated. */
+    export let forOutput = false
 
     $: resolvedId = id || $activeTimers[0]?.id || ""
     $: ref = { id: resolvedId }
-    $: timer = $timers[resolvedId] || {}
+    $: timer = (forOutput ? $shownTimers : $timers)[resolvedId] || {}
 
     let timeValue = "00:00"
     let currentTime: number
@@ -58,8 +62,17 @@
     //     if (msInterval) clearInterval(msInterval)
     // })
 
-    $: if (timer?.type) currentTime = getCurrentTimerValue(timer, ref, today, $activeTimers, updateDynamic)
+    // tried in the editor, without the real timer
+    $: tried = edit && !forOutput && $timerTry?.id === resolvedId ? ($timerTry?.time ?? null) : null
+
+    $: if (tried !== null) currentTime = tried
+    else if (timer?.type) currentTime = getCurrentTimerValue(timer, ref, today, $activeTimers, updateDynamic)
     else currentTime = 0
+
+    // the editor fits the numbers to the box again when they get longer
+    const dispatch = createEventDispatcher<{ resize: void }>()
+    $: digits = timeValue.length
+    $: if (edit && digits) dispatch("resize")
 
     $: min = Math.min(timer.start || 0, timer.end || 0)
     $: max = Math.max(timer.start || 0, timer.end || 0)
@@ -189,6 +202,8 @@
 
         height: 100%;
         width: 100%;
+        /* it's as big as the shortest side, so it stays round in a wide box */
+        container-type: size;
     }
 
     /* https://stackoverflow.com/a/6542623 */
@@ -202,9 +217,12 @@
         content: "";
         position: absolute;
         /* transition: 0.5s --percentage; */
-        /* border-radius: 50%; */
+        border-radius: 50%;
 
         inset: 0;
+        width: 100cqmin;
+        height: 100cqmin;
+        margin: auto;
         background:
             radial-gradient(farthest-side, var(--color) 98%, #0000) top/var(--lineWidth) var(--lineWidth) no-repeat,
             conic-gradient(var(--color) calc(var(--percentage) * 1%), #0000 0);

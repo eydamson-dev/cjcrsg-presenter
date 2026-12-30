@@ -51,6 +51,10 @@ test("Launch electron app", async () => {
     }
     if (!window) window = await electronApp.firstWindow()
 
+    // never a real AI
+    const { startPretendAi } = await import("./pretendAi.mjs")
+    const pretendAi: any = await startPretendAi(0)
+
     // Direct Electron console to Node terminal.
     window.on("console", console.log)
     try {
@@ -130,11 +134,10 @@ test("Launch electron app", async () => {
         await window.locator("#switchLayout").click({ timeout: timeoutMs })
         await expect.poll(async () => ((await liveRows.first().boundingBox())?.x || 0) >= (await outputsLeft()), { timeout: timeoutMs }).toBe(true)
 
-        // Editing does not change the screen until it's updated
+        // What is edited changes on the screen by itself
         await lyricsBox.fill((await lyricsBox.inputValue()).replace("test line 3", "changed line 3"), { timeout: timeoutMs })
-        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
-        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: timeoutMs })
-        await expect(window.getByText("Update screen", { exact: true })).toHaveCount(0, { timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: 5 * timeoutMs })
+        await expect(window.locator("#previewArea").getByText("changed line 3").first()).toBeAttached({ timeout: 5 * timeoutMs })
 
         // A tool opens in a small window, and changes the text on every slide of the song
         await window.locator(".songTools .toolButtons").getByText("Outline", { exact: true }).click({ timeout: timeoutMs })
@@ -143,9 +146,8 @@ test("Launch electron app", async () => {
         await widthInput.press("Enter")
         await widthInput.press("Escape")
         await expect(window.locator(".songTools .toolWindow")).toBeHidden({ timeout: timeoutMs })
-        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
         const outlinedText = window.locator("#previewArea [style*='text-stroke-width:7px']")
-        await expect(outlinedText.filter({ hasText: "changed line 3" }).first()).toBeAttached({ timeout: timeoutMs })
+        await expect(outlinedText.filter({ hasText: "changed line 3" }).first()).toBeAttached({ timeout: 5 * timeoutMs })
         await liveRows.first().click({ timeout: timeoutMs })
         await expect(outlinedText.filter({ hasText: "test line 1" }).first()).toBeAttached({ timeout: timeoutMs })
 
@@ -207,6 +209,82 @@ test("Launch electron app", async () => {
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
         await window.locator(".addMenu").getByText("New presentation", { exact: true }).click({ timeout: timeoutMs })
         await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
+
+        // The Bible has a page of its own at the top, and no tab at the bottom
+        await expect(drawer.locator("button#scripture")).toHaveCount(0)
+        const biblePath = join(tmpDataFolder.name, "Test Bible.xml")
+        const verses = ["For God so loved the world", "For God sent not his Son to condemn the world"].map((text, i) => `<VERS vnumber="${16 + i}">${text}</VERS>`)
+        const story = Array.from({ length: 10 }, (_, i) => `<VERS vnumber="${i + 1}">Zacchaeus verse ${i + 1}</VERS>`)
+        const book = (number: number, name: string, chapter: number, list: string[]) => `<BIBLEBOOK bnumber="${number}" bname="${name}"><CHAPTER cnumber="${chapter}">${list.join("")}</CHAPTER></BIBLEBOOK>`
+        writeFileSync(biblePath, `<?xml version="1.0"?><XMLBIBLE biblename="Test Bible">${book(42, "Luke", 19, story)}${book(43, "John", 3, verses)}</XMLBIBLE>`)
+        await electronApp.evaluate(async ({ dialog }, filePath) => {
+            dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths: [filePath] })
+        }, biblePath)
+        await window.locator(".top").getByText("Bible", { exact: true }).click({ timeout: timeoutMs })
+        // the app comes with Bibles, so more are added from all of them
+        await window.getByText("All Bibles", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".allBibles").getByText("Add a Bible", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Local", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".popup").getByText("Import local file", { exact: true }).click({ timeout: timeoutMs })
+        const biblePage = window.locator(".page.scripture")
+        await expect(biblePage.getByText(/For God so loved the world|Zacchaeus verse 1$/).first()).toBeVisible({ timeout: 5 * timeoutMs })
+        if ((await window.locator(".popup").count()) > 0) await window.keyboard.press("Escape")
+        await expect(window.locator(".popup")).toHaveCount(0, { timeout: timeoutMs })
+
+        // A verse is found, shown and added to the service
+        const bibleSearch = biblePage.locator(".field input")
+        await bibleSearch.fill("john 3 16", { timeout: timeoutMs })
+        await bibleSearch.press("Control+Enter")
+        const liveVerse = window.locator(".panel .verse.isLive")
+        await expect(liveVerse).toContainText("For God so loved the world", { timeout: 5 * timeoutMs })
+        await biblePage.getByText("Add to service", { exact: true }).click({ timeout: timeoutMs })
+        const serviceScripture = window.locator("#projectArea").getByText("John 3,16")
+        await expect(serviceScripture).toHaveCount(1, { timeout: 5 * timeoutMs })
+
+        // In the service a song opens on the Present page, and a scripture on the Bible page
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
+        await expect(biblePage).toHaveCount(0, { timeout: timeoutMs })
+        await serviceScripture.click({ timeout: timeoutMs })
+        await expect(biblePage.locator(".reference")).toHaveText("John 3:16", { timeout: 5 * timeoutMs })
+
+        // The search offers to ask an AI, which is connected first
+        await bibleSearch.fill("the short man who climbed a tree", { timeout: timeoutMs })
+        await biblePage.locator(".askAi").click({ timeout: 5 * timeoutMs })
+        const connect = window.locator(".popup")
+        await connect.locator(".aiChoice").filter({ hasText: "Another AI" }).click({ timeout: timeoutMs })
+        await connect.getByLabel("Address").fill(`http://127.0.0.1:${pretendAi.address().port}/v1`, { timeout: timeoutMs })
+        await connect.getByLabel("API key").fill("test-key", { timeout: timeoutMs })
+        await expect(connect.locator(".model .dropdown-trigger")).toContainText("pretend", { timeout: 5 * timeoutMs })
+        await connect.locator(".testSave").click({ timeout: timeoutMs })
+        await expect(connect).toHaveCount(0, { timeout: 10 * timeoutMs })
+
+        // The question waits in the field of the chat
+        const chat = biblePage.locator(".bibleChat")
+        const chatField = chat.locator("textarea")
+        await expect(chatField).toHaveValue("the short man who climbed a tree", { timeout: timeoutMs })
+        await chatField.press("Enter")
+        const card = chat.locator(".card").filter({ hasText: "Luke 19:1-10" })
+        await card.locator(".open").click({ timeout: 10 * timeoutMs })
+        await expect(card).toHaveClass(/isSelected/, { timeout: 5 * timeoutMs })
+        await card.locator(".add button").click({ timeout: timeoutMs })
+        await expect(window.locator("#projectArea").getByText(/^Luke 19/)).toHaveCount(1, { timeout: 5 * timeoutMs })
+        // the list on the right is at Luke now, so the screen is checked by its picture
+        const screenPicture = window.locator("#previewArea")
+        await expect(screenPicture).toContainText("For God so loved the world", { timeout: timeoutMs })
+        await expect(screenPicture).not.toContainText("Zacchaeus", { timeout: timeoutMs })
+        await biblePage.getByRole("button", { name: "Ask AI", exact: true }).click({ timeout: timeoutMs })
+        await expect(chat).toHaveCount(0, { timeout: timeoutMs })
+
+        // The search at the bottom leads to the page too, with the same words
+        await serviceItems.first().click({ timeout: timeoutMs })
+        await drawer.locator("input.drawer_search").fill("loved the world", { timeout: timeoutMs })
+        await drawer.locator("#searchBible").click({ timeout: 5 * timeoutMs })
+        await expect(bibleSearch).toHaveValue("loved the world", { timeout: timeoutMs })
+        await bibleSearch.press("Escape")
+        await drawer.locator("input.drawer_search").press("Escape")
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
 
@@ -272,6 +350,9 @@ test("Launch electron app", async () => {
         console.log("Taking screenshot")
         await window.screenshot({ path: "test-output/screenshots/failed.png" })
         throw ex
+    } finally {
+        pretendAi.closeAllConnections()
+        pretendAi.close()
     }
 
     // Close after finishing

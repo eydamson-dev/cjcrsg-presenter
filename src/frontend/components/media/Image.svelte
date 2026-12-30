@@ -1,7 +1,10 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
+    import type { Resolution } from "../../../types/Settings"
     import { cropImageToBase64, encodeFilePath } from "../helpers/media"
+    import { getBackdropCSS, getFrameCSS, getPictureCSS } from "../present/backgroundStyle"
+    import { getFileSize } from "./fileSize"
 
     export let path: string
     export let mediaStyle: MediaStyle = {}
@@ -11,8 +14,18 @@
         dispatch("loaded", true)
     }
 
-    $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});image-rendering: ${mediaStyle.rendering || "initial"};mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});image-rendering: ${mediaStyle.rendering || "initial"};`
+    // only known when it is needed
+    let fileSize: Resolution | null | undefined = undefined
+    let sizeKey = ""
+    $: if (mediaStyle.fit === "original") loadFileSize(path)
+    async function loadFileSize(filePath: string) {
+        // not again for each step of a slider
+        if (filePath === sizeKey) return
+        sizeKey = filePath
+        fileSize = undefined
+        const size = await getFileSize(filePath, false)
+        if (filePath === sizeKey) fileSize = size
+    }
 
     let croppedImage = ""
     $: croppingActive = mediaStyle.cropping?.bottom || mediaStyle.cropping?.left || mediaStyle.cropping?.top || mediaStyle.cropping?.right
@@ -22,12 +35,24 @@
     }
 </script>
 
-{#if mediaStyle.fit === "blur"}
-    <img class="media" style={mediaStyleBlurString} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" />
-{/if}
-<img class="media" style={mediaStyleString} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" on:error on:load={loaded} />
+<div class="frame" class:styled={mediaStyle.backgroundStyle} style={getFrameCSS(mediaStyle)}>
+    {#if mediaStyle.fit === "blur"}
+        <img class="media" style={getBackdropCSS(mediaStyle)} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" />
+    {/if}
+    <img class="media" style={getPictureCSS(mediaStyle, fileSize)} src={croppingActive ? croppedImage : encodeFilePath(path)} alt="" draggable="false" on:error on:load={loaded} />
+</div>
 
 <style>
+    /* always there, so the picture is not loaded again when it gets a style */
+    .frame {
+        display: contents;
+    }
+    .frame.styled {
+        display: block;
+        position: absolute;
+        inset: 0;
+    }
+
     /* hide alt text */
     img {
         text-indent: 100%;

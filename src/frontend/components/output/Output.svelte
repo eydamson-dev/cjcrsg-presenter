@@ -8,14 +8,16 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, showsCache, styles, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
     import { clone } from "../helpers/array"
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
     import { _show } from "../helpers/shows"
+    import { getTemplateOutBackground } from "../helpers/templateBackground"
     import Image from "../media/Image.svelte"
+    import { shownMedia, shownTemplates } from "../present/heldEdits"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
@@ -125,6 +127,32 @@
             updateOutData("overlays", true)
         }
     }
+    // something on the screen was edited: it is read again, and changed where it is
+    let editVersion = 0
+    let handledEditVersion = -1
+    let isEditUnread = false
+    $: {
+        editVersion = out.edited || 0
+        if (editVersion !== handledEditVersion) {
+            const isEdit = handledEditVersion >= 0
+            handledEditVersion = editVersion
+            if (isEdit) {
+                isEditUnread = true
+                changeAtOnce()
+                updateOutData("slide", true)
+                updateOutData("overlays", true)
+            }
+        }
+    }
+    $: if (slide?.silentLookUpdate) changeAtOnce()
+    // colors and filters don't fade while somebody edits them
+    let isAtOnce = false
+    let atOnceId = 0
+    function changeAtOnce() {
+        isAtOnce = true
+        const id = ++atOnceId
+        requestAnimationFrame(() => requestAnimationFrame(() => id === atOnceId && (isAtOnce = false)))
+    }
     $: if (outputId) updateOutData()
     function updateOutData(type = "", forceUpdate = false) {
         if (!type || type === "slide") {
@@ -186,7 +214,8 @@
         // the slide got a new position because other slides were changed, so keep showing the same content
         const onlyMoved = !!slide?.silentIndexUpdate && !!currentSlide && slide.index !== currentSlideIndex
         currentSlideIndex = slide?.index
-        if (onlyMoved) return
+        if (onlyMoved && !isEditUnread) return
+        isEditUnread = false
 
         if (!slide) {
             currentLayout = []
@@ -217,7 +246,7 @@
         function formatSlide(currentSlide) {
             if (!currentSlide) return null
             let newSlide = clone(currentSlide)
-            newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues)
+            newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues, false, $shownTemplates)
             return newSlide
         }
     }
@@ -234,10 +263,17 @@
         if (styleId && currentSlide) setTemplateItems()
         getStyleTemplateData()
     }
-    const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues))
+    const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues, false, $shownTemplates))
     let styleTemplate: Template | null = null
-    const getStyleTemplateData = () => (styleTemplate = getStyleTemplate(slide!, currentStyle))
-    $: templateBackground = styleTemplate?.settings?.backgroundPath || ""
+    // a copy, so editing the template does not change what is on the screen
+    const getStyleTemplateData = () => (styleTemplate = clone(getStyleTemplate(slide!, currentStyle, undefined, $shownTemplates)))
+    // the same words might be shown again to get the new background
+    $: if (slide && !slide.silentIndexUpdate) getStyleTemplateData()
+    $: if (refreshVersion > 0) getStyleTemplateData()
+    $: if (editVersion > 0) getStyleTemplateData()
+    // as text, so the same background is not started again by the next slide
+    $: templateBackgroundStr = JSON.stringify(getTemplateOutBackground(styleTemplate?.settings))
+    $: templateBackground = JSON.parse(templateBackgroundStr) as OutBackground | null
 
     // lines
     let lines: { [key: string]: { start: number | null; end: number | null; linesStart?: number | null; linesEnd?: number | null; clickRevealed?: boolean } } = {}
@@ -248,13 +284,18 @@
         // don't update until all outputs has updated their "line" value
         if (linesTimeout) clearTimeout(linesTimeout)
         linesTimeout = setTimeout(() => {
-            lines[currentLineId] = getOutputLines(slide!, currentStyle.lines) // , currentSlide
-            if (slide?.index !== undefined) lines[`${currentLineId}_${slide.index}`] = lines[currentLineId]
+            // the lines of an edited slide change together with its words
+            if (editVersion === slideEditCounter) updateLines()
         }, updateLinesTime)
+    }
+    function updateLines() {
+        if (!currentLineId) return
+        lines[currentLineId] = getOutputLines(slide!, currentStyle.lines) // , currentSlide
+        if (slide?.index !== undefined) lines[`${currentLineId}_${slide.index}`] = lines[currentLineId]
     }
 
     // metadata
-    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide, $templates)
+    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide, $shownTemplates)
     let currentMetadataItems: Item[] = []
     let cachedMetadataStr = ""
     let isMetadataClearing = false
@@ -337,7 +378,7 @@
 
     // values
     // a composited layer is drawn under the captured page, so it goes transparent; a mirror never does
-    $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || currentStyle?.background || slide?.settings?.backgroundColor || "black"
+    $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || slide?.settings?.backgroundColor || currentStyle?.background || "black"
     $: layerUnder = !mirror && !!($compositedOutputs[outputId] || $mediaLayered[outputId])
     $: backgroundColor = currentOutput?.transparent || layerUnder ? "transparent" : opaqueBackground
     // the backdrop switches unfaded, so it never covers the video
@@ -352,9 +393,10 @@
     $: if (!mirror && outputId && $mediaFill[outputId] !== opaqueBackground) mediaFill.update((a) => ({ ...a, [outputId]: opaqueBackground }))
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
-    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true }
-    $: templateBackgroundData = { path: templateBackground, loop: true, ...($media[templateBackground] || {}) }
-    $: backgroundData = templateBackground ? templateBackgroundData : background
+    // "style" in the media store is a CSS text of the file, and not how the background looks
+    $: styleBackgroundData = { path: styleBackground, ...($shownMedia[styleBackground] || {}), loop: true, style: undefined }
+    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($shownMedia[templateBackground.path || ""] || {}), style: templateBackground.style } : null
+    $: backgroundData = templateBackgroundData || background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }
@@ -377,6 +419,7 @@
     let actualCurrentLineId: string | undefined = undefined
     let actualTextTransition: Transition = noTransition
     let slideRemountCounter = 0
+    let slideEditCounter = 0
     let previousRefreshVersion = -1
     let pendingSlideRemounts = 0
     let isSlideClearing = false
@@ -401,6 +444,10 @@
                 actualCurrentSlide = clone(currentSlide)
                 actualCurrentLineId = clone(currentLineId)
                 actualTextTransition = clone(textTransition)
+                if (slideEditCounter !== editVersion) {
+                    slideEditCounter = editVersion
+                    updateLines()
+                }
                 if (pendingSlideRemounts) {
                     slideRemountCounter += pendingSlideRemounts
                     pendingSlideRemounts = 0
@@ -411,10 +458,10 @@
     }
 </script>
 
-<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
+<Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || isAtOnce || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
     <!-- always show style background (behind other backgrounds) -->
     {#if styleBackground && actualSlide?.type !== "pdf"}
-        <Background data={styleBackgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
+        <Background data={styleBackgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
     {/if}
 
     <!-- scene media -->
@@ -424,7 +471,7 @@
 
     <!-- background -->
     {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
-        <Background data={backgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
+        <Background data={backgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
     {/if}
 
     <!-- colorbars for testing -->
@@ -455,11 +502,11 @@
             {/if}
         </span>
     {:else if actualSlide && actualSlide?.type !== "pdf"}
-        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} />
+        <SlideContent {outputId} outSlide={actualSlide} isClearing={isSlideClearing} slideData={actualSlideData} currentSlide={actualCurrentSlide} {currentStyle} {animationData} currentLineId={actualCurrentLineId} {lines} {ratio} {mirror} {preview} transition={actualTextTransition} transitionEnabled={!mirror || preview} styleIdOverride={styleIdOverride || sceneStyleId} refreshCounter={slideRemountCounter} editCounter={slideEditCounter} />
 
         <!-- metadata -->
         <!-- {#if !layers.includes("!metadata")} -->
-        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+        <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} inPlace={isAtOnce} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
         <!-- {/if} -->
     {/if}
 

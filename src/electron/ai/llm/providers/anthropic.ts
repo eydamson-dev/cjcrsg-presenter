@@ -1,13 +1,13 @@
 import type { LLMCompletionOptions } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
-import { APIModel, type ModelOption } from "./APIProvider"
+import { APIModel, conversation, LLM_COMPLETE_TIMEOUT, type ModelOption } from "./APIProvider"
 
 const API_URL = "https://api.anthropic.com/v1/messages"
 const MODELS_URL = "https://api.anthropic.com/v1/models"
 
 class AnthropicProvider extends APIModel {
     readonly id = "anthropic"
-    readonly fallbackModel = "claude-haiku-4-5"
+    readonly fallbackModel = "claude-haiku-5-5"
 
     private getHeaders(apiKey: string) {
         return { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" }
@@ -42,7 +42,7 @@ class AnthropicProvider extends APIModel {
         const body: any = {
             model: model || this.fallbackModel,
             max_tokens: options.maxTokens ?? 4096,
-            messages: [{ role: "user", content: options.prompt }]
+            messages: conversation(options)
         }
         if (options.systemPrompt) body.system = options.systemPrompt
         if (options.jsonSchema) body.output_config = { format: { type: "json_schema", schema: options.jsonSchema } }
@@ -52,12 +52,12 @@ class AnthropicProvider extends APIModel {
                 method: "POST",
                 body,
                 headers: this.getHeaders(apiKey),
-                timeout: this.REQUEST_TIMEOUT,
+                timeout: LLM_COMPLETE_TIMEOUT,
                 signal: options.signal
             })
 
             if (data?.stop_reason === "refusal") throw new Error("Request was refused by the model")
-            if (data?.stop_reason === "length") throw new Error("Response was cut off at the token limit")
+            if (data?.stop_reason === "max_tokens") throw new Error("Response was cut off at the token limit")
 
             const textBlock = Array.isArray(data?.content) ? data.content.find((block: any) => block?.type === "text") : undefined
             return textBlock?.text || ""

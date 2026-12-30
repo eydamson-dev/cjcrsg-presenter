@@ -1,9 +1,13 @@
 import type { LLMCompletionOptions } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
-import { APIModel, buildMessages, type ModelOption } from "./APIProvider"
+import { APIModel, buildMessages, LLM_COMPLETE_TIMEOUT, type ModelOption } from "./APIProvider"
 
 const API_URL = "https://api.openai.com/v1/chat/completions"
 const MODELS_URL = "https://api.openai.com/v1/models"
+// the list has no word for what a model is for, so leave out what can not chat
+const NOT_CHAT = /embedding|whisper|tts|audio|realtime|image|dall-e|sora|moderation|transcribe|instruct|search|codex|babbage|davinci/
+// these think before they answer, and take no temperature
+const REASONING = /^(o\d|gpt-([5-9]|\d{2}))/
 
 class OpenAIProvider extends APIModel {
     readonly id = "openai"
@@ -18,7 +22,7 @@ class OpenAIProvider extends APIModel {
         try {
             const { data } = await fetchRequest(MODELS_URL, { headers: this.getHeaders(apiKey), timeout: this.REQUEST_TIMEOUT })
             return (Array.isArray(data?.data) ? data.data : [])
-                .filter((m: any) => m?.id && /^(gpt-|o1|o3)/.test(m.id))
+                .filter((m: any) => m?.id && !NOT_CHAT.test(m.id))
                 .map((m: any) => ({ id: m.id, name: m.id }))
                 .sort((a: any, b: any) => a.id.localeCompare(b.id))
         } catch {
@@ -31,12 +35,15 @@ class OpenAIProvider extends APIModel {
     }
 
     async complete(apiKey: string, model: string, options: LLMCompletionOptions): Promise<string> {
+        const target = model || this.fallbackModel
+        const reasoning = REASONING.test(target)
         const body: any = {
-            model: model || this.fallbackModel,
-            temperature: options.temperature ?? 0,
-            max_tokens: options.maxTokens ?? 1024,
+            model: target,
+            // thinking counts too
+            max_completion_tokens: options.maxTokens ?? (reasoning ? 8192 : 1024),
             messages: buildMessages(options)
         }
+        if (!reasoning) body.temperature = options.temperature ?? 0
         if (options.jsonSchema) {
             body.response_format = {
                 type: "json_schema",
@@ -45,7 +52,7 @@ class OpenAIProvider extends APIModel {
         }
 
         try {
-            const { data } = await fetchRequest(API_URL, { method: "POST", body, headers: this.getHeaders(apiKey), timeout: this.REQUEST_TIMEOUT, signal: options.signal })
+            const { data } = await fetchRequest(API_URL, { method: "POST", body, headers: this.getHeaders(apiKey), timeout: LLM_COMPLETE_TIMEOUT, signal: options.signal })
             const choice = data?.choices?.[0]
 
             if (choice?.message?.refusal) throw new Error(`Request was refused by the model: ${choice.message.refusal}`)

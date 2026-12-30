@@ -18,6 +18,9 @@ export interface ToolChange {
     valueIndex?: number
 }
 
+/** The auto size buttons make the same change as the field on the Edit page. */
+export const autoSizeChange = (value: string): ToolChange => ({ id: "textFit", type: "dropdown", value: "none", values: { value } })
+
 const DEFAULT_SIZE = 100
 const NO_COLOR = "rgb(0 0 0 / 0)"
 const NEW_COLOR = "rgb(0 0 0 / 0.4)"

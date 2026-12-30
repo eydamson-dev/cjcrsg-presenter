@@ -14,6 +14,7 @@
     import { isCroppedItem } from "../helpers/cropping"
     import { getStyles, getItemStyle } from "../helpers/style"
     import SlideItemTransition from "../output/transitions/SlideItemTransition.svelte"
+    import { shownScripture, shownTemplates } from "../present/heldEdits"
     import SlideItems from "./SlideItems.svelte"
     import TextboxLines from "./TextboxLines.svelte"
     import { readAutoSizeCache, writeAutoSizeCache } from "./autosizeCache"
@@ -33,6 +34,8 @@
     export let key = false
     export let transition: Transition | null = null
     export let textTransition: any = null
+    /** It is edited while it is on the screen, so it never hides to be measured. */
+    export let isEditing = false
     export let smallFontSize = false
     export let animationStyle: any = {}
     export let dynamicValues = true
@@ -48,6 +51,8 @@
         slideId?: string
         layoutId?: string
         origin?: string
+        /** the template of the show when it was put on the screen */
+        showTemplateId?: string
         id: string
     }
     export let style = true
@@ -184,6 +189,8 @@
     let slideData: Slide | null = null
     let groupTemplateId = ""
     let resolvedTemplateId = ""
+    // an output keeps the look of scripture until it is updated
+    $: allTemplates = outputId ? $shownTemplates : $templates
     let scriptureSettingsTemplateId = ""
     let showReference: any = null
     let isScriptureContext = false
@@ -223,7 +230,7 @@
     })()
     // fall back to the template captured when the scripture show was created
     $: scriptureSettingsTemplateId = (() => {
-        if (ref?.id === "scripture" || ref?.showId === "temp") return $scriptureSettings.template || ""
+        if (ref?.id === "scripture" || ref?.showId === "temp") return (outputId ? $shownScripture : $scriptureSettings.template) || ""
         return ""
     })()
     // track whether this textbox belongs to the first slide for the active layout
@@ -243,7 +250,7 @@
         if (!baseId) return ""
         if (isFirstLayoutSlide) {
             // templates can specify a dedicated cover/first slide template; pick it when we are on that slide
-            const firstSlideTemplateId = $templates[baseId]?.settings?.firstSlideTemplate || ""
+            const firstSlideTemplateId = allTemplates[baseId]?.settings?.firstSlideTemplate || ""
             if (firstSlideTemplateId) return firstSlideTemplateId
         }
         return baseId
@@ -276,7 +283,7 @@
         // ensure overrides follow whichever template actually drives this slide
         if (!resolvedTemplateId) return []
 
-        return clone($templates[resolvedTemplateId]?.settings?.styleOverrides || [])
+        return clone(allTemplates[resolvedTemplateId]?.settings?.styleOverrides || [])
     })()
 
     // convert translation metadata into the suffix used by templateScripture_* settings
@@ -310,13 +317,13 @@
     let lastRenderedItemKey = ""
     $: stateSignature = `${item?.id || itemIndex}_${resolvedTemplateId}_${item?.style || ""}_${item?.textFit || ""}_${linesStart ?? ""}_${linesEnd ?? ""}_${JSON.stringify(item?.lines || "")}_${JSON.stringify(item?.tracker || "")}`
     $: if (stateSignature !== lastRenderedSignature && (!textTransition || textTransition.show)) {
-        const itemKey = `${ref?.id || ""}_${item?.id || itemIndex}_${resolvedTemplateId}`
+        const itemKey = `${ref?.id || ""}_${item?.id || itemIndex}`
         const isSameItem = itemKey === lastRenderedItemKey && fontSize > 0
         lastRenderedItemKey = itemKey
         lastRenderedSignature = stateSignature
         autoSizeReady = false
         if (hasAutoSize) {
-            const willHide = !isSameItem && shouldHideUntilAutoSizeCompletes()
+            const willHide = !isEditing && !isSameItem && shouldHideUntilAutoSizeCompletes()
 
             if (isStage) {
                 // Keep existing fontSize on stage to prevent flicker during drag
@@ -371,7 +378,7 @@
     }
 
     // recalculate auto size if output template is different than show template
-    $: currentShowTemplateId = $showsCache[ref.showId || ""]?.settings?.template || ""
+    $: currentShowTemplateId = (ref.showTemplateId ?? $showsCache[ref.showId || ""]?.settings?.template) || ""
     $: outputSlide = getFirstActiveOutput($outputs)?.out?.slide
     $: if (item?.type === "slide_tracker" && outputSlide && (!textTransition || textTransition.show)) debouncedCalculateAutosize(50) // overlay progress update
     $: if ($currentWindow === "output" && outputStyle?.template && outputStyle.template !== currentShowTemplateId && !stageAutoSize && (!textTransition || textTransition.show)) calculateAutosize()
@@ -635,7 +642,9 @@
             }
         }
 
-        const text = getItemText(isStage ? stageItem : item).replace(/\s+/g, " ").trim()
+        const text = getItemText(isStage ? stageItem : item)
+            .replace(/\s+/g, " ")
+            .trim()
 
         return JSON.stringify({
             text,
@@ -858,7 +867,7 @@
             <div class="textTransitionContainer">
                 {#key `${textTransition.show}-${textTransition.renderVersion}-${itemIndex}`}
                     {#if textTransition.show}
-                        <SlideItemTransition {preview} transitionEnabled={textTransition.transitionEnabled} transitioningBetween={textTransition.transitioningBetween} isClearing={textTransition.isClearing} incomingNeedsAutoSize={textTransition.incomingNeedsAutoSize} globalTransition={textTransition.globalTransition} item={{ ...item, autoFontSize: hasAutoSize ? fontSize || item?.autoFontSize : 0 }} lines={textTransition.lines} let:customItem let:customLines>
+                        <SlideItemTransition {preview} transitionEnabled={textTransition.transitionEnabled} transitioningBetween={textTransition.transitioningBetween} isClearing={textTransition.isClearing} {isEditing} incomingNeedsAutoSize={textTransition.incomingNeedsAutoSize} globalTransition={textTransition.globalTransition} item={{ ...item, autoFontSize: hasAutoSize ? fontSize || item?.autoFontSize : 0 }} lines={textTransition.lines} let:customItem let:customLines>
                             <TextboxLines
                                 item={customItem}
                                 {slideIndex}

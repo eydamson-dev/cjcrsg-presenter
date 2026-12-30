@@ -1,6 +1,6 @@
 // Reads a build plan, says what is missing in it, and makes the text that a session starts with. No side effects here.
 
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 export const MODELS = ["haiku", "sonnet", "opus"]
@@ -246,3 +246,25 @@ function tableRows(text) {
 const list = (text = "") => (text.includes("`") ? [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]) : text.split(",").map((part) => part.trim())).filter(Boolean)
 const unquote = (text) => text.trim().replace(/^(["'`])(.*)\1$/, "$2")
 const join2 = (parts) => parts.filter(Boolean).join("\n\n") + "\n"
+
+/** The plan with a green check at each finished step, at the top, for the owner. */
+export function withProgress(text, finished) {
+    const { steps } = parsePlan(text)
+    const isDone = (step) => Boolean(step.done || finished.includes(step.number))
+    const lines = steps.map((step) => `- ${isDone(step) ? "✅" : "⬜"} ${step.number}. ${step.name}`)
+    const part = `## Progress\n\n**${steps.filter(isDone).length} of ${steps.length} steps are done.** ✅ is built and passed the quick tests. You confirm how it looks in the demo.\n\n${lines.join("\n")}\n\n`
+
+    const rest = text.replace(/^## Progress\n[\s\S]*?(?=^## )/m, "")
+    return rest.replace(/^## /m, () => `${part}## `)
+}
+
+export function markProgress(folder, finished) {
+    const path = join(folder, "plan.md")
+    if (!existsSync(path)) return
+    const text = readFileSync(path, "utf8")
+    const marked = withProgress(text, finished)
+    if (marked === text) return
+    // never half a file: the build and Obsidian read it at any time
+    writeFileSync(`${path}.tmp`, marked)
+    renameSync(`${path}.tmp`, path)
+}

@@ -37,7 +37,7 @@
 
         {#if slide}
             <div class="thumbnail" class:isLive class:disabled={layoutSlide.disabled} style="width: calc({100 / columns}% - {(8 * (columns - 1)) / columns}px);" data-live-index={index}>
-                <Slide {showId} {slide} show={currentShow} {layoutSlides} {layoutSlide} {index} color={layoutSlide.color || null} output={live ? { ...live, color: "" } : null} active={isLive} endIndex={endIndex < 0 ? null : endIndex} columns={1} icons noQuickEdit centerPreview on:click={(event) => dispatch("play", { event, index })} />
+                <Slide {showId} {slide} show={currentShow} {layoutSlides} {layoutSlide} {index} color={layoutSlide.color || null} output={live ? { ...live, color: "" } : null} active={isLive} endIndex={endIndex < 0 ? null : endIndex} columns={1} iconColumns={4} icons still noQuickEdit centerPreview on:click={(event) => dispatch("play", { event, index })} />
 
                 <button class="label" title={getName(layoutSlide.id, index)} tabindex="-1" on:click={(event) => dispatch("play", { event, index })}>
                     <span>{index + 1}</span>

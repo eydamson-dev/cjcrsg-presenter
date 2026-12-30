@@ -1,60 +1,107 @@
 <script lang="ts">
-    import type { Item } from "../../../types/Show"
-    import { activeEdit, activeShow, showsCache, templates } from "../../stores"
-    import { mediaExtensions } from "../../values/extensions"
-    import ItemsList from "../edit/tools/ItemsList.svelte"
-    import { clone } from "../helpers/array"
+    import { createEventDispatcher } from "svelte"
+    import type { Item, Show } from "../../../types/Show"
+    import { templates } from "../../stores"
     import { history } from "../helpers/history"
     import { getLayoutRef } from "../helpers/show"
-    import MaterialFilePicker from "../inputs/MaterialFilePicker.svelte"
-    import MaterialPopupButton from "../inputs/MaterialPopupButton.svelte"
-    import ToolButtons from "./ToolButtons.svelte"
+    import T from "../helpers/T.svelte"
+    import { editTemplate, openTemplateWindow, setSlideTemplate } from "./chooseTemplate"
+    import { getColorTool, readColor, setColor, type ColorKey } from "./colorTools"
+    import ColorTools from "./ColorTools.svelte"
+    import ItemButtons from "./ItemButtons.svelte"
+    import TemplateButton from "./TemplateButton.svelte"
+    import { canChangeTemplate } from "./templateBackgrounds"
+    import ToolRow from "./ToolRow.svelte"
 
-    // "edit/tools/SlideStyle" in one row. The color is not here, as it's in "Background".
+    // the Slide tab of a presentation
 
-    export let allSlideItems: Item[]
+    export let showId: string
+    export let show: Show
+    export let slideId: string
+    /** the place in the arrangement */
+    export let index: number
+    export let items: Item[]
+    export let chosen: number[]
+    export let hasBackground = false
+    export let disabled = false
 
-    $: show = $showsCache[$activeShow?.id || ""]
-    $: slideId = show ? getLayoutRef($activeShow?.id, show)[$activeEdit.slide ?? -1]?.id : ""
-    $: settings = show?.slides?.[slideId]?.settings || {}
+    const dispatch = createEventDispatcher<{ pick: { index: number; add: boolean }; order: number[] }>()
 
-    function update(key: "backgroundImage" | "template", value: string) {
-        if (!slideId || (settings[key] || "") === (value || "")) return
-        history({ id: "slideStyle", oldData: { style: clone(settings) }, newData: { style: { ...clone(settings), [key]: value } }, location: { page: "edit", show: $activeShow!, slide: slideId } })
+    // TEMPLATE
+
+    $: templateId = show.slides[slideId]?.settings?.template || ""
+
+    function chooseTemplate() {
+        // the slide that is open now, also if another one is opened meanwhile
+        const id = slideId
+        openTemplateWindow("presentation", templateId, (value) => !disabled && setSlideTemplate(showId, id, value))
     }
 
-    let opened = ""
+    // COLORS
+
+    const TOOLS: ColorKey[] = ["brightness", "hue-rotate", "invert"]
+    // these are in the Background tab now
+    const OLDER: ColorKey[] = ["contrast", "saturate", "blur"]
+
+    $: slideData = getLayoutRef(showId, show)[index]?.data || {}
+    $: filter = slideData.filter || ""
+    $: hasOlder = !!slideData["backdrop-filter"] || OLDER.some((key) => readColor(filter, key) !== getColorTool(key).normal)
+
+    function slid(value: string) {
+        if (value === filter) return
+        history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: value, indexes: [index] }, location: { page: "edit", override: `${showId}_${index}_slide_colors` } })
+    }
+    // the end of a drag has the same value as the last move, so another one is from "Reset"
+    function reset(value: string) {
+        if (value === filter) return
+        history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: value, indexes: [index] }, location: { page: "edit" } })
+    }
+    function resetOlder() {
+        const kept = TOOLS.reduce((text, key) => setColor(text, key, readColor(filter, key)), "")
+        history({ id: "SHOW_LAYOUT", newData: { keys: ["filter", "backdrop-filter"], data: [kept, ""], indexes: [index] }, location: { page: "edit" } })
+    }
 </script>
 
-<div class="slideTools">
-    <div class="field">
-        <MaterialFilePicker label="edit.background_media" value={settings.backgroundImage} filter={{ name: "Media files", extensions: mediaExtensions }} on:change={(e) => update("backgroundImage", e.detail)} allowEmpty />
-    </div>
-    <div class="field">
-        <MaterialPopupButton label="show.slide_template" value={settings.template} name={$templates[settings.template || ""]?.name} popupId="select_template" icon="templates" on:change={(e) => update("template", e.detail)} allowEmpty />
-    </div>
+<ToolRow name="formats.template">
+    <TemplateButton {templateId} {disabled} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
+</ToolRow>
 
-    {#if allSlideItems.length}
-        <ToolButtons buttons={[{ id: "items", name: "edit.arrange_items", icon: "rearrange", sections: [] }]} bind:opened />
-        <div class="toolWindow items" hidden={!opened}>
-            {#if opened}<ItemsList bind:allSlideItems />{/if}
-        </div>
+<ToolRow name="present.items">
+    {#if items.length}
+        <ItemButtons {items} indexes={items.map((_, i) => i)} active={chosen} canArrange {disabled} on:pick={(e) => dispatch("pick", e.detail)} on:order={(e) => dispatch("order", e.detail)} />
+        <span class="tip"><T id="present.click_to_select" /></span>
+    {:else}
+        <span class="tip"><T id="present.empty_slide" /></span>
     {/if}
-</div>
+</ToolRow>
+
+<ColorTools {filter} tools={TOOLS} disabled={disabled || !hasBackground} on:input={(e) => slid(e.detail)} on:change={(e) => reset(e.detail)}>
+    {#if !hasBackground}<span class="tip"><T id="present.no_slide_background" /></span>{/if}
+    {#if hasOlder}
+        <span class="tip"><T id="present.older_colors" /></span>
+        <button type="button" class="link" {disabled} on:mousedown|preventDefault on:click={resetOlder}><T id="actions.reset" /></button>
+    {/if}
+</ColorTools>
 
 <style>
-    .slideTools {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px 10px;
-    }
-    .field {
-        flex: 1;
-        min-width: 150px;
+    .tip {
+        font-size: 0.82em;
+        opacity: 0.8;
     }
 
-    .items {
-        padding: 0 5px 5px;
+    .link {
+        font: inherit;
+        font-size: 0.85em;
+        color: var(--secondary);
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+    .link:hover:not(:disabled) {
+        text-decoration: underline;
+    }
+    .link:disabled {
+        opacity: 0.5;
+        cursor: default;
     }
 </style>

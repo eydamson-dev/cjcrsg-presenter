@@ -7,7 +7,9 @@
     import { videoExtensions } from "../../../values/extensions"
     import { cropImageToBase64, encodeFilePath, getExtension, isLocalFile } from "../../helpers/media"
     import { getResolution } from "../../helpers/output"
+    import { getFileSize } from "../../media/fileSize"
     import Camera from "../../output/Camera.svelte"
+    import { getBackdropCSS, getElementCSS, getFrameCSS, getPictureCSS } from "../../present/backgroundStyle"
     import { getStyleResolution } from "../../slide/getStyleResolution"
     import Capture from "../live/Capture.svelte"
     import NdiStream from "../live/NDIStream.svelte"
@@ -137,8 +139,24 @@
         }, 20)
     }
 
-    $: mediaStyleString = `pointer-events: none;position: absolute;width: 100%;height: 100%;filter: ${mediaStyle.filter || ""};object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `filter: ${mediaStyle.filter || ""} blur(4px) opacity(0.3);object-fit: cover;pointer-events: none;position: absolute;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    // only known when it is needed. The small picture has another size
+    let fileSize: Resolution | null | undefined = undefined
+    let sizeKey = ""
+    $: if (mediaStyle.fit === "original") loadFileSize(path, type === "video")
+    async function loadFileSize(filePath: string, isVideo: boolean) {
+        // not again for each step of a slider
+        const key = `${filePath}_${isVideo}`
+        if (key === sizeKey) return
+        sizeKey = key
+        fileSize = undefined
+        const size = await getFileSize(filePath, isVideo)
+        if (key === sizeKey) fileSize = size
+    }
+
+    $: pictureCSS = `pointer-events: none;position: absolute;${getPictureCSS(mediaStyle, fileSize)}`
+    $: backdropCSS = `pointer-events: none;${getBackdropCSS(mediaStyle, { blurAmount: 4, blurOpacity: 0.3 })}`
+
+    const INPUTS = ["camera", "screen", "ndi", "omt", "vdo"]
 
     let readyToLoad = false
     onMount(() => {
@@ -155,38 +173,42 @@
     }
 </script>
 
-<div class="main" style="aspect-ratio: {customResolution.width}/{customResolution.height};" bind:this={mainElem}>
+<div class="main" style="aspect-ratio: {customResolution.width}/{customResolution.height};{getFrameCSS(mediaStyle)}" bind:this={mainElem}>
     {#key path}
-        {#if type === "camera"}
-            <div bind:clientWidth={width} bind:clientHeight={height} style="height: 100%;">
-                <Camera id={path} groupId={cameraGroup} class="media" style="{getStyleResolution({ width: videoElem?.videoWidth || 0, height: videoElem?.videoHeight || 0 }, width, height, 'cover')};" bind:videoElem preview />
+        {#if type && INPUTS.includes(type)}
+            <div class="input" style={getElementCSS(mediaStyle.backgroundStyle) || "display: contents;"}>
+                {#if type === "camera"}
+                    <div bind:clientWidth={width} bind:clientHeight={height} style="height: 100%;">
+                        <Camera id={path} groupId={cameraGroup} class="media" style="{getStyleResolution({ width: videoElem?.videoWidth || 0, height: videoElem?.videoHeight || 0 }, width, height, 'cover')};" bind:videoElem preview />
+                    </div>
+                {:else if type === "screen"}
+                    <Capture screen={{ id: path, name }} streams={[]} background />
+                {:else if type === "ndi"}
+                    <NdiStream screen={{ id: path, name }} background />
+                {:else if type === "omt"}
+                    <OmtStream screen={{ id: path, name }} background />
+                {:else if type === "vdo"}
+                    <VdoNinjaStream screen={{ id: path, name }} background />
+                {/if}
             </div>
-        {:else if type === "screen"}
-            <Capture screen={{ id: path, name }} streams={[]} background />
-        {:else if type === "ndi"}
-            <NdiStream screen={{ id: path, name }} background />
-        {:else if type === "omt"}
-            <OmtStream screen={{ id: path, name }} background />
-        {:else if type === "vdo"}
-            <VdoNinjaStream screen={{ id: path, name }} background />
         {:else if readyToLoad}
             {#if ghost && !thumbnailPath}
                 <!-- show nothing if ghost without thumbnail -->
             {:else if type !== "video" || (thumbnailPath && retryCount <= MAX_RETRIES)}
                 {#key retryCount}
                     {#if mediaStyle.fit === "blur"}
-                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleBlurString} loading="lazy" class:loading={!loaded} class="hideError" />
+                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={backdropCSS} loading="lazy" class:loading={!loaded} class="hideError" />
                     {/if}
-                    <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleString} loading="lazy" class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
+                    <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={pictureCSS} loading="lazy" class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
                 {/key}
             {/if}
             {#if type === "video" && useOriginal && !ghost}
                 {#if mediaStyle.fit === "blur"}
-                    <video bind:this={videoBlurElem} style={mediaStyleBlurString} src={encodeFilePath(path)} muted>
+                    <video bind:this={videoBlurElem} style={backdropCSS} src={encodeFilePath(path)} muted>
                         <track kind="captions" />
                     </video>
                 {/if}
-                <video style={mediaStyleString} bind:this={videoElem} on:error={reload} src={encodeFilePath(path)} on:canplaythrough={getCurrentDuration} muted>
+                <video style={pictureCSS} bind:this={videoElem} on:error={reload} src={encodeFilePath(path)} on:canplaythrough={getCurrentDuration} muted>
                     <track kind="captions" />
                 </video>
             {/if}

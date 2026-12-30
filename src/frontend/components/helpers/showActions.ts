@@ -8,6 +8,7 @@ import type { Variable } from "../../../types/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import type { Item, LayoutRef, OutSlide, Show, Slide, SlideAction, SlideData } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
+import { openItemPage } from "../bible/openBible"
 import { AudioMicrophone } from "../../audio/audioMicrophone"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { requestMain, sendMain } from "../../IPC/main"
@@ -22,6 +23,9 @@ import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../dra
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
+import { isSameStyle } from "../present/backgroundStyle"
+import { forgetPlaying, releaseHeld } from "../present/heldEdits"
+import { isLeftOverBackground } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import {
     activeEdit,
@@ -63,7 +67,7 @@ import {
 } from "./../../stores"
 import { clone, keysToID, sortByName } from "./array"
 import { downloadOnlineMedia, encodeFilePath, getExtension, getFileName, getMedia, getMediaStyle, getMediaType, locateMediaFile, removeExtension } from "./media"
-import { defaultLayers, getActiveOutputs, getAllActiveOutputIds, getAllNormalOutputs, getAllStageOutputs, getFirstActiveOutput, getFirstOutput, getWindowOutputId, isOutCleared, refreshOut, resolveOutputId, resolveOutputIds, setOutput, startFolderTimer } from "./output"
+import { changeShownBackground, defaultLayers, getActiveOutputs, getAllActiveOutputIds, getAllNormalOutputs, getAllStageOutputs, getFirstActiveOutput, getFirstOutput, getWindowOutputId, isOutCleared, refreshOut, resolveOutputId, resolveOutputIds, setOutput, startFolderTimer } from "./output"
 import { OutputHelper } from "./OutputHelper"
 import { getSetChars } from "./randomValue"
 import { loadShows } from "./setShow"
@@ -88,6 +92,8 @@ const getProjectIndex = {
 }
 
 export function checkInput(e: any) {
+    // a list or a field has used the key, or the arrows move the cursor in it
+    if (e.defaultPrevented || e.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return
     if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey) return
     // TODO: combine with ShowButton.svelte click()
 
@@ -119,7 +125,10 @@ export function selectProjectShow(select: number | "next" | "previous") {
 
     // set active show in project list
     if (get(focusMode)) activeFocus.set({ id: items[newIndex].id, index: newIndex, type: items[newIndex].type })
-    else activeShow.set({ ...items[newIndex], index: newIndex })
+    else {
+        activeShow.set({ ...items[newIndex], index: newIndex })
+        openItemPage(items[newIndex])
+    }
 }
 
 export function swichProjectItem(pos: number, id: string) {
@@ -312,7 +321,7 @@ function randomNumber(end: number) {
     return Math.floor(Math.random() * end)
 }
 
-export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10) {
+export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10, backgroundOnly = false) {
     if (!isEditingSlides()) activeEdit.set({ slide: index, items: [] })
 
     _show(showId).set({ key: "timestamps.used", value: new Date().getTime() })
@@ -345,7 +354,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     // find any selected output with no lines
     const outputAtLine = outputIds.find((id: string) => get(outputs)[id]?.out?.slide?.line)
     // actions will only trigger on index 0 if multiple lines
-    if (outputAtLine) {
+    if (outputAtLine && !backgroundOnly) {
         // restart any next slide timers
         outputIds.map(nextSlideTimers)
         return
@@ -380,8 +389,12 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
             })
         }
 
+        // every slide is shown with the background it has, never with the one from the song before or from another slide
+        const backgroundShowId = showId === "active" ? get(activeShow)?.id || "" : showId
+        if (!background && isLeftOverBackground(get(outputs)[outputId]?.out?.background, backgroundShowId)) setOutput("background", null, false, outputId)
+
         // nextTimer - start next slide timer immediately before any awaits
-        nextSlideTimers(outputId)
+        if (!backgroundOnly) nextSlideTimers(outputId)
 
         // background
         if (background && (isSlideBg || _show(showId).get("media")?.[background])) {
@@ -413,15 +426,29 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     type,
                     path: m.path,
                     cameraGroup: bg.cameraGroup || "",
+                    ...(bg.data ? { data: bg.data } : {}),
                     id: bg.id || m.path, // path = cameras
                     loop,
                     muted,
                     ...mediaStyle,
+                    style: bg.style,
                     isStandalone,
+                    showId: backgroundShowId,
                     bindings
                 }
 
                 setOutput("background", bgData, false, outputId)
+            } else if (bg && m && outputBg) {
+                if (!backgroundOnly) {
+                    forgetPlaying(m.path)
+                    releaseHeld([m.path])
+                }
+
+                // the same picture or video plays on, but it belongs to this show now, and might look different here
+                const loop = bg.loop !== false
+                const isChanged = (outputBg.loop !== false) !== loop || !isSameStyle(outputBg.style, bg.style)
+                if (isChanged) changeShownBackground(outputId, { showId: backgroundShowId, loop, style: bg.style })
+                else if (outputBg.showId !== backgroundShowId) changeShownBackground(outputId, { showId: backgroundShowId })
             }
         }
 
@@ -495,7 +522,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
         setTimeout(() => {
             playSlideActions(data.actions!.slideActions!, outputIds, index)
         }, actionTimeout)
-    } else playOutputStyleTemplateActions(outputIds)
+    } else if (!backgroundOnly) playOutputStyleTemplateActions(outputIds)
 
     function nextSlideTimers(outputId) {
         // clear any active slide timer for this output

@@ -10,6 +10,7 @@
     import { history } from "../../helpers/history"
     import { GET_DEFAULT_STYLE, defaultLayers } from "../../helpers/output"
     import { metadataDisplayValues } from "../../helpers/show"
+    import { getTemplateBackground } from "../../helpers/templateBackground"
     import InputRow from "../../input/InputRow.svelte"
     import Title from "../../input/Title.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -65,7 +66,7 @@
     $: styleTemplate = $templates[currentStyle.template || ""] || {}
     $: styleTemplateScripture = $templates[currentStyle.templateScripture || ""] || {}
     $: templateBackground = styleTemplate.settings?.backgroundColor || styleTemplateScripture.settings?.backgroundColor
-    $: templateBackgroundImage = styleTemplate.settings?.backgroundPath || styleTemplateScripture.settings?.backgroundPath
+    $: templateBackgroundImage = getTemplateBackground(styleTemplate.settings) || getTemplateBackground(styleTemplateScripture.settings)
 
     function getAspectRatio(resolution: Resolution | undefined): AspectRatio {
         if (!resolution || (resolution.width === 1920 && resolution.height === 1080)) return { width: 16, height: 9 }

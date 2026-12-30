@@ -18,16 +18,22 @@ import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScri
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
+import { getBackgroundSource } from "../present/backgroundSource"
+import { applyBackground } from "../present/backgroundTarget"
+import { applyLiveBackground, applyScriptureBackground } from "../present/liveBackground"
+import { getDroppedPictureBox } from "../present/pictureSize"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
 import { history } from "./history"
-import { downloadOnlineMedia, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
+import { downloadOnlineMedia, encodeFilePath, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
 import { addToPos, getIndexes, mover } from "./mover"
-import { updateActiveSceneOutputs } from "./output"
+import { updateActiveSceneOutputs, getFirstActiveOutput, getOutputResolution } from "./output"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
+import { setTemplateBackgroundPath } from "./templateBackground"
+import { applyTemplate, isShowBlocked } from "./templateDrop"
 
 function getId(drag: Selected): string {
     const id = ""
@@ -44,6 +50,44 @@ function getId(drag: Selected): string {
 
 type Data = { drag: Selected; drop: DropData }
 type Keys = { shiftKey: boolean; ctrlKey: boolean; altKey: boolean }
+
+// reading the size takes a moment
+async function addMediaItems(sources: string[]) {
+    const openSlide = () => JSON.stringify([get(activePage), get(activeShow)?.id, get(activeEdit).type, get(activeEdit).id, get(activeEdit).slide])
+    const droppedOn = openSlide()
+    const sizes = await Promise.all(sources.map(getPictureSize))
+    // another slide was opened meanwhile
+    if (openSlide() !== droppedOn) return
+
+    sources.forEach((src, i) => {
+        const type = getMediaType(getExtension(src))
+        if (type === "audio") return addItem("media", null, { src })
+
+        // in the pixels of the slide: "getResolution" can be only a ratio, like 16 to 9
+        const box = getDroppedPictureBox(getOutputResolution(getFirstActiveOutput()?.id || ""), sizes[i])
+        addItem("media", null, { src }, "", { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+    })
+}
+
+/** Null if it can't be read in 2 seconds. */
+function getPictureSize(src: string) {
+    return new Promise<{ width: number; height: number } | null>((resolve) => {
+        const type = getMediaType(getExtension(src))
+        if (!src || type === "audio") return resolve(null)
+
+        const timeout = setTimeout(() => resolve(null), 2000)
+        const done = (width: number, height: number) => {
+            clearTimeout(timeout)
+            resolve(width && height ? { width, height } : null)
+        }
+
+        const elem = type === "video" ? document.createElement("video") : new Image()
+        if (elem instanceof HTMLVideoElement) elem.onloadedmetadata = () => done(elem.videoWidth, elem.videoHeight)
+        else elem.onload = () => done(elem.naturalWidth, elem.naturalHeight)
+        elem.onerror = () => done(0, 0)
+        elem.src = encodeFilePath(src)
+    })
+}
 
 export const dropActions = {
     slides: ({ drag, drop }: Data, history: History, keys?: Keys) => dropActions.slide({ drag, drop }, history, keys),
@@ -282,74 +326,13 @@ export const dropActions = {
             const indexes: number[] = []
             // dropping on the center of a slide will add the template to just that slide
             if (drop.center) {
-                const show = _show().get()
-                if (show?.locked) {
-                    alertMessage.set("show.locked")
-                    activePopup.set("alert")
-                    return
-                }
-
-                const profile = getAccess("shows")
-                const readOnly = profile.global === "read" || profile[show?.category || ""] === "read"
-                if (readOnly) {
-                    alertMessage.set("profile.locked")
-                    activePopup.set("alert")
-                    return
-                }
-
-                const showTemplateId: string = _show().get("settings.template") || ""
-                if (showTemplateId === templateId) {
-                    newToast("toast.template_applied_globally")
-                    return
-                }
-
-                // indexes.push(drop.index)
-                // history({ id: "UPDATE", newData: { data: templateId, key: "settings", keys: ["template"] }, oldData: { id: get(activeShow)?.id }, location: { page: "show", id: "show_key" } })
-                // history({ id: "SLIDES", newData: { index: drop.index, replace: { settings: isParent } } })
-
-                const ref = getLayoutRef()
-                const slideId = ref[drop.index!].id
-
-                const slide = _show()
-                    .slides([ref[drop.index!]?.parent?.id || ref[drop.index!]?.id])
-                    .get()[0]
-                if (slide?.locked) {
-                    newToast("output.state_locked")
-                    return
-                }
-
-                const slideSettings = _show().slides([slideId]).get("settings")
-                const oldData = { style: clone(slideSettings) }
-                const newData = { style: { ...clone(slideSettings), template: templateId } }
-
-                history({
-                    id: "slideStyle",
-                    oldData,
-                    newData,
-                    location: { page: "edit", show: get(activeShow)!, slide: slideId }
-                })
-
-                // update
-                history({ id: "TEMPLATE", save: false, newData: { id: showTemplateId }, location: { page: "show" } })
+                applyTemplate(templateId, { type: "slide", showId: get(activeShow)?.id || "", index: drop.index ?? -1 })
                 return
             }
 
             // create slide from template if dropping on a slide
             if (drop.trigger) {
-                const show = _show().get()
-                if (show?.locked) {
-                    alertMessage.set("show.locked")
-                    activePopup.set("alert")
-                    return
-                }
-
-                const profile = getAccess("shows")
-                const readOnly = profile.global === "read" || profile[show?.category || ""] === "read"
-                if (readOnly) {
-                    alertMessage.set("profile.locked")
-                    activePopup.set("alert")
-                    return
-                }
+                if (isShowBlocked(get(activeShow)?.id || "")) return
 
                 const showId = drag.showId || drag.data[0]?.showId || get(activeShow)?.id || ""
                 const slides: { [key: string]: Slide } = _show(showId).get()?.slides || {}
@@ -491,8 +474,7 @@ export const dropActions = {
 
             if (!files[drop.id]?.includes(getExtension(mediaPath))) return
 
-            const templateSettings = get(templates)[templateId]?.settings || {}
-            const newData = { key: "settings", data: { ...templateSettings, backgroundPath: mediaPath } }
+            const newData = { key: "settings", data: setTemplateBackgroundPath(get(templates)[templateId]?.settings, mediaPath) }
 
             history({ id: "UPDATE", newData, oldData: { id: templateId }, location: { page: "edit", id: "template_settings", override: templateId } })
 
@@ -522,15 +504,47 @@ export const dropActions = {
         })
     },
     overlays: ({ drag, drop }: Data) => dropActions.templates({ drag, drop }),
+    background: ({ drag }: Data) => {
+        const source = getBackgroundSource(drag)
+        if (get(activePage) === "bible") applyScriptureBackground(source)
+        else applyBackground(source)
+    },
+    background_live: ({ drag }: Data) => {
+        applyLiveBackground(getBackgroundSource(drag))
+    },
+    item: ({ drag, drop }: Data) => {
+        if (drag.id !== "template") return dropActions.background({ drag, drop })
+        applyTemplate(drag.data[0], get(activePage) === "bible" ? { type: "scripture" } : { type: "song", showId: get(activeShow)?.id || "" })
+    },
+    verses_live: ({ drag, drop }: Data) => {
+        if (drag.id !== "template") return dropActions.background_live({ drag, drop })
+        applyTemplate(drag.data[0], { type: "scripture" })
+    },
+    live_song: ({ drag }: Data) => {
+        if (drag.id === "template") applyTemplate(drag.data[0], { type: "song", showId: get(activeShow)?.id || "" })
+    },
+    live_slide: ({ drag, drop }: Data) => {
+        // between the slides nothing happens
+        if (drag.id === "template" && drop.index !== undefined) applyTemplate(drag.data[0], { type: "slide", showId: get(activeShow)?.id || "", index: drop.index })
+    },
     edit: ({ drag }: Data) => {
         const isStage = get(activePage) === "stage"
 
+        if (drag.id === "template") {
+            if (!isStage) applyTemplate(drag.data[0], { type: "slide", showId: get(activeShow)?.id || get(activeEdit).showId || "", index: get(activeEdit).slide ?? 0 })
+            return
+        }
+
+        // a color can only be a background, here of the open slide
+        if (drag.id === "background_color") {
+            if (!isStage) applyBackground(getBackgroundSource(drag), "open")
+            return
+        }
+
         if (drag.id === "media" || drag.id === "files") {
-            drag.data.forEach((file) => {
-                const src = file.path || window.api.showFilePath(file) || (typeof file === "string" ? file : "")
-                if (isStage) addStageItem("media", { src })
-                else addItem("media", null, { src })
-            })
+            const sources: string[] = drag.data.map((file) => file.path || window.api.showFilePath(file) || (typeof file === "string" ? file : ""))
+            if (isStage) sources.forEach((src) => addStageItem("media", { src }))
+            else addMediaItems(sources)
         } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "vdo") {
             drag.data.forEach((device) => {
                 const deviceData = {

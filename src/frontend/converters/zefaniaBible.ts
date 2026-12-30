@@ -2,14 +2,17 @@ import type { Bible, Book, Chapter, Verse } from "json-bible/lib/Bible"
 import { uid } from "uid"
 import { formatToFileName } from "../components/helpers/show"
 import { scriptures, scripturesCache } from "./../stores"
-import { setActiveScripture } from "./bible"
+import { hasBooks, setActiveScripture } from "./bible"
 import { xml2json } from "./xml"
 
 export function convertZefaniaBible(data: any[]) {
+    const names: string[] = []
     data.forEach((bible) => {
         const obj = XMLtoObject(bible.content)
         if (!obj.name) obj.name = bible.name
         obj.name = formatToFileName(obj.name)
+
+        if (!hasBooks(obj)) return
 
         const id = uid()
         // create folder & file
@@ -24,7 +27,9 @@ export function convertZefaniaBible(data: any[]) {
         })
 
         setActiveScripture(id)
+        names.push(obj.name)
     })
+    return names
 }
 
 function XMLtoObject(xml: string) {

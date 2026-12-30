@@ -19,6 +19,7 @@
     export let index = -1
     export let templateId = ""
     export let actions: any
+    export let still = false
 
     $: showId = $activeShow?.id || ""
     $: currentShow = $showsCache[showId] || {}
@@ -148,7 +149,7 @@
     }
 </script>
 
-<div class="icons" style="zoom: {zoom};">
+<div class="icons" style="zoom: {zoom};" inert={still || undefined}>
     {#if shortcut}
         <div class="button white" style="border: 1px solid var(--secondary);">
             {#if shortcut.type === "slide"}

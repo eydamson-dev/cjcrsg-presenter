@@ -9,6 +9,7 @@
         activeProject,
         activeRecording,
         activeShow,
+        autoOutput,
         categories,
         colorbars,
         dictionary,
@@ -53,10 +54,12 @@
     import { mayBeWrongKind, type ItemKind } from "../library/kinds"
     import { canMoveToKind } from "../library/moveItems"
     import { getOpenKind } from "../library/openKind"
+    import { loadShows } from "../helpers/setShow"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
     import { presentScreen } from "../present/presentScreen"
+    import { getMenuSlideCount } from "../present/backgroundMenu"
     import { type ContextMenuItem, contextMenuItems } from "./contextMenus"
     import { menuClick } from "./menuClick"
 
@@ -84,6 +87,12 @@
     }
 
     const conditions = {
+        scripture_edit_slides: () => {
+            const showId = $selected.data[0]?.id
+            const check = () => (hide = $showsCache[showId]?.reference?.type !== "scripture")
+            check()
+            if (showId) loadShows([showId]).then(check)
+        },
         // slide views
         view_grid: () => ($slidesOptions.mode === "grid" ? (enabled = true) : ""),
         view_simple: () => ($slidesOptions.mode === "simple" ? (enabled = true) : ""),
@@ -365,6 +374,8 @@
                 else if ($overlays[id]?.displayDuration) enabled = true
             }
         },
+        // the tick keeps its room when it is off, so the words stay in line
+        turn_on_at_start: () => (menu = { ...menu, iconColor: $autoOutput ? "var(--text)" : "transparent" }),
         toggle_output: () => {
             let outputId = contextElem?.id || ""
             disabled = !!$outputs[outputId]?.invisible
@@ -446,6 +457,12 @@
         metadata_display: () => {
             const categoryId = $selected.data[0]
             enabled = !!$categories[categoryId]?.metadata
+        },
+
+        // Media tab
+        background_slides: () => {
+            const count = getMenuSlideCount()
+            if (count > 1) menu = { ...menu, label: translateText("context.background_selected_slides").replace("$1", count.toString()), translate: false }
         },
 
         // Media type
@@ -570,7 +587,7 @@
     $: customStyle = id === "uppercase" ? "text-transform: uppercase;" : id === "lowercase" ? "text-transform: lowercase;" : ""
 </script>
 
-<div on:click={contextItemClick} on:mouseenter={() => updateHighlight(true)} on:mouseleave={() => updateHighlight(false)} class:enabled class:disabled class:hide class:highlighted class:group data-title={translateText(menu?.tooltip || "")} style="color: {menu?.color || 'unset'};font-weight: {menu?.color ? '500' : 'normal'};{menu?.style || ''}" tabindex={0} on:keydown={keydown} role="menuitem">
+<div on:click={contextItemClick} on:mouseenter={() => updateHighlight(true)} on:mouseleave={() => updateHighlight(false)} class:enabled class:disabled class:hide class:highlighted class:group data-title={translateText(menu?.tooltip || "")} style="color: {menu?.color || 'unset'};font-weight: {id.startsWith('background_') ? 'bold' : menu?.color ? '500' : 'normal'};{menu?.style || ''}" tabindex={0} on:keydown={keydown} role="menuitem">
     <span class="item" data-title={group && !menu?.tooltip ? `${shortcut}` : customTitle || ""}>
         <!-- white={menu.icon !== "edit"} -->
         {#if menu?.icon}<Icon style="opacity: 0.7;color: {(topBar ? '' : menu.iconColor) || 'var(--text)'};" id={menu.icon} size={group ? 1.4 : 1} white />{/if}

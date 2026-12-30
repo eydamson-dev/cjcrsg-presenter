@@ -2,13 +2,15 @@
     import type { Template } from "../../../../types/Show"
     import { activeEdit, outputs, overlays, styles } from "../../../stores"
     import Editbox from "../../edit/editbox/Editbox.svelte"
-    import { getMedia, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { getMedia, mediaSize } from "../../helpers/media"
     import { getResolution } from "../../helpers/output"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
+    import { getTemplateBackground } from "../../helpers/templateBackground"
     import { getStyleResolution } from "../../slide/getStyleResolution"
     import Snaplines from "../../system/Snaplines.svelte"
     import MediaLoader from "../media/MediaLoader.svelte"
+    import TemplateBackgroundIcon from "./TemplateBackgroundIcon.svelte"
 
     export let templateId: string
     export let template: Template
@@ -38,17 +40,18 @@
     let mediaPath = ""
     let thumbnailPath = ""
 
-    $: bgPath = template?.settings?.backgroundPath || ""
+    $: background = getTemplateBackground(template?.settings)
+    // only a picture or video has no type
+    $: bgPath = background && !background.type ? background.path || "" : ""
     $: if (bgPath) loadBackground()
     async function loadBackground() {
-        mediaPath = bgPath
-        thumbnailPath = getThumbnailPath(mediaPath, mediaSize.slideSize)
+        const path = bgPath
+        // the small picture might not be made yet, so nothing is shown before it is there
+        const media = await getMedia(path, mediaSize.slideSize)
+        if (path !== bgPath) return
 
-        const media = await getMedia(bgPath, mediaSize.slideSize)
-        if (!media) return
-
-        mediaPath = media.path
-        thumbnailPath = media.thumbnail
+        mediaPath = media?.path || path
+        thumbnailPath = media?.thumbnail || path
     }
 
     // OVERLAY
@@ -62,7 +65,7 @@
     // $: if (!edit && !template.items?.length) backgroundColor = template.color || "transparent"
     // else backgroundColor = template.settings?.backgroundColor || currentStyle.background || "black"
 
-    $: checkered = (!preview || template.items?.length > 0) && !template.settings?.backgroundColor && !thumbnailPath
+    $: checkered = (!preview || template.items?.length > 0) && !template.settings?.backgroundColor && !background
 
     $: mode = template?.settings?.mode || "default"
 </script>
@@ -72,7 +75,11 @@ checkered={template.items?.length > 0 && transparentOutput} -->
 <Zoomed background={!preview || template.items?.length ? template.settings?.backgroundColor || (preview ? "var(--primary);" : "transparent") : template.color || "var(--primary);"} {checkered} border={!preview && checkered} {resolution} style={width && height ? getStyleResolution(resolution, width, height, "fit", { zoom }) : ""} bind:ratio hideOverflow={!edit} center={edit}>
     <!-- background -->
     <!-- WIP !altKeyPressed &&  -->
-    {#if thumbnailPath}
+    {#if background?.type}
+        <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
+            <TemplateBackgroundIcon {background} size={4} />
+        </div>
+    {:else if bgPath && thumbnailPath}
         <div class="background" style="zoom: {1 / ratio};opacity: 0.5;height: 100%;width: 100%;">
             <MediaLoader path={mediaPath} {thumbnailPath} />
         </div>

@@ -88,9 +88,10 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     archive: { label: "actions.move_to_archive", icon: "archive" },
     toggle_clock: { label: "context.toggle_clock", icon: "clock" },
     // OUTPUTS
-    force_output: { label: "context.force_outputs", icon: "outputs" },
-    align_with_screen: { label: "context.align_with_screen", icon: "resize" },
-    choose_screen: { label: "popup.choose_screen", icon: "screen" },
+    choose_screen: { label: "context.choose_monitor", icon: "screen" },
+    show_monitor_numbers: { label: "context.show_monitor_numbers", icon: "search" },
+    turn_on_at_start: { label: "context.turn_on_at_start", icon: "check" },
+    output_settings: { label: "context.output_settings", icon: "settings", iconColor: "var(--secondary)" },
     toggle_output: { label: "context.toggle_output", icon: "outputs" },
     move_to_front: { label: "context.move_to_front", icon: "toFront" },
     hide_from_preview: { label: "context.hide_from_preview", icon: "hide" },
@@ -103,6 +104,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     newShowPopup: { label: "new.show", icon: "add", iconColor: "var(--secondary)" },
     newShow: { label: "new.empty_show", icon: "add", iconColor: "var(--secondary)" },
     create_show: { label: "new.show_convert", icon: "slide", iconColor: "var(--secondary)" },
+    add_scripture: { label: "context.addToProject", icon: "add", iconColor: "var(--secondary)", shortcuts: ["Ctrl+N"] },
     // newPrivateShow: { label: "new.private", icon: "private" },
     private: { label: "actions.toggle_private", icon: "private", iconColor: "#ff5454" },
     link_provider: { label: "actions.link_provider", icon: "bind" },
@@ -201,6 +203,13 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     type_default: { label: "example.default", icon: "autofill" },
     type_background: { label: "preview.backdrop", icon: "type_background" },
     type_foreground: { label: "preview.standalone", icon: "type_foreground" },
+    // BACKGROUND (Media tab, only when there is something to use it for)
+    background_song: { label: "context.background_song", icon: "image", iconColor: "#97c7ff" },
+    background_slides: { label: "context.background_slide", icon: "image", iconColor: "#97c7ff" },
+    background_all_slides: { label: "context.background_all_slides", icon: "image", iconColor: "#97c7ff" },
+    background_scripture: { label: "context.background_scripture", icon: "image", iconColor: "#97c7ff" },
+    background_template: { label: "context.background_template", icon: "image", iconColor: "#97c7ff" },
+    background_add: { label: "context.background_add", icon: "add", iconColor: "#b7ffac" },
     // LIVE
     startup_activate: { label: "actions.activate_on_startup", icon: "startup" },
     recording: { label: "actions.start_recording", icon: "record", iconColor: "#ff7a7a" },
@@ -216,7 +225,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     // TEMPLATES
     template_actions: { label: "tabs.actions", icon: "actions", iconColor: "#d497ff" },
     // SCRIPTUES
-    open_reference: { label: "main.open", icon: "launch" },
+    scripture_edit_slides: { label: "bible.edit_slides", icon: "edit" },
     route_bible: { label: "main.open: route.bible", icon: "launch" },
     // STAGE
     move_connections: { label: "context.move_connections", icon: "up" },
@@ -260,7 +269,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     input: ["copy", "paste"],
 
     // TOP
-    output: ["force_output", "SEPARATOR", "align_with_screen", "choose_screen"], // , "SEPARATOR", "edit"
+    output: ["choose_screen", "show_monitor_numbers", "SEPARATOR", "turn_on_at_start", "SEPARATOR", "output_settings"],
 
     // OUTPUTS
     output_preview: ["GROUP_edit", "change_style", "edit_style", "SEPARATOR", "recording", "SEPARATOR", "live_prepare", "SEPARATOR", "test_pattern"],
@@ -330,14 +339,17 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     audio_button_playlist: ["GROUP_open", "remove", "SEPARATOR", "system_open"],
     // "addToFirstSlide"
     screen_card: ["recording"],
+    // the background entries are added to these
+    input_card: [],
+    color_card: [],
     camera_card: ["GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
     // actions
     actions: ["manage_action_tags", "action_tag_filter", "SEPARATOR", "action_history"],
     actions_readonly: ["action_tag_filter"],
     action: ["GROUP_edit", "disable", "action_tag_set", "action_tag_filter", "SEPARATOR", "export", "SEPARATOR", "duplicate", "delete"], // GROUP_duplicate_delete
     action_readonly: ["action_tag_filter"],
-    scripture_verse: ["create_show", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
-    scripture_chapter: ["create_show"],
+    scripture_verse: ["add_scripture", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
+    scripture_chapter: ["add_scripture"],
     interaction: ["GROUP_edit", "rename", "delete"],
     interaction_input: ["GROUP_edit", "duplicate", "delete"],
 
@@ -356,7 +368,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     project_player: ["remove"],
     // "delete" removed as too many users thought it just removed the show from the project
     // "duplicate" removed as it was people did not get that it only duplicated the reference in project, and not the entire show (keyboard / menu bar shortcuts can be used)
-    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "mark_played", "private"],
+    project_show: ["GROUP_rename_only", "remove", "scripture_edit_slides", "SEPARATOR", "mark_played", "private"],
     project_show_placeholder: ["remove"],
     project_show_placeholder_template: ["GROUP_rename_only", "remove"],
     provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],
@@ -412,7 +424,6 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
 
     // SCRIPTURE
     bible_book_local: ["rename"],
-    scripture_search_result: ["open_reference"],
 
     // STAGE
     stage_slide: ["GROUP_rename_only", "move_connections", "disable", "SEPARATOR", "export", "SEPARATOR", "duplicate", "delete"], // "GROUP_duplicate_delete"

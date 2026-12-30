@@ -1,3 +1,4 @@
+import type { LiveVerses } from "../frontend/components/bible/verseList"
 import type { AutosizeTypes } from "../frontend/components/edit/scripts/autosize"
 import type { Input } from "./Input"
 import type { Animation } from "./Output"
@@ -101,6 +102,7 @@ export interface Slide {
         background?: boolean
         color?: string
         backgroundImage?: string
+        ownBackground?: boolean // the background was chosen for this slide, so a template keeps it
         resolution?: Resolution
     }
     children?: string[]
@@ -468,7 +470,27 @@ export interface Media {
     loop?: boolean
     filters?: string
     base64?: string // saving media data
+    data?: { type?: string; id?: string; name?: string } // online player
+    fromTemplate?: boolean // added by a template, and not chosen for this show
     cloud?: { [key: string]: string }
+    style?: BackgroundStyle // only when it's the background of a slide
+}
+
+/** How a background looks in one song, slide or template, laid over the style of the file. Nothing is the normal value. */
+export interface BackgroundStyle {
+    size?: "cover" | "contain" | "fill" | "blur" | "original" // nothing is the setting of the output
+    x?: number // 0, 50 or 100
+    y?: number
+    flipX?: boolean
+    flipY?: boolean
+    dim?: number // 0 to 90
+    opacity?: number // 10 to 100
+    blur?: number // 0 to 40, for a picture of 1080 high
+    zoom?: number // 100 to 300
+    contrast?: number // 50 to 150
+    saturation?: number // 0 to 200
+    look?: string // name in LOOKS
+    speed?: number // times the speed of the file
 }
 
 export interface Action {
@@ -582,6 +604,9 @@ export interface TemplateSettings {
     resolution?: Resolution
     backgroundColor?: string
     backgroundPath?: string
+    backgroundMedia?: Media // used instead of "backgroundPath" for online players, websites and inputs like cameras
+    backgroundStyle?: BackgroundStyle
+    clearBackground?: boolean // a color or no background was chosen, so a picture from before should not stay behind the text
     overlayId?: string
     firstSlideTemplate?: string
     createFirstSlide?: boolean
@@ -629,10 +654,13 @@ export interface OutBackground {
     flippedY?: boolean
     blend?: string
     title?: string // player
+    data?: Media["data"] // player, also when it is removed from the Media tab
     cameraGroup?: string // camera
     folderPath?: string // project media folder
+    style?: BackgroundStyle
 
     isStandalone?: boolean // standalone background type
+    showId?: ID // the show it is a background in
 }
 
 export interface OutSlide {
@@ -654,10 +682,12 @@ export interface OutSlide {
     pages?: number // PDF
     screen?: { id: string; name?: string } // PPT
 
+    scripture?: LiveVerses // verses shown from the Bible page
     translations?: number // scripture translations count (for style template)
     attributionString?: string // scripture custom attributionString
     customDynamicValues?: { [key: string]: string | [string, string][] } // used for scripture slides
     silentIndexUpdate?: boolean // when the original slide index of the outputted slide changes
+    silentLookUpdate?: boolean // the same verses with a new look
 }
 
 export interface OutTransition {

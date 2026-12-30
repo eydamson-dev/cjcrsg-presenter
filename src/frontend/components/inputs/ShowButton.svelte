@@ -5,6 +5,7 @@
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
+    import { openItemPage } from "../bible/openBible"
     import { history, historyAwait } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { encodeFilePath, getExtension, getFileName, getMedia, getMediaStyle, getMediaType, getVideoDuration, mediaSize, removeExtension } from "../helpers/media"
@@ -107,10 +108,14 @@
         const { ctrl, shift, target } = e.detail
         if (editActive || ctrl || shift || target.closest("input")) return
 
-        // songs and presentations are edited on the Present page
-        if ($activePage === "edit" && type === "show") activePage.set("show")
+        // songs and presentations are edited on the Present page. The page of a service item is decided when it's open.
+        if (($activePage === "edit" && type === "show") || ($activePage === "bible" && (!isProject || $focusMode))) activePage.set("show")
 
-        if (isActive) return
+        if (isActive) {
+            // back to its page
+            if (isProject && !$focusMode) openItemPage({ id, type })
+            return
+        }
 
         // set active show
         let pos = index
@@ -148,7 +153,10 @@
         }
 
         activeShow.set(newShow)
-        if (isProject) makeRoomForItem()
+        if (isProject) {
+            makeRoomForItem()
+            openItemPage({ id, type })
+        }
 
         if (type === "image" || type === "video") activeEdit.set({ id, type: "media", items: [] })
         else if ($activeEdit.id) activeEdit.set({ type: "show", slide: 0, items: [], showId: $activeShow?.id })

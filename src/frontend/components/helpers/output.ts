@@ -4,7 +4,7 @@ import { OUTPUT } from "../../../types/Channels"
 import { Main } from "../../../types/IPC/Main"
 import type { Output, Outputs, RtmpDestination } from "../../../types/Output"
 import type { Resolution, Styles } from "../../../types/Settings"
-import type { Item, Layout, LayoutRef, Media, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
+import type { Item, Layout, LayoutRef, Media, OutBackground, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
 import { AudioAnalyser } from "../../audio/audioAnalyser"
 import { requestMain, sendMain } from "../../IPC/main"
 import {
@@ -59,10 +59,13 @@ import { checkOptimizedMode } from "../../utils/startup"
 import { TemplateHelper } from "../../utils/templates"
 import { customActionActivation, runAction } from "../actions/actions"
 import type { API_camera, API_screen, API_stage_output_layout } from "../actions/api"
+import { getNumberStyle } from "../bible/verseStyle"
 import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { getStyledSpeed, isSameStyle } from "../present/backgroundStyle"
+import { releaseShownAgain, shownMedia } from "../present/heldEdits"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -70,6 +73,7 @@ import { getLayoutRef } from "./show"
 import { getFewestOutputLines, getItemWithMostLines } from "./showActions"
 import { _show } from "./shows"
 import { getStyles } from "./style"
+import { getTemplateBackground } from "./templateBackground"
 
 // Resolve output ID or name to matching local output ID
 export function resolveOutputId(targetId: string, currentOutputs: Outputs = get(outputs)): string | null {
@@ -155,6 +159,8 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
     const resolvedOutputId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outs = resolvedOutputId ? [resolvedOutputId] : allOutputIds
 
+    releaseShownAgain(type, data, outs)
+
     // set attributionString
     if (type === "slide" && data?.id) {
         const showReference = _show(data.id).get("reference")
@@ -223,7 +229,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
                 // if a player video is played from a slide, it's treated as "backdrop" instead of "standalone"
                 const isPlayerStandalone = currentBackground.type === "player" && currentBackground.isStandalone !== false
                 if (shouldClearLayer || isPlayerStandalone) clearBackground(outId)
-                else {
+                else if (currentBackground.isStandalone === undefined) {
                     // likely not needed, as isStandalone should be set when "standalone"
                     const mediaData = get(media)[currentBackground.path || ""] || {}
                     const mediaType = getMediaLayerType(currentBackground.path || "", mediaData)
@@ -355,7 +361,7 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
                 if (v.path !== newPath) VideoPlayer.stop(v.path)
             })
 
-            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
+            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, speed: getStyledSpeed(get(media)[newPath]?.speed, data.style), isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
         }
@@ -461,6 +467,18 @@ function _stopBreakRecording() {
         slideData.breakDuration = totalElapsed
         return a
     })
+}
+
+/** The background that is on the screen goes on with these changes, and a video is not started again. */
+export function changeShownBackground(outputId: string, changes: Partial<OutBackground>) {
+    outputs.update((a) => {
+        const current = a[outputId]?.out?.background
+        if (current) a[outputId].out!.background = clone({ ...current, ...changes })
+        return a
+    })
+
+    const path = get(outputs)[outputId]?.out?.background?.path
+    if (path && changes.loop !== undefined) VideoPlayer.changePlaying(path, outputId, changes.loop, getStyledSpeed(get(shownMedia)[path]?.speed, changes.style))
 }
 
 function changeOutputBackground(data, { id }) {
@@ -744,6 +762,16 @@ export function allOutputsHasStyleTemplate(isScripture: boolean = false, _update
     })
 }
 
+/** What these outputs show was edited. They change it where it is, so there is no transition and a video plays on. */
+export function editOut(outputIds: string[]) {
+    outputs.update((a) => {
+        outputIds.forEach((id) => {
+            if (a[id]) a[id].out = { ...a[id].out, edited: (a[id].out?.edited || 0) + 1 }
+        })
+        return a
+    })
+}
+
 export function refreshOut(outputIds: string[] = []) {
     const targetIds = outputIds.length ? outputIds : getAllActiveOutputs().map((a) => a.id)
     outputs.update((a) => {
@@ -767,7 +795,7 @@ export function isOutCleared(key: string | null = null, updater: Outputs = get(o
         const keys: string[] = key ? [key] : Object.keys(output.out || {})
         cleared = !keys.some((type: string) => {
             if (!output.out?.[type]) return
-            if (key === null && (type === "scene" || type === "refresh")) return false
+            if (key === null && ["scene", "refresh", "edited"].includes(type)) return false
 
             if (type === "overlays") {
                 if (!Array.isArray(output.out.overlays)) return false
@@ -1607,7 +1635,7 @@ function replaceScriptureValues(items: Item[], templateItems: Item[], customDyna
                 line.text?.forEach((textObj) => {
                     for (let i = 0; i <= 4; i++) {
                         const numberValue = `{scripture${i === 0 ? "" : i}_number}`
-                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = textObj.style || ""
+                        if (textObj.value?.includes(numberValue)) verseNumberStyles[i] = getNumberStyle(textObj.style)
                     }
                     if (textObj.value?.includes("{scripture_text}")) {
                         const textStyle = textObj.style || ""
@@ -1659,7 +1687,7 @@ function replaceScriptureValues(items: Item[], templateItems: Item[], customDyna
 
                                 value.forEach(([number, verseText], index) => {
                                     if (number && number !== "0") {
-                                        const size = verseNumberSize * (i === 0 ? 1.2 : 1)
+                                        const size = verseNumberSize * 1.2
                                         const numberStyle = `;${verseNumberStyles[bibleIndex] || verseNumberStyles[0] || verseNumberStyle}font-size: ${size}px;margin-right: 0.3em;`
                                         newTexts.push({ value: number, style: style + numberStyle, customType: "disableTemplate" })
                                     }
@@ -1710,7 +1738,7 @@ export function updateSlideFromTemplate(slide: Slide, template: Template, isFirs
     return slide
 }
 
-export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, media: { [key: string]: Media }, template: Template, oldTemplate: Template, layoutId: string, slideRef: LayoutRef, templateMode: "global" | "group" | "slide", removeOverflow = false) {
+export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, media: { [key: string]: Media }, template: Template, oldTemplate: Template, layoutId: string, slideRef: LayoutRef, templateMode: "global" | "group" | "slide", removeOverflow = false, keepBackground = false) {
     if (typeof layouts !== "object") layouts = {}
     if (typeof media !== "object") media = {}
 
@@ -1725,20 +1753,24 @@ export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, me
 
     const slide = layouts[layoutId].slides[slideIndex]
     const settings = template.settings || {}
-    const oldSettings = oldTemplate.settings || {}
+
+    const background = getTemplateBackground(settings)
+    const oldPath = getTemplateBackground(oldTemplate.settings)?.path
 
     let bgId = ""
-    if (settings.backgroundPath) {
+    if (keepBackground) {
+        // chosen for the song itself
+    } else if (background) {
         // find existing
-        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === settings.backgroundPath)
+        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === background.path && isSameStyle(media[id].style, background.style))
         bgId = existingId || uid()
-        if (!existingId) media[bgId] = { path: settings.backgroundPath, name: removeExtension(getFileName(settings.backgroundPath)) }
-    } else if ((templateMode !== "global" || slideIndex === 0) && oldSettings.backgroundPath && oldSettings.backgroundPath === media[slide.background || ""]?.path) {
+        if (!existingId) media[bgId] = { ...(settings.backgroundMedia ? background : { path: background.path, ...(background.style ? { style: background.style } : {}) }), name: background.name || removeExtension(getFileName(background.path || "")), fromTemplate: true }
+    } else if ((templateMode !== "global" || slideIndex === 0) && oldPath && oldPath === media[slide.background || ""]?.path) {
         // remove background if previous template has current background
         if (slide.background) slide.background = ""
     }
 
-    if (settings.backgroundPath) slide.background = bgId
+    if (bgId) slide.background = bgId
     if (settings.actions?.length) {
         if (!slide.actions) slide.actions = {}
 
@@ -1878,7 +1910,8 @@ export function getOutputTransitions(slideData: SlideData | null, styleTransitio
     return clone(transitions)
 }
 
-export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }) {
+/** The outputs give the templates they show, which can be older than the edited ones. */
+export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }, allTemplates = get(templates)) {
     if (!currentStyle) return {} as Template
 
     // scripture
@@ -1891,12 +1924,12 @@ export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles
     const translationKey = translations > 1 ? `_${translations}` : ""
 
     let templateId = isScripture ? currentStyle[`templateScripture${translationKey}`] || currentStyle.templateScripture : currentStyle.template
-    let template = get(templates)[templateId || ""] || {}
+    let template = allTemplates[templateId || ""] || {}
 
     // use custom first slide template on first slide
     if (template?.settings?.firstSlideTemplate && outSlide?.index === 0 && outSlide?.id !== "temp") {
         templateId = template?.settings?.firstSlideTemplate
-        if (get(templates)[templateId]) template = get(templates)[templateId]
+        if (allTemplates[templateId]) template = allTemplates[templateId]
     }
 
     return template
@@ -1917,7 +1950,7 @@ export function itemNeedsAutoSize(item: Item) {
     return itemHasAutoSize(item) && !item.autoFontSize
 }
 
-export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false) {
+export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false, allTemplates = get(templates)) {
     if (!Array.isArray(items)) return []
 
     const isDrawerScripture = outSlide?.id === "temp"
@@ -1925,7 +1958,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     const customDynamicValues = isDrawerScripture ? outSlide.customDynamicValues : slideDynamicValues
 
-    const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues)
+    const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues, allTemplates)
     const templateItems = template.items || []
     const mode = template?.settings?.mode
 
@@ -1941,6 +1974,14 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     const newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues, true) || []
     newItems.push(...getSlideItemsFromTemplate(template.settings || {}))
+
+    // the template of the output replaces the text boxes, and all the chosen verses have to fit in these too
+    if (outSlide?.scripture && templateItems.length) {
+        newItems.forEach((item) => {
+            const hasVerses = item.lines?.some((line) => line.text?.some((text) => text.sourceDynamicKey?.includes("_text:")))
+            if (hasVerses && (item.textFit || "none") === "none") item.textFit = "shrinkToFit"
+        })
+    }
 
     // console.log("[DEBUG - setTemplateStyle] After merge", {
     //     newItemsCount: newItems.length,
@@ -2031,7 +2072,7 @@ function getHighestOutputLinePos() {
 
 const defaultMetadataItemStyle = "top: 910px;left: 30px;width: 1860px;height: 150px;"
 const defaultMetadataTextStyle = "font-size: 30px;color: rgb(255 255 255 / 0.8);text-shadow: 2px 2px 4px rgb(0 0 0 / 80%);"
-export function getMetadata(show: Show | undefined, currentStyle: Styles, outSlide: OutSlide | null, _updater = get(templates)) {
+export function getMetadata(show: Show | undefined, currentStyle: Styles, outSlide: OutSlide | null, allTemplates = get(templates)) {
     if (!show || !outSlide) return null
 
     const showCategory = get(categories)[show.category || ""] || {}
@@ -2068,9 +2109,10 @@ export function getMetadata(show: Show | undefined, currentStyle: Styles, outSli
             if (outSlide?.index === lastActiveSlideIndex) templateId = metadataValues.template
         }
     }
-    if (!get(templates)[templateId]) templateId = "metadata"
+    if (!allTemplates[templateId]) templateId = "metadata"
 
     const template = new TemplateHelper(templateId)
+    if (allTemplates[templateId]) template.template = clone(allTemplates[templateId])
     const items = template.getItems()
 
     const hasDynamicValues = template.getPlainText().includes("{")

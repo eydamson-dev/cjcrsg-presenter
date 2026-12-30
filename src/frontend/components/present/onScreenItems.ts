@@ -19,6 +19,7 @@ type Sources = {
     audio: Named
     hasMetronome: boolean
     getFileLabel: (path: string) => string
+    getBackgroundName: (background: NonNullable<OutData["background"]>) => string
 }
 
 /** What is on the screens. Empty when there is only a slide, as "Clear" does the same then. */
@@ -33,8 +34,8 @@ export function getOnScreenItems(outs: (OutData | undefined)[], sources: Sources
         // one press takes the background off all of the screens
         const background = out?.background
         const path = background?.path || background?.id || ""
-        if (background && path) add("background", "", "image", "preview.background", background.name || sources.getFileLabel(path))
-        if (out?.scene) add("scene", "", "scene", "clear.scene", sources.scenes[out.scene.id]?.name)
+        if (background && path) add("background", "", "image", "preview.background", sources.getBackgroundName(background))
+        if (out?.scene) add("scene", "", "scene", "clear.scene", sources.scenes[out.scene.id || ""]?.name)
 
         out?.overlays?.forEach((id) => add("overlay", id, "overlays", "preview.overlays", sources.overlays[id]?.name))
         out?.effects?.forEach((id) => add("effect", id, "effects", "preview.overlays", sources.effects[id]?.name))

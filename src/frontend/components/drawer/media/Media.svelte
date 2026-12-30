@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { setContext } from "svelte"
     import { uid } from "uid"
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
@@ -23,6 +24,8 @@
     import { getSearchFolders, isSearchQuery, matchesName, SEARCH_DEPTH } from "../alsoFound"
     import AlsoFound from "../AlsoFound.svelte"
     import EmptyDrawer from "../EmptyDrawer.svelte"
+    import { MEDIA_TAB } from "../mediaCardActions"
+    import { backgroundTarget, canUseBackground, type BackgroundTarget } from "../../present/backgroundTarget"
     import VirtualList from "../VirtualList.svelte"
     import BMDStreams from "../live/BMDStreams.svelte"
     import Cameras from "../live/Cameras.svelte"
@@ -32,6 +35,7 @@
     import Screens from "../live/Screens.svelte"
     import Windows from "../live/Windows.svelte"
     import PlayerVideos from "../player/PlayerVideos.svelte"
+    import BackgroundColors from "./BackgroundColors.svelte"
     import CLogo from "./CLogo.svelte"
     import Canva from "./Canva.svelte"
     import ContentLibraryBrowser from "./ContentLibraryBrowser.svelte"
@@ -44,6 +48,9 @@
     export let active: string | null
     export let searchValue = ""
     export let streams: MediaStream[] = []
+
+    // the cards in here select on click, and have a play button
+    setContext(MEDIA_TAB, true)
 
     const setView = (v: any) => mediaOptions.update((a) => ({ ...a, view: v }))
 
@@ -62,7 +69,7 @@
     // type File = { path: string; favourite: boolean; name: string; extension: string; audio: boolean; folder?: boolean; stat?: any }
     // let files: File[] = []
 
-    let specialTabs = ["online", "inputs"]
+    let specialTabs = ["online", "inputs", "colors"]
     $: isProviderSection = contentProviders.some((p) => p.providerId === active)
     $: notFolders = ["all", ...specialTabs, ...contentProviders.map((p) => p.providerId)]
     $: isLocalFolder = !!(active && $mediaFolders[active])
@@ -152,6 +159,26 @@
     }
 
     const onlineTabs = ["website", "youtube", "vimeo"]
+
+    // one line that tells how to use what is in the list
+    $: target = canUseBackground($backgroundTarget) ? $backgroundTarget : null
+    $: tip = getTip(target, active, onlineTab)
+    function getTip(target: BackgroundTarget, tab: string | null, site: string) {
+        // colors have no play button
+        if (!target) return tab === "colors" ? "" : "media.select_tip"
+
+        // the Bible page has no slide to add it to
+        if (target.type === "scripture" && !target.showId) return "bible.background_tip"
+
+        const where = target.type === "song" || target.type === "template" ? target.type : "slide"
+        if (tab === "colors") return `media.color_tip_${where}`
+        const isItem = tab === "inputs" || (tab === "online" && onlineTabs.includes(site))
+        // a video from YouTube or Vimeo can't be added to a slide
+        if (tab === "online" && where === "slide" && (site === "youtube" || site === "vimeo")) return "media.player_tip_slide"
+        return isItem ? `media.item_tip_${where}` : `media.picture_tip_${where}`
+    }
+    // the folder path or audio button in the bottom corner, which can be wide
+    $: hasLeftBar = !isProviderSection && !["colors", "online", "inputs", "all", "favourites"].includes(active || "") && (rootPath !== path || !!hasAudio.count)
     // the search can change it from outside
     $: onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
     $: if (active === "online" && onlineTab === "pixabay" && (searchValue !== null || activeView)) loadFilesAsync()
@@ -325,7 +352,7 @@
 
     let filteredFiles: FileFolder[] = []
     function filterFiles() {
-        if (active === "online" || active === "inputs" || isProviderSection) return
+        if (specialTabs.includes(active || "") || isProviderSection) return
 
         let localFilteredFiles: FileFolder[] = clone(filesList)
 
@@ -370,7 +397,7 @@
     let searchedFiles: FileFolder[] = []
     async function filterSearch() {
         // the online pictures were searched for the word already, and their names often don't have it
-        if (active === "online") return
+        if (active === "online" || active === "colors") return
         if (searchFilterActive) return
         searchFilterActive = true
 
@@ -434,7 +461,8 @@
     }
 
     function keydown(e: KeyboardEvent) {
-        if (!fileCount) return
+        // the files of the folder that was open before are still listed
+        if (!fileCount || active === "colors") return
 
         if (e.key === "Enter" && searchValue.length > 1 && e.target?.closest(".search")) {
             // let file = mediaFilesOnly[0] // not updating
@@ -509,7 +537,7 @@
     // select all
     $: if ($selectAllMedia) selectAll()
     function selectAll() {
-        let data = searchedFiles
+        let data = (active === "colors" ? [] : searchedFiles)
             .filter((a) => !a.isFolder)
             .map((file) => {
                 let type = getMediaType(getExtension(file.name))
@@ -594,7 +622,7 @@
 
 <!-- MAIN -->
 
-<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
+<div class="scroll mediaList" class:tipped={!!tip} style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;">
         {#if isProviderSection && activeProviderId}
             <ContentLibraryBrowser providerId={activeProviderId} columns={$mediaOptions.columns} {searchValue} />
@@ -604,6 +632,8 @@
             </div>
         {:else if active === "online" && onlineTab === "canva"}
             <Canva {searchValue} />
+        {:else if active === "colors"}
+            <BackgroundColors columns={$mediaOptions.columns} />
         {:else if active === "inputs"}
             <div class="gridgap">
                 {#if inputsTab === "cameras"}
@@ -682,7 +712,13 @@
 
 <!-- NAV -->
 
-{#if isProviderSection}
+{#if tip}
+    <div class="tip mediaTip" class:above={hasLeftBar}>
+        <span><T id={tip} /></span>
+    </div>
+{/if}
+
+{#if isProviderSection || active === "colors"}
     <FloatingInputs onlyOne>
         <MaterialZoom columns={$mediaOptions.columns} defaultValue={5} on:change={(e) => mediaOptions.set({ ...$mediaOptions, columns: e.detail })} />
     </FloatingInputs>
@@ -690,7 +726,7 @@
     {#if onlineTabs.includes(onlineTab)}
         <FloatingInputs onlyOne>
             <MaterialButton
-                title="groups.toggle_global_group"
+                title="media.add_to_media_tab"
                 on:click={() => {
                     popupData.set({ active: onlineTab })
                     activePopup.set("create_online")
@@ -786,8 +822,15 @@
 {/if}
 
 <style>
+    /* there is nothing to drag or right-click */
+    :global(.scroll.mediaList:not(:has(.card)) ~ .tip.mediaTip) {
+        display: none;
+    }
+
     .tabs {
         display: flex;
+        /* a second row in a small window, so the names are whole */
+        flex-wrap: wrap;
         position: relative;
         background-color: var(--primary-darkest);
         align-items: stretch;
@@ -798,6 +841,7 @@
         border: none !important;
         border-bottom: 1px solid var(--primary-lighter) !important;
         padding: 8px;
+        min-width: max-content;
     }
     .tabs :global(button.isActive) {
         border-bottom: 1px solid var(--secondary) !important;
@@ -823,6 +867,70 @@
     .grid :global(svelte-virtual-list-viewport) {
         width: 100%;
         padding: 5px;
+        /* the last row is not behind the floating buttons */
+        padding-bottom: 55px;
+    }
+    .grid :global(.content-library .grid),
+    .grid :global(.content-library .categories) {
+        padding-bottom: 55px;
+    }
+    /* the line of help below is as high as the floating buttons, so they are not over the list */
+    .scroll.tipped :global(svelte-virtual-list-viewport),
+    .scroll.tipped :global(.grid .grid),
+    .scroll.tipped :global(.content-library .categories),
+    .scroll.tipped :global(.gridgap),
+    .scroll.tipped :global(.alsoFound.room) {
+        padding-bottom: 5px;
+    }
+
+    /* a row of its own, between the floating buttons */
+    .tip {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 4px 220px;
+
+        text-align: center;
+    }
+    .tip span {
+        display: inline-block;
+        max-width: 100%;
+        padding: 4px 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        font-size: 0.85em;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border-radius: 20px;
+        opacity: 0.85;
+    }
+    /* above the buttons when there is no room between them */
+    .tip.above {
+        min-height: 0;
+        margin-bottom: 52px;
+        padding-inline: 8px;
+    }
+    .tip.above span {
+        white-space: normal;
+    }
+    @media screen and (max-width: 1150px) {
+        .tip {
+            min-height: 0;
+            margin-bottom: 52px;
+            padding-inline: 8px;
+        }
+        .tip span {
+            white-space: normal;
+        }
+    }
+
+    /* the buttons need this room, also when more columns are chosen (like in "MediaGrid") */
+    .gridgap :global(.main:has(.over)) {
+        min-width: 100px;
     }
 
     .gridgap {

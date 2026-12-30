@@ -1,28 +1,37 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { alertMessage, popupData } from "../../../stores"
     import Screens from "../../settings/Screens.svelte"
-    import Tip from "../Tip.svelte"
+    import ChooseMonitor from "./ChooseMonitor.svelte"
 
-    let error = $alertMessage === "error.display"
-    let activateOutput = $popupData.activateOutput
-
+    // the button, the menu and "error.display" set "activateOutput", the settings do not
+    let byButton = false
     $: if ($alertMessage || $popupData.activateOutput) {
+        if ($popupData.activateOutput) byButton = true
         alertMessage.set("")
-        popupData.set({})
+        // the pop-up takes its title from here
+        popupData.set(byButton ? { popupTitle: "popup.choose_monitor" } : {})
     }
+
+    // the next pop-up must not get this title
+    onDestroy(() => popupData.update((a) => (a.popupTitle === "popup.choose_monitor" ? {} : a)))
 </script>
 
-<main>
-    {#if error}
-        <Tip type="warning" value="error.display" bottom={10} />
-    {/if}
-
-    <Screens {activateOutput} />
-</main>
+{#if byButton}
+    <main>
+        <ChooseMonitor />
+    </main>
+{:else}
+    <main class="screens">
+        <Screens />
+    </main>
+{/if}
 
 <style>
     main {
-        min-height: 310px;
         min-width: 50vw;
+    }
+    .screens {
+        min-height: 310px;
     }
 </style>

@@ -25,13 +25,17 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | --- | --- |
 | Which panels a page has, left, middle and right | `MainLayout.svelte` |
 | Present page: song and slide editors, list of words on the right | `components/present/` |
-| Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts` |
+| Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts`; the tools of each item and of a file: `SlideItemTools.svelte`, `PictureTools.svelte`, `TimerTools.svelte`, `CommonTools.svelte`, `FileEditor.svelte` |
+| What waits while the outputs are locked | `components/present/heldEdits.ts` |
+| Tools at the top of the Bible page | `components/bible/BibleTools.svelte` |
 | "On screen now" bar, "Layout" button | `components/present/OnScreenBar.svelte`, `presentLayout.ts` |
 | Pictures of the outputs | `components/output/preview/` |
 | What an output really shows | `components/output/Output.svelte`, `components/output/layers/` |
 | Put a slide on the screen, clear it | `components/present/playSlide.ts`, `components/helpers/output.ts`, `components/output/clear.ts` |
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
+| Bible page: Bibles, search, verses, right side; what is on the screen and what comes next (`showVerses.ts`) | `components/bible/` |
+| AI chat beside the Bible: the instructions to the AI (`askBible.ts`), the chats, connecting an AI | `components/bible/chat/`, `src/electron/ai/llm/` |
 | Songs and presentations: kind (only `kinds.ts` decides), open tab, its button, moving | `components/library/` |
 | Search field, "Also found" in the other tabs | `components/drawer/Drawer.svelte`, `AlsoFound.svelte`, `alsoFound.ts` |
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
@@ -54,7 +58,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 
 ## Rules from the owner
 
-- Editing never changes what is on the screen. Only the right side, or "Update screen", does.
+- A change shows on the screen at once when what is edited is on it, typed words too. A click that opens or selects something
+  never changes the screen, and editing puts nothing new on it, except a background dropped on the Bible page.
 - Keep the integrations with other programs and equipment. The church uses OBS, NDI and more.
 - The service list never folds away. Outputs are shown as pictures.
 - The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before
@@ -113,6 +118,9 @@ node .claude/skills/start-build/app.mjs start     # a hidden copy of the app wit
 - FreeShow has about 200 old type errors, some failing tests and unformatted files. Leave them, and format only the files you change.
 - The hidden copy cannot reach the desktop, the real data or the graphics card (that once crashed the PC): do not start one another way.
   `app.mjs run` goes through steps and makes pictures (`checker.md` has the helpers). One at a time, and `app.mjs stop` at the end.
+- No CI for commits or pull requests. A release, only when the owner asks and says the version: `npm run release:tag -- 1.7.0` on the newest
+  `main` runs the tests here, then makes the tag. Only a tag starts GitHub, which builds the installers as a draft.
+- This is the owner's own fork: no account, signing or store entry of FreeShow in the builds.
 - `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
 - `npm start` runs the app for development. It stops whatever is using port 3000.
 - Do not test with the real data in `Documents/CJCRSG Presenter`. Use a copy, with its own `--user-data-dir`.

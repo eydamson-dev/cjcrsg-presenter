@@ -10,6 +10,7 @@
 
     export let id: string
     export let fit = "contain"
+    export let url = ""
 
     const dispatch = createEventDispatcher()
     const listenerId = "WEBSITE_MIRROR_" + uid()
@@ -22,7 +23,7 @@
     onMount(() => {
         ctx = canvas.getContext("2d")
         receive(OUTPUT, { WEBSITE_FRAME: receiveFrame }, listenerId)
-        sendMain(Main.WEBSITE_CAPTURE, { id, action: "sync", url: normalizeWebsiteUrl($playerVideos[id]?.id || "") })
+        sendMain(Main.WEBSITE_CAPTURE, { id, action: "sync", url: normalizeWebsiteUrl(url || $playerVideos[id]?.id || "") })
     })
     onDestroy(() => destroy(OUTPUT, listenerId))
 

@@ -85,7 +85,14 @@ const drawerPages: { [key: string]: DrawerTabIds } = {
     scenes: "functions"
 }
 export function openDrawer(id: string, openPopup = false) {
-    activePage.set("show")
+    // the Bible has a page of its own
+    if (id === "scripture") {
+        activePage.set("bible")
+        return
+    }
+
+    // the Bible page has the Media tab below it too, with its own choices
+    if (id !== "media" || get(activePage) !== "bible") activePage.set("show")
 
     // set sub tab
     const drawerPageId = drawerPages[id]
@@ -94,8 +101,6 @@ export function openDrawer(id: string, openPopup = false) {
     // first subtab
     if (id === "calendar") id = "event"
     else if (id === "functions") id = "actions"
-    else if (id === "scripture")
-        id = "" // Object.keys(get(scriptures))[0]
     else if (id === drawerPageId) id = "all"
     else if (id === "media_inputs" || id === "audio_inputs") id = "inputs"
 

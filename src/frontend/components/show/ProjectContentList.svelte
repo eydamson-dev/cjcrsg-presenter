@@ -5,6 +5,7 @@
     import type { ShowType } from "../../../types/Show"
     import { addProjectItem, addToProject, updateRecentlyAddedFiles } from "../../converters/project"
     import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, fullColors, playerVideos, popupData, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
+    import { openBiblePage, openItemPage } from "../bible/openBible"
     import { triggerFunction } from "../../utils/common"
     import { getAccess } from "../../utils/profile"
     import { isProjectItemLinked } from "../../utils/providerItemLinks"
@@ -164,6 +165,12 @@
     //     openDrawer("shows")
     // }
     function openSearch(page: string) {
+        // the Bible has a page of its own, with its own search
+        if (page === "scripture") {
+            openBiblePage({ search: "" })
+            return
+        }
+
         openDrawer(page)
         triggerFunction("drawer_search")
     }
@@ -303,7 +310,10 @@
                                             on:click={(e) => {
                                                 if (e.detail.ctrl) return
                                                 if ($focusMode) activeFocus.set({ id: show.id, index, type: show.type })
-                                                else activeShow.set({ ...show, index })
+                                                else {
+                                                    activeShow.set({ ...show, index })
+                                                    openItemPage(show)
+                                                }
                                             }}
                                             tab
                                         >

@@ -47,6 +47,7 @@ export const storeFilesData = {
     CACHE: { fileName: "cache", portable: false, defaults: {} as any, minify: true },
     CACHE_SYNC: { fileName: "cache_sync", portable: false, defaults: {} as any, minify: true },
     USAGE: { fileName: "usage", portable: false, defaults: {} as { all: any[] }, minify: true },
+    BIBLE_CHATS: { fileName: "bible_chats", portable: false, defaults: { chats: {} as { [key: string]: any } }, minify: true },
     ERROR_LOG: { fileName: "error_log", portable: false, defaults: {} as { renderer?: ErrorLog[]; main?: ErrorLog[]; request?: ErrorLog[] } },
 
     DRIVE_API_KEY: { fileName: "DRIVE_API_KEY", portable: false, defaults: {} as any },
@@ -93,7 +94,7 @@ async function cleanupStaleTempFiles(dataPath: string) {
     }
 }
 
-function safeCreateStore(storeConfig: { name: string; defaults: any; cwd?: string; serialize?: (v: any) => string; accessPropertiesByDotNotation: boolean }): Store<any> {
+function safeCreateStore(storeConfig: { name: string; defaults: any; cwd?: string; serialize?: (v: any) => string; accessPropertiesByDotNotation: boolean; configFileMode?: number }): Store<any> {
     try {
         return new Store(storeConfig)
     } catch (err) {
@@ -121,7 +122,9 @@ export function createStores(previousLocation?: string | null, setup = false) {
             defaults: data.defaults,
             cwd: mockStorePath ?? (useCwd && data.portable ? configFolderPath : undefined),
             serialize: (data as any).minify ? (v: any) => JSON.stringify(v) : undefined,
-            accessPropertiesByDotNotation: key === "MEDIA" ? false : true
+            accessPropertiesByDotNotation: key === "MEDIA" ? false : true,
+            // holds keys and logins, so every save keeps it for this user of the computer only
+            ...(key === "ACCESS" ? { configFileMode: 0o600 } : {})
         })
 
         try {

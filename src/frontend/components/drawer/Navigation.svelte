@@ -5,7 +5,6 @@
     import FunctionsTabs from "./navigation/FunctionsTabs.svelte"
     import MediaTabs from "./navigation/MediaTabs.svelte"
     import OverlaysTabs from "./navigation/OverlaysTabs.svelte"
-    import ScriptureTabs from "./navigation/ScriptureTabs.svelte"
     import ShowsTabs from "./navigation/ShowsTabs.svelte"
     import TemplatesTabs from "./navigation/TemplatesTabs.svelte"
 
@@ -14,9 +13,7 @@
 
 <div class="main">
     <div class="categories context #category_{id}">
-        {#if id === "scripture"}
-            <ScriptureTabs />
-        {:else if id === "calendar"}
+        {#if id === "calendar"}
             <CalendarTabs />
         {:else}
             <DropArea id="navigation" selectChildren>

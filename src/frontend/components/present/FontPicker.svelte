@@ -8,10 +8,13 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { addRecent } from "./textColors"
+    import { toolWindow } from "./ToolColor.svelte"
 
     export let value: string
     export let showFonts: CustomFont[] = []
     export let disabled = false
+    /** the list opens over the page, and is not cut off by what is around it */
+    export let floating = false
 
     const dispatch = createEventDispatcher<{ change: string }>()
 
@@ -29,6 +32,8 @@
     let elem: HTMLElement | undefined
     let searchElem: HTMLInputElement | undefined
     let isOpen = false
+    let buttonElem: HTMLButtonElement
+    const float = (node: HTMLElement) => (floating ? toolWindow(node, { anchor: buttonElem, close: () => (isOpen = false) }) : undefined)
     async function toggle() {
         isOpen = !isOpen
         search = ""
@@ -64,15 +69,15 @@
 
 <svelte:window on:mousedown={mousedown} />
 
-<div class="control" bind:this={elem}>
+<div class="control fontControl" bind:this={elem}>
     <span class="label"><T id="present.font" /></span>
-    <button type="button" class="selected" class:isOpen style="font-family: {getFontName(value)};" aria-haspopup="listbox" aria-expanded={isOpen} {disabled} on:mousedown|preventDefault on:click={toggle}>
+    <button type="button" class="selected" class:isOpen bind:this={buttonElem} style="font-family: {getFontName(value)};" aria-haspopup="listbox" aria-expanded={isOpen} {disabled} on:mousedown|preventDefault on:click={toggle}>
         <span>{value}</span>
         <i />
     </button>
 
     {#if isOpen}
-        <div class="menu" role="none" on:keydown={keydown}>
+        <div class="menu" class:floating role="none" use:float on:keydown={keydown}>
             <input bind:this={searchElem} bind:value={search} type="text" placeholder={translateText("present.search_fonts", $dictionary)} />
 
             <div class="fonts" role="listbox">
@@ -105,7 +110,7 @@
     .control {
         position: relative;
         flex: 1;
-        min-width: 150px;
+        min-width: var(--font-min-width, 150px);
         max-width: 420px;
 
         display: flex;
@@ -168,6 +173,16 @@
         border-radius: 6px;
         box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
         overflow: hidden;
+    }
+
+    .menu.floating {
+        position: fixed;
+        display: flex;
+        flex-direction: column;
+        width: 340px;
+    }
+    .menu.floating .fonts {
+        min-height: 0;
     }
 
     .menu input {

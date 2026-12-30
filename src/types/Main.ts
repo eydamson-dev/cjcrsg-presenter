@@ -1,6 +1,7 @@
 import type { Stats } from "fs"
 import type { dataFolderNames } from "../electron/utils/files"
 import type { Cropping } from "./Settings"
+import type { BackgroundStyle } from "./Show"
 
 export interface Config {
     loaded: boolean
@@ -101,6 +102,7 @@ export type SelectIds =
     | "category_web"
     | "stage"
     | "media"
+    | "background_color"
     | "audio"
     | "audio_effect"
     | "metronome"
@@ -198,7 +200,7 @@ export interface MediaStyle {
     flipped?: boolean
     flippedY?: boolean
     blend?: string
-    fit?: MediaFit | ""
+    fit?: MediaFit | "original" | ""
     fitOptions?: any
     speed?: string
     fromTime?: number
@@ -223,6 +225,8 @@ export interface MediaStyle {
     pingbackUrl?: string // URL for sending pingback after playback
     cropping?: Partial<Cropping>
     style?: string // used to transfer styles from main item to cropped part (like border radius)
+    box?: string // CSS of the box around the file when it is shown by itself, see "fileBox.ts"
+    backgroundStyle?: BackgroundStyle // of the song, slide or template, never stored for the file
 
     isStandalone?: boolean // standalone background type
 }
@@ -490,7 +494,6 @@ export type Popups =
     | "effect_items"
     | "timeline"
     | "timecode"
-    | "drawer_search_options"
     | "template_info"
     | "cleaning_utility"
     | "pco_picker"
@@ -498,6 +501,7 @@ export type Popups =
     | "node_options"
     | "ai_model_manager"
     | "ai_chat"
+    | "connect_ai"
 
 export type DefaultProjectNames = "date" | "today" | "sunday" | "week" | "custom" | "blank"
 

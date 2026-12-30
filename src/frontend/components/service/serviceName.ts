@@ -18,7 +18,8 @@ export function suggestServiceName(label: string, takenNames: string[], today: D
     }
 }
 
-function formatDay(date: Date, locale?: string) {
+/** "Dec 27" */
+export function formatDay(date: Date, locale?: string) {
     const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }
     try {
         return date.toLocaleDateString(locale?.replace("_", "-") || undefined, options)

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, scriptureSettings, selected, showsCache, special } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, activeProject, activeShow, activeTriggerFunction, dictionary, drawer, drawerOpenedInEdit, drawerTabsData, focusMode, labelsDisabled, mediaOptions, os, previousShow, projects, quickTextCache, selected, showsCache, special } from "../../stores"
     import { DEFAULT_DRAWER_HEIGHT, DEFAULT_WIDTH, MENU_BAR_HEIGHT } from "../../utils/common"
     import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
@@ -49,7 +49,8 @@
     }
 
     // open drawer if autoclosed
-    $: if ($activePage === "show" && $drawer.autoclosed) setTimeout(() => drawer.set({ height: $drawer.stored ?? DEFAULT_DRAWER_HEIGHT, stored: null }), 100)
+    $: isPresentPage = $activePage === "show" || $activePage === "bible"
+    $: if (isPresentPage && $drawer.autoclosed) setTimeout(() => drawer.set({ height: $drawer.stored ?? DEFAULT_DRAWER_HEIGHT, stored: null }), 100)
 
     let animFrame: number | null = null
     function mousemove(e: any) {
@@ -135,6 +136,9 @@
         if (animFrame) cancelAnimationFrame(animFrame)
         if (mouse) stopResizing()
     })
+
+    // an old choice of the drawer: the Bible has a page of its own now. Has to be before the lines that read the tab.
+    $: if ($activeDrawerTab === "scripture") openTabButton({ tab: "shows", kind: "song" })
 
     // songs and presentations are two buttons for one tab
     $: openButton = getOpenButtonId($activeDrawerTab, getOpenKind($special))
@@ -228,7 +232,7 @@
             searchElem.select()
             const currentIndex = $focusMode ? $activeFocus?.index : $activeShow?.index
             let newIndex = (currentIndex ?? $projects[$activeProject]?.shows?.length - 1) + 1
-            if ($activePage === "show") history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
+            if (isPresentPage) history({ id: "UPDATE", newData: { key: "shows", index: newIndex, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
             if ($focusMode) activeFocus.set({ ...match, index: newIndex, type: "show" })
             else activeShow.set({ ...match, index: newIndex })
             searchValue = ""
@@ -310,16 +314,6 @@
                 <Icon id="search" size={1.1} white />
             </span>
             <input bind:this={searchElem} class="search edit drawer_search" type="text" placeholder={translateText("main.search", $dictionary)} bind:value={searchValue} on:input={search} on:keydown={searchKeydown} use:selectTextOnFocus />
-            {#if $activeDrawerTab === "scripture"}
-                <span class="autocomplete">
-                    <Icon id="autofill" white />
-                </span>
-                <span class="fieldButton" role="none" on:mousedown|stopPropagation on:mouseup|stopPropagation>
-                    <Button style="height: 100%;padding: 0 6px;" title={translateText("edit.options", $dictionary)} on:click={() => activePopup.set("drawer_search_options")}>
-                        <Icon id="options" white={!$scriptureSettings.enterSwapped} />
-                    </Button>
-                </span>
-            {/if}
             {#if searchValue.length}
                 <span class="fieldButton">
                     <Button
@@ -336,7 +330,7 @@
             {/if}
         </span>
 
-        {#if height > minHeight && $activePage === "show" && !$focusMode}
+        {#if height > minHeight && isPresentPage && !$focusMode}
             <span class="closeDrawer" role="none" on:click|stopPropagation>
                 <MaterialButton id="closeDrawer" icon="expand" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title="drawer.close_tip [Ctrl+D]" on:click={closeAfterClick}>
                     <T id="actions.close" />
@@ -454,12 +448,6 @@
         display: flex;
         flex-shrink: 0;
         height: 100%;
-    }
-    .autocomplete {
-        display: flex;
-        flex-shrink: 0;
-        opacity: 0.2;
-        pointer-events: none;
     }
 
     .content {

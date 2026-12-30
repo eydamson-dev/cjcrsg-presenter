@@ -5,6 +5,7 @@
     import { startResizing, stopResizing } from "../../../utils/cursor"
     import { clampCrop, clampPan, getCropCenter, getCropValues, isSameCrop, type CropValues } from "../../helpers/cropping"
     import { history } from "../../helpers/history"
+    import { openedCrop } from "../../present/playingTools"
 
     type CropSide = "top" | "right" | "bottom" | "left" | "topLeft" | "topRight" | "bottomRight" | "bottomLeft"
 
@@ -53,21 +54,39 @@
         if ((item?.type !== "media" && item?.type !== "camera") || isLocked || (refType === "show" && !$activeShow) || !["show", "overlay", "template"].includes(refType)) return false
         if (e.target instanceof HTMLElement && (e.target.closest(".line") || e.target.closest(".square") || e.target.closest(".rotate") || e.target.closest(".radius") || e.target.closest(".editTools"))) return false
 
-        const wasActive = cropEditMode
-        cropEditMode = !cropEditMode
-        cropPreview = getCropValues(item.cropping)
-        if (wasActive) persistMissingTypeAsClipIfNeeded()
+        setCrop(!cropEditMode)
         return true
+    }
+
+    // the "Crop" button of a presentation is lit while it is open
+    $: isSlideItem = (ref?.type || "show") === "show" && !plain
+    function tellButton(opened: boolean) {
+        if (!isSlideItem) return
+        if (opened) openedCrop.set(index)
+        else if ($openedCrop === index) openedCrop.set(null)
+    }
+    $: if (isSlideItem) followButton($openedCrop === index)
+    function followButton(wanted: boolean) {
+        if (wanted !== cropEditMode && (!wanted || (!isLocked && item))) setCrop(wanted)
+    }
+
+    function setCrop(opened: boolean) {
+        const wasActive = cropEditMode
+        cropEditMode = opened
+        cropDragSide = null
+        cropMoveActive = false
+        cropPreview = getCropValues(item?.cropping)
+        tellButton(opened)
+        if (wasActive && !opened) {
+            stopResizing()
+            persistMissingTypeAsClipIfNeeded()
+        }
     }
 
     export function handleKeydown(e: KeyboardEvent) {
         if (e.key !== "Escape" || !cropEditMode) return false
 
-        persistMissingTypeAsClipIfNeeded()
-        cropEditMode = false
-        cropDragSide = null
-        cropMoveActive = false
-        stopResizing()
+        setCrop(false)
         return true
     }
 
@@ -194,11 +213,7 @@
 
     // Deselecting the item should always exit crop mode.
     $: if (!selected && cropEditMode) {
-        persistMissingTypeAsClipIfNeeded()
-        cropEditMode = false
-        cropDragSide = null
-        cropMoveActive = false
-        stopResizing()
+        setCrop(false)
     }
 
     onDestroy(() => {

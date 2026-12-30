@@ -30,7 +30,7 @@ be merged.
 
 ## Rules for the edit and present screen
 
-- The middle is for editing and never changes what is on the screen. The right side is for showing.
+- The middle is for editing. A change shows on the screen at once, on every page (changed 2026-12-31). The right side is for showing.
 - Lyrics are one free page to type in. An empty line starts a new slide.
 - The controls are buttons that need one press. Only the font is a dropdown list.
 - Text color is a palette, with a few suggestions that are easy to read on the background of the slide.
@@ -57,8 +57,9 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   owner did not like them apart from the editor.
 - One row of buttons under the text controls: Auto size, Spacing, Lines, List, Outline, Shadow and "More…" (Chords,
   Scrolling, Special, CSS). Each opens a small window below it.
-- Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have no tabs: only text
-  tools, and a change is for the whole song.
+- Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have the tabs "Words" and
+  "Background" (see "The Background tab"). Under "Words" are only text tools, and a change is for the whole song.
+  (The tabs Text, Item, Slide and Filters and the name "Words" are replaced by "New tools".)
 - No control is shown twice.
 
 ## New buttons and search field (accepted by the owner 2026-12-27)
@@ -113,6 +114,56 @@ Sketches: [25](25-songs-and-presentations-tabs.png) (tabs), [26](26-search-in-ta
 - Search: "In Songs" or "In Presentations" first, then "Also found" with the other tab first. When nothing is found, only the
   New button of the tab. The lyrics line is only in Songs.
 
+## Backgrounds from the Media tab (accepted 2026-12-30)
+
+Sketches: [29](29-background-song-drag.png) and [30](30-background-song-right-click.png) (song), [31](31-background-presentation-drag.png) and [32](32-background-presentation-right-click.png) (presentation),
+[33](33-background-scripture-right-click.png) (scripture), [34](34-background-colors.png) (colors).
+
+- A background comes from the Media tab: drag it, or right-click it. Songs have the tabs "Words" and "Background" now.
+  The only Background button is on the Bible page. ("Words" and the button are replaced by "New tools".)
+- Song: always for the whole song. A song's own background wins over the one of its template.
+- Presentation: a drag adds the picture to the slide. Right-click sets the background of the selected slides or of all slides.
+  Slides that are not picked keep what they have.
+- There are no tick boxes. Ctrl or Shift and click picks slides, only while the Media tab is open, and a border shows
+  them. The open slide is always picked.
+- Scripture: "Background for all scripture" is for new scripture and the open service. Older services stay as they are.
+- A color can only be a background, so dragging one onto a presentation changes the background of the open slide.
+- While the Media tab is open, the text tools of a presentation fold to their tabs. The "Add" buttons stay.
+- A click in the Media tab only selects, for everything in it. The play button on the card shows it on the screen. (Not in the sketches.)
+- A background dropped on the preview, or on the verse list beside it on the Bible page, is saved for what is on the
+  screen: a song for the whole song, a presentation for only that slide, a Bible verse for all scripture. With nothing
+  on the screen it is only shown, and nothing is saved. (Not in the sketches.)
+- A background dropped on the text of the Bible page is saved for all scripture and does not change the screen. (Not in
+  the sketches.)
+
+## The Bible page (accepted 2026-12-30)
+
+Sketches: [35](35-bible-page-starred-bibles.png) (the page and the Bibles, A was chosen, not B), [36](36-bible-verse-range.png) (John 3:16-20),
+[37](37-bible-many-verses.png) (verses picked with Ctrl), [38](38-bible-one-search.png) (one search). In 37 and 38 the row of Bibles is an old idea.
+
+- "Bible" is a page at the top, between Present and Stage. There is no Scripture tab at the bottom.
+- The Bibles with a star are in a row, with short names. "All Bibles" has the rest, by language, with "Add a Bible" and "Show two together".
+- A click in the middle selects a verse and never changes the screen. The right side, or Ctrl + Enter, shows it.
+- One search: a place ("John 3 16", also "jhon 3") or words from the verse.
+- Several verses are on one screen, each on its own line. When the letters would be too small, they are split and Next shows the rest.
+
+Chosen by Claude, not by the owner: the smallest letters are three quarters of the size in the template (60 of 80), one long verse
+stays whole, and Next and Back go through the verses only while the Bible page is open.
+
+## The AI chat beside the Bible (accepted 2026-12-30)
+
+Sketches: [39](39-bible-ai-chat.png) (the chat, and the chats of other services), [40](40-bible-sermon-notes.png) (sermon notes),
+[41](41-connect-your-ai.png) (your key).
+
+- "Ask AI" opens a chat beside the verses. Each service has its own chat, the others are behind the clock.
+- The AI only names the place. The words always come from the Bible on this computer that is open.
+- A click on a place opens it and never changes the screen. The plus button adds it to the service.
+- Sermon notes: the places in the notes, words without a place, and suggestions. "Add all" adds them.
+- One window connects Claude, ChatGPT, Gemini, OpenCode, Ollama or another AI. The key stays on this computer.
+
+Chosen by Claude, not by the owner: chats are only on this computer, pasted notes are sent after "Find the verses" is pressed, "Add all" is
+under every answer with two places or more, and OpenCode uses the Go plan first and says so when it has to use Zen.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.
@@ -132,5 +183,100 @@ The owner asked for the app to be made easier while away. These are the choices 
 - **Bring things in from one place.** "Add to service" opens a file window for pictures, videos and sound, and takes a
   pasted YouTube, Vimeo or website link. The Media tab names its parts "Cameras, NDI, screens" and "YouTube, online".
 - **Empty tabs say what they are for**, with the button that fills them.
-- **Overlays wait too.** An edited overlay that is live stays as it was until "Update screen", the same as a slide.
+- **Overlays change at once too (changed 2026-12-31).** An edited overlay that is live changes on the screen at once, the same as a slide.
 - **Small windows.** Below 1150 px wide or 720 px high the controls lose their labels, and the side panels get narrower.
+
+## The Background tab (accepted 2026-12-30)
+
+Sketch: [42](42-background-tab.png). "New tools" replaces the name "Words", the place of the filters and the Bible page's
+button.
+
+- Tabs "Words" and "Background" above the song. All controls are always in view, in two rows: no small window and no
+  "More tools".
+- Below them a big picture with the words, and below that a row of 11 looks.
+- "Auto" size is the setting of the output. A video also has Speed and Loop.
+- In a presentation it is for the selected slides, in the Bible for all scripture.
+- The Bible page has a "Background" button in the bar at the bottom, beside "Add to service". It shows the same controls
+  in place of the verses, and a second press brings the verses back. (Chosen in words, without a sketch.)
+
+Chosen by Claude, not by the owner: size and position are only for pictures and videos, Speed and Loop only for video
+files; without a picture the tab has one button that opens the Media tab; a template shared by songs and scripture is left
+alone for "all scripture", and the app says why; a changed style reaches a slide on the screen at once (changed 2026-12-31); a
+color dropped on the preview shows the whole slide again, also other edits in it; the Bible page's button closes when
+another chapter is opened.
+
+## Bible book mode (accepted 2026-12-30)
+
+Sketches: [43](43-bible-all-books.png) (nothing typed), [44](44-bible-typing-john.png) (typing).
+
+- "/" or a press of a button starts it. "/" works from anywhere on the Bible page, but not while typing in another field.
+- A few letters of a book are enough, also when they are not exact. Nothing typed shows all 66 books.
+- Tab takes the first book, the arrow keys and Enter take another one, Escape closes.
+- After a book is taken, chapter and verse are typed in the normal search.
+
+Chosen by Claude, not by the owner: names from the other Bibles also work.
+
+## The model in the AI chat (accepted 2026-12-30)
+
+Sketches: [45](45-model-list.png) (the list), [46](46-model-think-longer.png) ("Think longer"),
+[47](47-model-limit-message.png) (a model at its limit).
+
+- The model is changed in the chat, with quick access to the AI settings.
+- The list shows how fast each model answers and whether it can think longer. The words are "Fast" and "Think longer".
+- Models that can not chat are left out.
+- Free models are shown, also when they have reached their limit. The chat says what went wrong.
+- Answers are faster by default, with the fast model and less thinking.
+
+Chosen by Claude, not by the owner: "Fast" and "Think longer" are only for OpenCode's models, and other AIs have no
+seconds until the app has measured them; the app shows the middle of its last 5 answers (before that, the times measured
+on 2026-12-30), without sermon notes; the model and "Fast" or "Think longer" stay for all chats, and who had OpenCode
+connected keeps their model.
+
+## New tools (accepted 2026-12-30)
+
+Sketches: [48](48-tools-common.png) (Common), [49](49-tools-two-items.png) (several items), [50](50-tools-slide.png) (Slide),
+[51](51-tools-slide-background.png) (Background), [52](52-tools-picture.png) (picture), [53](53-tools-video.png) (video),
+[54](54-tools-timer.png) (timer), [55](55-tools-picture-in-service.png) (a picture in the service),
+[56](56-tools-add-other.png) (Add other), [57](57-bible-tools-text.png) (Bible page).
+
+- "If i can just click and it works, and nothing is hidden": labels over visible controls, quick buttons first and finer controls
+  after them. Songs, presentations, pictures, videos and the Bible share this layout.
+- Tabs are small, of one width, at the left like folders. Filters are small pictures at the right side.
+- Songs: Text, Background, Common. Text keeps all the tools in the same place, Background only moved the filters.
+- Presentations: the selected item, Slide, Background, Common. The first tab has the name and tools of what is selected.
+  Each tool is in one tab, and no tool is lost.
+- Picture and video: one slider under the color buttons, and its Reset puts back only the picked one. A video has "Start and end".
+- Timer: three named rows, the same as in Picture and Video. No size tool, the numbers fill the box. A change of a shared timer
+  is for all slides with it, and the screen changes at once (changed 2026-12-31).
+- Slide keeps Brightness, Change colors and Invert. Background keeps its sliders, and its Reset puts back only those.
+  A picture dropped on the verses of the Bible page stays on the verses.
+- Nothing or several items selected: their names and "Line up".
+- "Add text", "Add picture", "Add timer" and "Add other" with tiles. A new slide has only an empty text.
+- A picture or video in the service has Picture or Video, and Common. Its settings belong to the file.
+- Bible page: the tabs Verses, Text and Background are at the top, above the Bibles. A click on a template is for all
+  scripture and the verses in the open service. A verse on the screen changes at once (changed 2026-12-31).
+- A website background shows a picture of the page in the slide pictures. The list of AI models opens at once and is
+  refreshed behind it.
+- The slides panel can be made bigger or smaller. Its flicker is not fixed yet.
+
+Chosen by Claude, not by the owner: rarely used tools are in the window of "Edit…"; a value that is on no button is kept
+and stands beside the label; several items of one kind change together; what was not drawn (clock, QR code, website,
+camera, chart, table and the other items) uses the same rows.
+
+## The fix list of the demo (accepted 2026-12-31)
+
+The pictures are in the owner's vault, not in this repository.
+
+- **Background on the Bible page.** A background dropped on the verses shows at once, as on the right panel: "when i drag a background on the scripture i want the bg to immdiately show, just like when i drag a bg on the right panel". With no verse on the screen it shows too ("Yes, show it"), also behind a song, and the song itself is not edited.
+- **Tool bars apply at once.** "also when i change something from the tool bar it should immidiately apply". This is on every page, and typed words count too. It replaces the rule that the middle never changes the screen.
+- **"On screen now" is never cut** beside a song name. In a narrow panel the song name goes on a second line.
+- **Layout button.** It is the same as on the songs: a switch with two icons and no word, one size everywhere, one click. "just copy the layoutbutton behavior from the songs". The Bible page has it too. Not wanted: a word on the Layout button that shows only sometimes.
+- **Templates the same everywhere.** One template button and one window, with the folders of the Templates tab. A template can be dragged. ("yes i accept")
+- **Letter case in the editor.** Capitals and small letters (ABC, abc) show in the editor too, not only on the screen.
+- **Slider on the slides strip.** The slider of the right panel is also on the strip. ("Yes, accept it")
+- **Output button.** A click turns the output on or off. A right click opens a small menu. The default is the second monitor, and the output is on when the app opens. A click turns it off without a second question: "clikcing the button just turns it on or off, and i dont have to confirm again jsut to turn it off". The owner knows the risk: one wrong click in a service turns the screen off.
+- **Auto size.** Three buttons, None, Shrink and Grow, right after Style, in place of the "Auto size" list: "instead of a drop down i want it to be just a press of a button", "put it after the styles". On songs, presentations and the Bible page.
+
+Not wanted: a "turn off" button in the window, three choices for the output, an app that asks at the start.
+
+Chosen by Claude, not by the owner: a change shows without a transition, and a playing video does not start again; while the outputs are locked, changes wait and show when they are unlocked; the output is switched on once for who already has the app, and who turns it off keeps it off; with one monitor only, nothing turns on by itself and a click opens "Choose monitor", which says that only one monitor is found; a monitor connected later is used at the next click and does not turn on by itself; when the church's monitor is unplugged while the output is on, the output turns off and never covers the app; a second click within 0.8 seconds does nothing; "Force outputs" and "Align with screen" leave the menu of the button, Ctrl + click still forces, and placing an output by hand stays in Settings; with more than one output, the button turns all of them on or off; "Choose monitor" is for the first output that is on a monitor; the template button of a song is the first one in the first row of its Text tab.

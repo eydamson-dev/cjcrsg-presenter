@@ -8,7 +8,7 @@ import { translateText } from "../utils/language"
 import type { Bible, Book, Chapter, Verse } from "json-bible/lib/Bible"
 import { ShowObj } from "./../classes/Show"
 import { activePopup, alertMessage, groups, scriptures, scripturesCache } from "./../stores"
-import { setActiveScripture } from "./bible"
+import { hasBooks, setActiveScripture } from "./bible"
 import { createCategory, setTempShows } from "./importHelpers"
 
 interface Song {
@@ -283,10 +283,13 @@ function XMLtoObject(xml: string) {
 }
 
 export function convertOpenSongBible(data: any[]) {
+    const names: string[] = []
     data.forEach((bible) => {
         const obj = XMLtoBible(bible.content)
         obj.name = bible.name || ""
         obj.name = formatToFileName(obj.name)
+
+        if (!hasBooks(obj)) return
 
         const id = uid()
         // create folder & file
@@ -301,7 +304,9 @@ export function convertOpenSongBible(data: any[]) {
         })
 
         setActiveScripture(id)
+        names.push(obj.name)
     })
+    return names
 }
 
 function XMLtoBible(xml: string) {

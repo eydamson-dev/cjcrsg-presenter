@@ -6,6 +6,7 @@ import type { Clipboard } from "../../../types/Main"
 import type { Folder, Project } from "../../../types/Projects"
 import type { Item } from "../../../types/Show"
 import { removeOutputAudioChannel } from "../../audio/routing/audioRoutingInit"
+import { readSelection } from "../edit/scripts/readText"
 import { getProjectsInFolder } from "../../converters/project"
 import { sendMain } from "../../IPC/main"
 import {
@@ -69,6 +70,7 @@ import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
 import { setCaret } from "../edit/scripts/textStyle"
+import { editMedia } from "../present/heldEdits"
 import { isEditingSlides } from "../present/presentScreen"
 import { activeEdit } from "./../../stores"
 import { clone, keysToID, removeDeleted } from "./array"
@@ -92,7 +94,7 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     }
 
     if (!shouldDuplicate && window.getSelection()?.toString()) {
-        navigator.clipboard.writeText(window.getSelection()!.toString())
+        navigator.clipboard.writeText(readSelection(window.getSelection()))
         return
     }
 
@@ -183,9 +185,10 @@ export function cut(clip: Clipboard | null = null) {
     // Handle text directly
     if (window.getSelection()?.toString()) {
         const selection = window.getSelection()!
-        navigator.clipboard.writeText(selection.toString())
+        const text = readSelection(selection)
+        navigator.clipboard.writeText(text)
         selection.deleteFromDocument()
-        console.info("CUTTED TEXT", selection.toString())
+        console.info("CUTTED TEXT", text)
         return
     }
 
@@ -246,7 +249,9 @@ export function selectAll(data: any = {}) {
     }
 
     let selectId = data.id || get(selected)?.id || get(focusedArea)
-    if (get(activePage) === "stage" && get(activeStage)?.id) {
+    if (get(activePage) === "bible" && !data.id && !get(selected)?.data?.length) {
+        selectId = "scripture"
+    } else if (get(activePage) === "stage" && get(activeStage)?.id) {
         selectId = "stage_items"
     } else if (!selectId) {
         if (get(activeEdit) && (get(activePage) === "edit" || (isEditingSlides() && get(activeEdit).items?.length))) selectId = "edit_items"
@@ -1405,20 +1410,18 @@ function mediaPaste(data: any) {
     const selectedMedia = get(selected).data || []
     const multipleTypes = new Set(selectedMedia.map((a) => a.type)).size > 1
 
-    media.update((a) => {
-        selectedMedia.forEach(({ path, type }) => {
-            // only paste on media with same type (if mixed selection) & don't paste back on itself
-            if ((multipleTypes && type !== data.type) || path === data.path) return
+    selectedMedia.forEach(({ path, type }) => {
+        // only paste on media with same type (if mixed selection) & don't paste back on itself
+        if ((multipleTypes && type !== data.type) || path === data.path) return
 
-            if (!a[path]) a[path] = {}
+        editMedia(path, (file) => {
             mediaCopyKeys.forEach((key) => {
                 if (videoKeys.includes(key) && type !== "video") return
 
-                if (data.data[key] === undefined) delete a[path][key]
-                else a[path][key] = data.data[key]
+                if (data.data[key] === undefined) delete file[key]
+                else file[key] = data.data[key]
             })
         })
-        return a
     })
 }
 

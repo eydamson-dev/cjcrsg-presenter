@@ -8,6 +8,7 @@
     import HoverButton from "../inputs/HoverButton.svelte"
     import Splash from "../main/Splash.svelte"
     import Camera from "../output/Camera.svelte"
+    import FileEditor from "../present/FileEditor.svelte"
     import { presentScreen } from "../present/presentScreen"
     import PresentShow from "../present/PresentShow.svelte"
     import Layouts from "../slide/Layouts.svelte"
@@ -64,7 +65,11 @@
 </script>
 
 <div class="double">
-    {#if show}
+    {#if show?.type === "image" || show?.type === "video"}
+        {#key show.id}
+            <FileEditor {show} />
+        {/key}
+    {:else if show}
         <EditItemBar {show} />
     {/if}
 
@@ -174,6 +179,11 @@
         justify-content: center;
 
         overflow: auto;
+    }
+
+    /* the preview stays in view under the tools */
+    .double :global(.fileEditor ~ .main) {
+        min-height: 132px;
     }
 
     .main.highlight {

@@ -413,7 +413,8 @@ export function getMediaStyle(mediaObj: MediaStyle | undefined, currentStyle: St
         softLoop: 0,
         videoType: "",
         cropping: {},
-        style: ""
+        style: "",
+        box: ""
     }
 
     if (!mediaObj && !currentStyle) return mediaStyle

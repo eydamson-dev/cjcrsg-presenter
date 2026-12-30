@@ -9,8 +9,9 @@ import type { MainResponses } from "../../types/IPC/Main"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import type { ErrorLog, LyricSearchResult, OS } from "../../types/Main"
-import { completeLLM, fetchProviderModels } from "../ai/llm/llmProviders"
-import { setAiKey } from "../ai/setup/aiKeys"
+import { connectAi, getModels } from "../ai/llm/connectAi"
+import { completeLLM } from "../ai/llm/llmProviders"
+import { hasAiKey, setAiKey } from "../ai/setup/aiKeys"
 import { aiHandleLocalSetup, LocalModelManager } from "../ai/setup/LocalModelManager"
 import { isNativeWayland } from "../utils/gpu"
 import { aiGetModelStatus } from "../ai/setup/status"
@@ -126,7 +127,10 @@ export const mainResponses: MainResponses = {
     // OUTPUT
     [Main.GET_SCREENS]: () => getScreens(),
     [Main.GET_WINDOWS]: () => getScreens("window"),
-    [Main.GET_DISPLAYS]: () => screen.getAllDisplays(),
+    [Main.GET_DISPLAYS]: () => {
+        const appDisplay = OutputHelper.Visibility.getAppDisplay()
+        return screen.getAllDisplays().map((a) => Object.assign(a, { hasApp: a.id === appDisplay?.id }))
+    },
     [Main.GET_GRAPHICS_DEVICES]: async () => await listGraphicsDevices(),
     [Main.GET_PERFORMANCE_METRICS]: () => getPerformanceMetrics(),
     [Main.OUTPUT]: (_, e) => (e.sender.id === getMainWindow()?.webContents.id ? "false" : "true"),
@@ -300,7 +304,7 @@ export const mainResponses: MainResponses = {
         }
     },
     // AI
-    [Main.AI_GET_MODELS]: (data) => fetchProviderModels(data.providerId),
+    [Main.AI_GET_MODELS]: (data) => getModels({ providerId: data.providerId }),
     [Main.AI_GET_BIN]: () => LocalModelManager.getDownloadedBinFiles(),
     [Main.AI_LISTEN_START]: (data) => SpeechToText.listen(data.engine, data.engineOptions),
     [Main.AI_LISTEN_STOP]: () => SpeechToText.stop(),
@@ -308,6 +312,9 @@ export const mainResponses: MainResponses = {
     [Main.AI_GET_STATUS]: (data) => aiGetModelStatus(data),
     [Main.AI_SETUP]: (data) => aiHandleLocalSetup(data),
     [Main.AI_SET_KEY]: (data) => setAiKey(data),
+    [Main.AI_CONNECT]: (data) => connectAi(data),
+    [Main.AI_LIST_MODELS]: (data) => getModels(data),
+    [Main.AI_HAS_KEY]: (data) => hasAiKey(data.providerId),
     [Main.AI_LLM_COMPLETE]: (data) => completeLLM(data)
 }
 

@@ -19,8 +19,12 @@
     import { getGroupName, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import Effect from "../output/effects/Effect.svelte"
+    import { getElementCSS, getFrameCSS, layBackgroundStyle, withoutPlace } from "../present/backgroundStyle"
     import SelectElem from "../system/SelectElem.svelte"
     import Actions from "./Actions.svelte"
+    import BackgroundName from "./BackgroundName.svelte"
+    import { getBackgroundName } from "../helpers/backgroundName"
+    import { getWebsitePicture } from "../helpers/websitePicture"
     import BreakCountdown from "./BreakCountdown.svelte"
     import Icons from "./Icons.svelte"
     import Textbox from "./Textbox.svelte"
@@ -33,6 +37,8 @@
     export let show: Show
     export let color: string | null = slide.color
     export let index: number
+    /** the size of the icons, when it's not decided by the columns */
+    export let iconColumns = 0
     export let columns = 1
     export let output: { color: string; line: number; maxLines: number; cached: boolean; clickRevealed?: boolean } | null = null
     export let active = false
@@ -44,6 +50,12 @@
     export let altKeyPressed = false
     export let disableThumbnails = false
     export let centerPreview = false
+    /** no live pictures of inputs, only their name */
+    export let stillBackground = false
+    /** the file itself and not its small picture, for a large view */
+    export let fullImage = false
+    /** the marks are only pictures, a click on one goes to the slide under it */
+    export let still = false
 
     $: isLessons = show?.reference?.type === "lessons"
 
@@ -83,11 +95,19 @@
 
     $: bg = clone(background || ghostBackground)
     $: bgPath = bg?.path || bg?.id || ""
+
+    const INPUTS = ["camera", "screen", "ndi", "omt", "blackmagic", "vdo"]
+    $: player = bg ? $playerVideos[bgPath] || (bg.type === "player" ? (bg as any).data || {} : null) : null
+    $: isInput = stillBackground && INPUTS.includes(bg?.type || "")
+    // YouTube and Vimeo keep their small picture, on top of the name
+    $: stillIcon = isInput ? bg?.type || "" : player ? (player.type === "youtube" || player.type === "vimeo" ? player.type : "web") : ""
+    let failedThumbnail = ""
     $: if (bgPath && !disableThumbnails) setTimeout(loadBackground)
     async function loadBackground() {
         mediaPath = bgPath
         thumbnailPath = ""
         // thumbnailPath = getThumbnailPath(mediaPath, ghostBackground ? ghostSize : mediaSize.slideSize)
+        if (isInput) return
 
         if (bg?.type === "player" || $playerVideos[bgPath]) {
             const playerVid = $playerVideos[bgPath] || (bg as any)?.data || bg
@@ -137,6 +157,11 @@
 
     // updater
     $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+
+    $: ownStyle = player || isInput ? withoutPlace(bg?.style) : bg?.style
+    $: shownMediaStyle = layBackgroundStyle(player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle, ownStyle)
+    $: onlinePicture = stillIcon === "youtube" || stillIcon === "vimeo" ? thumbnailPath : disableThumbnails ? "" : getWebsitePicture(player)
+    $: stillPicture = onlinePicture !== failedThumbnail ? onlinePicture : ""
 
     $: group = slide.group
     $: if (slide.globalGroup && $groups[slide.globalGroup]) {
@@ -280,8 +305,8 @@
     {/if}
     <!-- icons -->
     {#if icons && !altKeyPressed && viewMode !== "simple" && !$focusMode}
-        <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} {columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
-        <Actions {slide} {columns} {index} actions={layoutSlide.actions || {}} />
+        <Icons {still} {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} columns={iconColumns || columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
+        <Actions {still} {slide} columns={iconColumns || columns} {index} actions={layoutSlide.actions || {}} />
     {/if}
     <!-- content -->
     <div class="slide context #{isFake ? 'slideFake' : isLocked ? 'default' : $focusMode ? 'slideFocus' : name === null ? 'slideChild' : 'slide'}" class:disabled={layoutSlide.disabled} class:afterEnd={endIndex !== null && index > endIndex} class:isDeleteHighlighted style="{style};{isDeleteHighlighted ? `--highlight-color: ${highlightColor};--highlight-bg: ${fadeColor(highlightColor, 0.35)};` : ''}" role="none" on:click>
@@ -317,9 +342,23 @@
                     <!-- backgrounds -->
                     {#if !altKeyPressed && bg && (viewMode !== "lyrics" || noQuickEdit) && (background || layers.includes("background"))}
                         {#key $refreshSlideThumbnails}
-                            <div class="background" style="zoom: {1 / ratio};{slideFilter}" class:ghost={!background}>
-                                <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} {mediaStyle} bind:duration getDuration />
-                                <!-- loadFullImage={!!(bg.path || bg.id)} -->
+                            <div class="background" style="zoom: {1 / ratio};{slideFilter}">
+                                {#if stillIcon}
+                                    <!-- the name would be seen through a picture with less opacity -->
+                                    {#if !stillPicture || !shownMediaStyle.backgroundStyle}
+                                        <BackgroundName icon={stillIcon} name={getBackgroundName(bg, $playerVideos) || bgPath} />
+                                    {/if}
+                                    {#if stillPicture}
+                                        <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>
+                                            <div class="stillFrame" style={getElementCSS(ownStyle)}>
+                                                <img class="stillPicture" class:youtube={stillIcon === "youtube"} class:website={stillIcon === "web"} src={stillPicture} alt="" on:error={() => (failedThumbnail = onlinePicture)} />
+                                            </div>
+                                        </div>
+                                    {/if}
+                                {:else}
+                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={shownMediaStyle} bind:duration getDuration loadFullImage={fullImage} />
+                                    <!-- loadFullImage={!!(bg.path || bg.id)} -->
+                                {/if}
                             </div>
                         {/key}
                     {/if}
@@ -590,13 +629,27 @@
         position: absolute;
         top: 0;
     }
-    .background.ghost {
-        opacity: 0.4;
+    .background .stillFrame {
+        position: absolute;
+        inset: 0;
+    }
+    .background .stillPicture {
+        position: absolute;
+        top: 0;
+        left: 0;
     }
     .background :global(img) {
         width: 100%;
         height: 100%;
         object-fit: contain;
+    }
+    /* YouTube's picture is 4:3 with black bars, which this cuts off */
+    .background .stillPicture.youtube {
+        object-fit: cover;
+    }
+    .background .stillPicture.website {
+        object-fit: cover;
+        object-position: top;
     }
 
     .label {

@@ -20,6 +20,7 @@
     import Center from "../../system/Center.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { selectClicked } from "../mediaCardActions"
 
     export let active: string
     export let searchValue = ""
@@ -61,6 +62,19 @@
         }
 
         return ""
+    }
+
+    function play(id: string) {
+        if ($outLocked) return
+
+        if (findMatchingOut(id, $outputs)) {
+            clearBackground()
+            return
+        }
+
+        // set as "standalone" type (clear slide & ignore "background" layer)
+        clearSlide(true)
+        setOutput("background", { id, type: "player", muted: false, loop: false, startAt: 0, isStandalone: true })
     }
 
     let iconClicked: NodeJS.Timeout | null = null
@@ -134,19 +148,12 @@
             label={video.name || ""}
             renameId="player_{video.rid}"
             title={video.id || ""}
-            showPlayOnHover
+            play={() => play(video.rid)}
+            besideAdd={$canAddToService}
+            playInset={9}
             on:click={(e) => {
-                if ($outLocked || e.ctrlKey || e.metaKey || iconClicked) return
-                if (e.target?.closest?.(".edit")) return
-
-                if (findMatchingOut(video.rid, $outputs)) {
-                    clearBackground()
-                    return
-                }
-
-                // set as "standalone" type (clear slide & ignore "background" layer)
-                clearSlide(true)
-                setOutput("background", { id: video.rid, type: "player", muted: false, loop: false, startAt: 0, isStandalone: true })
+                if (iconClicked || e.target?.closest?.(".edit")) return
+                selectClicked(e, "player", video.rid)
             }}
             on:dblclick={() => {
                 if (iconClicked) return

@@ -10,6 +10,8 @@
     export let transitionEnabled = false
     export let transitioningBetween = false
     export let isClearing = false
+    /** The item is edited while it is shown: it changes where it is, without a transition. */
+    export let isEditing = false
     // outgoing items hold for auto size delay while incoming content calculates font size
     export let incomingNeedsAutoSize = true
     export let preview = false
@@ -17,6 +19,8 @@
     export let currentSlide: any = {}
     export let outSlide: any = {}
     export let lines: any[] = []
+
+    const AT_ONCE: Transition = { type: "none", duration: 0, easing: "", delay: 0 }
 
     let currentlyTransitioning: { [key: string]: any } = {}
 
@@ -56,6 +60,13 @@
                     lastState.item = clone(item)
                     if (currentOut[lastStateId]) currentOut[lastStateId].item = clone(item)
                 }
+                return
+            }
+
+            if (isEditing) {
+                const changes = { item: clone(item), lines: clone(lines), outSlide: clone(outSlide), currentSlide: clone(currentSlide) }
+                Object.assign(lastState, changes)
+                if (currentOut[lastStateId]) currentOut[lastStateId] = { ...currentOut[lastStateId], ...changes }
                 return
             }
         }
@@ -119,6 +130,8 @@
         if (inDelay && (inTransition.type === "none" || inTransition?.duration === 0)) inTransition = { ...inTransition, type: "fade", duration: 1 }
         if (outDelay && (outTransition.type === "none" || outTransition?.duration === 0)) outTransition = { ...outTransition, type: "fade", duration: 1 }
 
+        if (isEditing) inTransition = AT_ONCE
+
         // console.log(inTransition, outTransition)
 
         // SET
@@ -158,7 +171,7 @@
 </script>
 
 {#each Object.entries(currentOut) as [id, transitioning] (id)}
-    {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
+    {@const outTransition = !transitionEnabled ? null : isEditing ? AT_ONCE : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
     <OutputTransition
         inTransition={transitionEnabled ? transitioning.inTransition : null}
         {outTransition}

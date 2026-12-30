@@ -29,6 +29,8 @@
 
     let layered: boolean | null = null
     $: if (layered === null && type) layered = layerable && type === "video" && typeof path === "string" && !!path && !path.startsWith("http")
+    // the shared window can't draw a style, so a video that gets one goes on here
+    $: if (layered && (mediaStyle.backgroundStyle || mediaStyle.box)) layered = false
 
     let currentSyncPath = ""
     $: if (typeof path === "string") {

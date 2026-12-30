@@ -3,6 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
+    import { isPlayKeyHeld } from "../../../utils/shortcutsHelper"
     import { runAction } from "../../actions/actions"
     import AudioMeter from "../../drawer/audio/AudioMeter.svelte"
     import { getSlideText } from "../../edit/scripts/textStyle"
@@ -17,7 +18,8 @@
     import Button from "../../inputs/Button.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import LiveButtons from "../../present/LiveButtons.svelte"
-    import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
+    import { liveDropSubtitle } from "../../present/liveBackground"
+    import { startLiveState } from "../../present/liveState"
     import OnScreenBar from "../../present/OnScreenBar.svelte"
     import OnScreenItems from "../../present/OnScreenItems.svelte"
     import { presentScreen } from "../../present/presentScreen"
@@ -28,6 +30,7 @@
     import Overlay from "../tools/Overlay.svelte"
     import Show from "../tools/Show.svelte"
     import TimerControls from "../tools/TimerControls.svelte"
+    import DropArea from "../../system/DropArea.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import { getMaxPictureHeight } from "../../present/pictureSize"
@@ -55,6 +58,8 @@
             ctrlShortcut()
         }
 
+        if (isPlayKeyHeld(e, $activePopup)) return
+
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
         if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return
 
@@ -68,8 +73,8 @@
             return
         }
 
-        // group shortcuts
-        if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
+        // group shortcuts (the open song can not be seen on the Bible page)
+        if ($activePage !== "bible" && (outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
             let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
@@ -263,19 +268,22 @@
 
     startLiveState()
 
-    $: isPresenting = $activePage === "show" && !$focusMode
+    $: isPresentPage = $activePage === "show" || $activePage === "bible"
+    $: isPresenting = isPresentPage && !$focusMode
 
     // a large picture of the main screen, when there is room for it
     export let panelHeight = 0
     /** The words or slides are beside the outputs, and not below them. */
     export let isColumn = false
     export let canSwitchLayout = false
-    $: mainHeight = isPresenting ? (isColumn ? panelHeight : getMaxPictureHeight(panelHeight)) : 0
+    // on the Bible page the picture is always above the buttons, so Back, Next and Clear stay in one row
+    const SMALL_PICTURE = 120
+    $: pictureHeight = $activePage === "bible" ? Math.max(SMALL_PICTURE, getMaxPictureHeight(panelHeight)) : getMaxPictureHeight(panelHeight)
+    $: mainHeight = isPresenting ? (isColumn ? panelHeight : pictureHeight) : 0
     $: isLarge = mainHeight > 0
-    $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
-    $: showClearButtons = $activePage === "show" && (!isPresenting || showMore)
+    $: showClearButtons = isPresentPage && (!isPresenting || showMore)
 
     // sound, timers and videos can be paused and moved, everything else is only taken off by its name
     $: bgOut = currentBgOutput?.out?.background
@@ -297,7 +305,10 @@
             <div class="top">
                 <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
+                <!-- off and not removed on other pages, so the pictures are not drawn again -->
+                <DropArea id="background_live" title="present.drop_background" subtitle={$liveDropSubtitle} disabled={!isPresentPage} file>
+                    <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
+                </DropArea>
                 <div class="preview-meter">
                     <AudioMeter channelId="main" preview />
                 </div>
@@ -316,17 +327,8 @@
         {/if}
     </div>
 
-    {#if isPresenting && isEdited}
-        <div class="update">
-            <p><T id="present.screen_is_older" /></p>
-            <MaterialButton variant="contained" style="padding: 6px 12px;flex-shrink: 0;" title="present.update_screen_tip [Ctrl+R]" disabled={$outLocked} on:click={updateScreen}>
-                <T id="present.update_screen" />
-            </MaterialButton>
-        </div>
-    {/if}
-
     {#if enablePreview && (!isPresenting || showMore)}
-        <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && $activePage !== "show" && $activePage !== "settings"} class:light class:isOptimized>
+        <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && !isPresentPage && $activePage !== "settings"} class:light class:isOptimized>
             <ShowActions {currentOutput} {ref} {linesIndex} {maxLines} />
         </div>
     {/if}
@@ -375,7 +377,7 @@
         </div>
     {/if}
 
-    {#if $activePage === "show"}
+    {#if isPresentPage}
         <IcecastStatus />
         <SpotifyController />
     {/if}
@@ -401,7 +403,8 @@
 
     .main.combined.isColumn {
         flex: 0 0 44%;
-        min-width: 0;
+        /* room for "On screen now" beside its buttons in a small window */
+        min-width: 230px;
         max-height: none;
         border-inline-start: 1px solid var(--primary-lighter);
     }
@@ -442,19 +445,6 @@
         bottom: 0;
         z-index: 11;
         background-color: var(--primary-darker);
-    }
-
-    .update {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-
-        padding: 0 10px 10px;
-        font-size: 0.9em;
-    }
-    .update p {
-        white-space: normal;
     }
 
     .top {

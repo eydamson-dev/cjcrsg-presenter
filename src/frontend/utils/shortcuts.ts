@@ -6,14 +6,16 @@ import type { TopViews } from "../../types/Tabs"
 import { clearAudio } from "../audio/audioFading"
 import { AudioPlayer } from "../audio/audioPlayer"
 import { menuClick } from "../components/context/menuClick"
+import { addVersesToService } from "../components/bible/openBible"
 import { createScriptureShow } from "../components/drawer/bible/scripture"
 import { addItem } from "../components/edit/scripts/itemHelpers"
 import { keysToID, sortByName } from "../components/helpers/array"
 import { copy, cut, deleteAction, duplicate, paste, selectAll } from "../components/helpers/clipboard"
 import { history, redo, undo } from "../components/helpers/history"
 import { getExtension, getMedia, getMediaLayerType, getMediaStyle, getMediaType } from "../components/helpers/media"
-import { getFirstActiveOutput, refreshOut, setOutput, startFolderTimer, toggleOutputs } from "../components/helpers/output"
+import { getFirstActiveOutput, refreshOut, setOutput, startFolderTimer } from "../components/helpers/output"
 import { OutputHelper } from "../components/helpers/OutputHelper"
+import { pressOutputButton } from "../components/main/outputButton"
 import { VideoPlayer } from "../components/media/video/videoPlayer"
 import { clearAll, clearBackground, clearSlide } from "../components/output/clear"
 import { getRecentlyUsedProjects, openProject } from "../components/show/project"
@@ -33,7 +35,7 @@ import { send } from "./request"
 import { save } from "./save"
 import { isTypingTarget } from "./shortcutsHelper"
 
-const menus: TopViews[] = ["show", "stage", "draw", "settings"]
+const menus: TopViews[] = ["show", "bible", "stage", "draw", "settings"]
 
 const ctrlKeys = {
     a: () => selectAll(),
@@ -46,14 +48,15 @@ const ctrlKeys = {
     e: () => activePopup.set("export"),
     i: (e: KeyboardEvent) => (e.altKey ? importFromClipboard() : activePopup.set("import")),
     n: () => createNew(),
-    h: () => (get(activeDrawerTab) === "scripture" ? "" : activePopup.set("history")),
+    // the Bible has its own history
+    h: () => (get(activeDrawerTab) === "scripture" || get(activePage) === "bible" ? "" : activePopup.set("history")),
     m: () =>
         audioChannelsData.update((a) => {
             const main = a.main || {}
             a.main = { ...main, isMuted: !main.isMuted }
             return a
         }),
-    o: () => toggleOutputs(),
+    o: (e: KeyboardEvent) => (e.repeat ? null : pressOutputButton()),
     s: () => save(),
     t: () => togglePanels(),
     y: () => redo(),
@@ -139,7 +142,8 @@ const keys = {
     Delete: () => (get(contextActive) ? null : deleteAction(get(selected), "remove")),
     Backspace: () => keys.Delete(),
     // give time so it don't clear slide
-    F2: () => (get(focusMode) ? null : setTimeout(() => menuClick("rename", true, null, null, null, get(selected)))),
+    // on a YouTube card F2 only clears the words, its menu renames it
+    F2: () => (get(focusMode) || get(selected).id === "player" ? null : setTimeout(() => menuClick("rename", true, null, null, null, get(selected)))),
     // default menu "togglefullscreen" role not working in production on Windows/Linux
     F11: () => (get(os).platform !== "darwin" ? sendMain(Main.FULLSCREEN) : null)
 }
@@ -367,7 +371,9 @@ export const previewShortcuts = {
     F2: (e?: any) => {
         if (e?.repeat) return false
         // return if "rename" is selected
-        if (get(outLocked) || (get(selected).id && get(selected).id !== "scripture" && !get(focusMode))) return false
+        // a click on something in the Media tab selects it, and F2 has to clear the slide after that too
+        const canRename = !["scripture", "media", "player", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color", null].includes(get(selected).id)
+        if (get(outLocked) || (canRename && !get(focusMode))) return false
         if (presentationControllersKeysDisabled()) return false
 
         const now = Date.now()
@@ -468,7 +474,8 @@ export function closeContextMenu() {
 function createNew() {
     const selectId = get(selected)?.id || get(focusedArea)
 
-    if (get(activePage) === "show" && get(activeDrawerTab) === "scripture") createScriptureShow()
+    if (get(activePage) === "bible") addVersesToService()
+    else if (get(activePage) === "show" && get(activeDrawerTab) === "scripture") createScriptureShow()
     else if (selectId === "slide")
         history({ id: "SLIDES" }) // show
     else if (selectId === "show")
@@ -532,7 +539,8 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         const mediaStyle = getMediaStyle(mediaData, outputStyle)
 
         const videoType = getMediaLayerType(item.id, mediaStyle)
-        const projectItem = item.index !== undefined ? get(projects)[get(activeProject) || ""]?.shows?.[item.index] : null
+        // a file that is not in a service has these itself
+        const projectItem = item.index !== undefined ? get(projects)[get(activeProject) || ""]?.shows?.[item.index] : (item as { loop?: boolean; muted?: boolean })
         const shouldLoop = typeof projectItem?.loop === "boolean" ? projectItem.loop : videoType === "background" ? true : false
         const shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
 

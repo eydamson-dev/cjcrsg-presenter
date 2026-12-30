@@ -21,13 +21,21 @@ Add a line here when a change people can see is merged.
 ## Edit and present on one screen
 
 - The middle is for editing and the right side is for showing. ([#3])
-- Editing never changes what the church sees. A changed slide waits until you press "Update screen". ([#3], [#4])
+- A change shows on the screen at once when what you edit is on it, typed words too. Opening or selecting something never
+  changes the screen. While the outputs are locked, changes wait. ([#3], [#4], [#19])
 - "On screen now" shows a live picture of each output, with Back, Next and Clear always in view. ([#4])
 - When more than one thing is on the screen, each is listed by name and can be taken off alone. ([#4])
 - Pictures, videos, websites, overlays and cameras have one clear "Show on screen" button. ([#4])
-- Two layouts, switched with one button. The second gives the words or slides their own column. ([#4])
+- Two layouts, switched with one button, on every item and on the Bible page. The second gives the words, slides or verses
+  their own column. ([#4], [#19])
 
 ![A song on the screen](features/song.png)
+
+## The screen for the church
+
+- With two monitors the output goes to the one without the app, and is on when the app opens. ([#19])
+- One click on the button at the top turns the output on or off. It is red while on. ([#19])
+- Right-click the button to choose a monitor from pictures of them, or to stop it turning on by itself. ([#19])
 
 ## Songs
 
@@ -46,13 +54,54 @@ Add a line here when a change people can see is merged.
 
 ## Presentations and slides
 
-- Add text, pictures, timers and backgrounds with one press. ([#3])
+- Add text, pictures, timers and other things with one press. ([#3], [#19])
 - Picking a slide to edit never puts it on the screen. ([#3])
 - Font, size, color, alignment and letter case are together above the slide. Text colors come with suggestions that are easy to
   read on the background. ([#3])
-- Auto size, spacing, lines, lists, outline, shadow and more are in the same place, for songs and scripture too. ([#7])
+- Spacing, lines, lists, outline, shadow and more are in the same place, for songs and scripture too. ([#7])
+- Auto size is three buttons: None, Shrink and Grow. ([#19])
+- Capital and small letters show in the editor as they do on the screen. ([#19])
+- A slider makes the small slides bigger or smaller. ([#19])
 
 ![A presentation](features/presentation.png)
+
+## Tools for what is selected
+
+- Songs have the tabs Text, Background and Common. Presentations have the selected item, Slide, Background and Common. All
+  controls are in view, with labels. ([#19])
+- Pictures, videos and timers have their own tools, such as the start and end of a video. ([#19])
+- Select several items to line them up. ([#19])
+
+## Templates
+
+- One template button everywhere, with a small picture of the template and a pencil to edit it. ([#19])
+- One window to choose a template, with folders and a search. ([#19])
+- Drag a template onto a song, one slide or the verses. ([#19])
+
+## Backgrounds
+
+- Drag a picture, video or color from the Media tab onto a song, and the whole song has it. Right-click does the same. ([#19])
+- YouTube, websites, online pictures, cameras and screens work too, with a right-click. ([#19])
+- In a presentation, pick slides with Ctrl or Shift and click, or choose all slides. ([#19])
+- Drop a picture on the verses of the Bible page, and it shows behind the scripture at once. ([#19])
+- One choice gives all scripture the same background: new ones and those in the open service. ([#19])
+- A click in the Media tab only selects. The play button shows it on the screen. ([#19])
+
+## Bible
+
+- The Bible has a page of its own at the top, with whole verses to read. ([#20])
+- Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
+- Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
+- Next and Back go on to the verse after or before, also into the next chapter. ([#20])
+
+![The Bible page](features/bible.png)
+
+- Ask an AI in your own words, like "the short man who climbed a tree". The verses come from your own Bible. ([#21])
+- Paste sermon notes and get all their verses at once, or ask for verses that fit the songs of the service. ([#21])
+- Connect your own AI: Claude, ChatGPT, Gemini, OpenCode, Ollama or another one. The key stays on this computer. ([#21])
+
+![The AI chat beside the Bible](features/bible-ai.png)
 
 ## Search
 
@@ -95,3 +144,6 @@ cameras, templates, imports from other programs, and cloud services.
 [#12]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/12
 [#14]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/14
 [#15]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/15
+[#19]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/19
+[#20]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/20
+[#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21

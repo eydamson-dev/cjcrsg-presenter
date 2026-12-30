@@ -10,7 +10,7 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { addVideoMarker, enableSubtitle, encodeFilePath, getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
-    import { getActiveOutputs, getFirstActiveOutput, setOutput } from "../helpers/output"
+    import { getActiveOutputs, getFirstActiveOutput, getResolution, setOutput } from "../helpers/output"
     import { joinTime, secondsToTime } from "../helpers/time"
     import FloatingBadge from "../input/FloatingBadge.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -23,11 +23,15 @@
     import VideoSlider from "../output/VideoSlider.svelte"
     import { clearSlide } from "../output/clear"
     import MediaControls from "../output/tools/MediaControls.svelte"
+    import FileBox from "../present/FileBox.svelte"
+    import { previewVideo } from "../present/fileTools"
     import Player from "../system/Player.svelte"
     import { formatVTT, SRTtoVTT } from "./media/subtitles"
 
     export let mediaPath: string
     export let show
+    /** its tools are above it: it waits for "Play", and a click does not put it on the screen */
+    export let hasTools = false
 
     $: showId = show?.id
     $: type = show?.type
@@ -59,7 +63,7 @@
 
         if (!path || type !== "video") return
 
-        videoData = { paused: false, muted: true, duration: 0, loop: false, softLoop: 0 }
+        videoData = { paused: hasTools, muted: true, duration: 0, loop: false, softLoop: 0 }
 
         let firstLoad = true
         let lastSyncedTime: number | null = null
@@ -91,7 +95,7 @@
 
     let videoTime = 0
     let videoData = { paused: false, muted: true, duration: 0, loop: false, softLoop: 0 }
-    $: if (showId) videoData.paused = false
+    $: if (showId) videoData.paused = hasTools
     $: if (!videoData) videoData = { paused: false, muted: true, duration: 0, loop: false, softLoop: 0 }
 
     let prevId: string | undefined = undefined
@@ -107,6 +111,7 @@
     // background output
     $: outputId = $playingVideos.find((a) => a.path === mediaPath)?.linkedOutputIds?.[0] || getFirstActiveOutput()?.id || ""
     $: currentOutput = outputId ? $outputs[outputId] || null : null
+    $: resolution = getResolution(null, { $outputs, $styles }, false, outputId)
 
     // outBackground.subscribe(backgroundChanged)
     $: background = currentOutput?.out?.background || {}
@@ -142,6 +147,7 @@
 
     function onLoad() {
         hasLoaded = true
+        if (subtitle && video && hasTools) enableSubtitle(video, subtitle)
         if (videoData.paused) return
 
         if ($focusMode) {
@@ -180,13 +186,36 @@
         }
     }
 
+    // PLAY IN THE PREVIEW
+
+    function togglePreview() {
+        autoPause = false
+        const end = mediaStyle.toTime || videoData.duration
+        if (videoData.paused && (videoTime < (mediaStyle.fromTime || 0) || (end && videoTime >= end - 0.2))) videoTime = mediaStyle.fromTime || 0
+        videoData.paused = !videoData.paused
+    }
+    $: if (hasTools) previewVideo.set(playingInOutput ? null : { isPlaying: !videoData.paused, toggle: togglePreview })
+    onDestroy(() => hasTools && previewVideo.set(null))
+
+    // it stops or starts over at the chosen end
+    $: if (hasTools && !playingInOutput && !videoData.paused && mediaStyle.toTime && videoTime >= mediaStyle.toTime) previewEnded()
+    function previewEnded() {
+        if (!hasTools || playingInOutput) return
+        if (shouldLoop) {
+            videoTime = mediaStyle.fromTime || 0
+            video?.play()
+        } else videoData.paused = true
+    }
+
     let shouldLoop = false
     let shouldBeMuted = false
     $: videoType = getMediaLayerType(mediaPath, mediaStyle)
     $: projectItem = $projects[$activeProject || ""]?.shows?.[show?.index]
     $: if (mediaPath) {
-        shouldLoop = typeof projectItem?.loop === "boolean" ? projectItem.loop : videoType === "background" ? true : false
-        shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
+        // a file that is not in a service has these itself
+        const settings: { loop?: boolean; muted?: boolean } | undefined = projectItem || show
+        shouldLoop = settings?.loop ?? videoType === "background"
+        shouldBeMuted = settings?.muted ?? videoType === "background"
     }
 
     // layer type
@@ -378,33 +407,35 @@
         {/if}
 
         <!-- TODO: info about: CTRL click to play at current pos -->
-        <HoverButton hide={playingInOutput} icon="play" size={10} on:click={(e) => playVideo(e.ctrlKey || e.metaKey ? videoTime : 0)}>
+        <HoverButton hide={playingInOutput || hasTools} icon="play" size={10} on:click={(e) => !hasTools && playVideo(e.ctrlKey || e.metaKey ? videoTime : 0)}>
             {#if type === "player"}
                 <Player id={showId} {outputId} preview bind:videoData bind:videoTime />
             {:else if mediaPath}
-                <!-- TODO: use Video.svelte element instead -->
-                <!-- TODO: on:error={videoError} - ERR_FILE_NOT_FOUND -->
-                {#if mediaStyle.fit === "blur"}
-                    <video style={mediaStyleBlurString} src={encodeFilePath(mediaPath)} bind:this={blurVideo} bind:paused={blurPausedState} loop={videoData.loop} muted />
-                {/if}
-                {@const mainVol = $audioChannelsData.main?.volume ?? 1}
-                <video style={mediaStyleString} src={encodeFilePath(mediaPath)} on:loadedmetadata={onLoad} on:playing={onPlay} bind:this={video} bind:currentTime={videoTime} bind:paused={videoData.paused} bind:duration={videoData.duration} bind:muted={videoData.muted} volume={Math.min(1, Math.max(0, mainVol))} loop={videoData.loop}>
-                    <track kind="captions" src="" label="No captions available" />
-                    {#each tracks as track}
-                        <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />
-                    {/each}
-                </video>
+                <FileBox path={mediaPath} {mediaStyle} box={(hasTools && isStandalone && mediaStyle.box) || ""} resolution={hasTools ? resolution : null}>
+                    <!-- TODO: use Video.svelte element instead -->
+                    <!-- TODO: on:error={videoError} - ERR_FILE_NOT_FOUND -->
+                    {#if mediaStyle.fit === "blur"}
+                        <video style={mediaStyleBlurString} src={encodeFilePath(mediaPath)} bind:this={blurVideo} bind:paused={blurPausedState} loop={videoData.loop} muted />
+                    {/if}
+                    {@const mainVol = $audioChannelsData.main?.volume ?? 1}
+                    <video style={mediaStyleString} src={encodeFilePath(mediaPath)} on:loadedmetadata={onLoad} on:playing={onPlay} on:ended={previewEnded} bind:this={video} bind:currentTime={videoTime} bind:paused={videoData.paused} bind:duration={videoData.duration} bind:muted={videoData.muted} volume={Math.min(1, Math.max(0, mainVol))} loop={videoData.loop}>
+                        <track kind="captions" src="" label="No captions available" />
+                        {#each tracks as track}
+                            <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />
+                        {/each}
+                    </video>
 
-                {#if softLoopValue > 0 && videoData.loop}
-                    <video style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(mediaPath)} muted loop={videoData.loop} />
-                {/if}
+                    {#if softLoopValue > 0 && videoData.loop}
+                        <video style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(mediaPath)} muted loop={videoData.loop} />
+                    {/if}
+                </FileBox>
             {/if}
         </HoverButton>
     </div>
 {/key}
 
 {#if !$focusMode}
-    {#if !playingInOutput && !manageSubtitles && !timeMarkersEnabled}
+    {#if !hasTools && !playingInOutput && !manageSubtitles && !timeMarkersEnabled}
         <FloatingInputs side="left">
             <MaterialButton title={"media._loop" + (shouldLoop ? ": settings.enabled" : "")} on:click={toggleLoop}>
                 <Icon id="loop" size={1.2} white={!shouldLoop} />
@@ -458,9 +489,9 @@
                             style="font-weight: normal;"
                             class="context #video_marker"
                             on:click={() => {
-                                if (!edit) {
-                                    playVideo(marker.time || 0)
-                                }
+                                if (edit) return
+                                if (hasTools && !playingInOutput) videoTime = marker.time || 0
+                                else playVideo(marker.time || 0)
                             }}
                         >
                             <p style="display: flex;align-items: center;">

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher, onDestroy } from "svelte"
+    import { createEventDispatcher, getContext, onDestroy } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import { type CameraData, CameraBinding, cameraManager } from "../../../media/cameraManager"
     import { media, os, outputs, special } from "../../../stores"
@@ -8,9 +8,11 @@
     import { getCropState } from "../../helpers/cropping"
     import { getMediaStyle } from "../../helpers/media"
     import { findMatchingOut } from "../../helpers/output"
+    import { editMedia } from "../../present/heldEdits"
     import Button from "../../inputs/Button.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
+    import { MEDIA_TAB, selectClicked } from "../mediaCardActions"
 
     export let cam: CameraData
     export let item = false
@@ -72,10 +74,14 @@
     })
 
     let dispatch = createEventDispatcher()
+    const inMediaTab: boolean = !!getContext(MEDIA_TAB)
     function click(e) {
         if (iconClicked) return
-        dispatch("click", e)
+        if (inMediaTab) selectClicked(e, "camera", { id: cam.id, type: "camera", name: cam.name, cameraGroup: cam.group })
+        else dispatch("click", e)
     }
+    // the same as a click in a picker
+    const play = () => dispatch("click", new MouseEvent("click"))
 
     // ICON
 
@@ -86,21 +92,8 @@
     function removeStyle(key: string) {
         iconClicked = setTimeout(() => (iconClicked = null), 50)
 
-        media.update((a) => {
-            if (!a[cam.id]) return a
-
-            if (key === "filters") {
-                delete a[cam.id].fit
-                delete a[cam.id].flipped
-                delete a[cam.id].flippedY
-                delete a[cam.id].filter
-                delete a[cam.id].cropping
-            } else {
-                delete a[cam.id][key]
-            }
-
-            return a
-        })
+        const keys = key === "filters" ? ["fit", "flipped", "flippedY", "filter", "cropping"] : [key]
+        editMedia(cam.id, (file) => keys.forEach((id) => delete file[id]))
     }
 
     let startupCameras: string[] = []
@@ -148,7 +141,8 @@
         label={cam.name}
         icon="camera"
         white={!cam.id.includes("cam")}
-        {showPlayOnHover}
+        showPlayOnHover={showPlayOnHover && !inMediaTab}
+        play={inMediaTab ? play : null}
     >
         <SelectElem id="camera" data={{ id: cam.id, type: "camera", name: cam.name, cameraGroup: cam.group }} draggable>
             <!-- icons -->

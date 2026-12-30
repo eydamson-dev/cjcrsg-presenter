@@ -8,9 +8,12 @@ import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { AudioPlaylist } from "../../audio/audioPlaylist"
 import { dbToGain } from "../../audio/dBUtils"
-import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, sortedShowsList, special, sttTempDisabled, styles, timers, variables } from "../../stores"
+import { activeEdit, activePage, activeProject, activeShow, activeTimers, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, sortedShowsList, special, sttTempDisabled, styles, timers, variables } from "../../stores"
 import { newToast } from "../../utils/common"
 import { send } from "../../utils/request"
+import { openBiblePage } from "../bible/openBible"
+import { showVerses } from "../bible/showVerses"
+import { fromReference } from "../bible/verseList"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
 import { isOutputRecording, startOutputRecording, stopMediaRecorder, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
@@ -28,6 +31,7 @@ import { playNextGroup, selectProjectShow, updateOut } from "../helpers/showActi
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { changeHeldTimer } from "../present/heldEdits"
 import { isEditingSlides } from "../present/presentScreen"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
@@ -419,6 +423,7 @@ export function editTimer(data: API_edit_timer) {
 
         return a
     })
+    changeHeldTimer(data.id, { [data.key]: data.value })
 }
 
 /// FUNCTIONS
@@ -746,11 +751,17 @@ export async function startScripture(data: API_scripture) {
         ref = { book: resolved.book, chapter: resolved.chapter, verses: [resolved.verses] }
     }
 
-    if (get(activePage) !== "edit") activePage.set("show")
     if (data.id) setDrawerTabData("scripture", data.id) // use active if no ID
-    activeDrawerTab.set("scripture")
 
-    openScripture.set({ ...ref, play: data.play !== false })
+    const verses = (ref.verses[0] || []).filter((a) => a !== "")
+    const reference = { book: ref.book, chapters: [ref.chapter], verses: [verses.length ? verses : [1]] }
+
+    const page = get(activePage)
+    openBiblePage({ reference })
+    // not out of the editor
+    if (page === "edit") activePage.set(page)
+
+    if (data.play !== false) await showVerses(fromReference(reference))
 }
 
 // MEDIA
