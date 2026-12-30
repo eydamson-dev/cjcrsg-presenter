@@ -44,11 +44,10 @@
             <span class="name">{name}</span>
             <i />
         </button>
-        {#if template && canEdit}
-            <button type="button" class="pencil" data-title={translateText("titlebar.edit", $dictionary)} aria-label={translateText("titlebar.edit", $dictionary)} on:mousedown|preventDefault on:click={() => dispatch("edit")}>
-                <Icon id="edit" size={0.9} />
-            </button>
-        {/if}
+        <!-- it keeps its place without a template: the tools beside it never move under the mouse -->
+        <button type="button" class="pencil" disabled={!template || !canEdit} data-title={translateText("titlebar.edit", $dictionary)} aria-label={translateText("titlebar.edit", $dictionary)} on:mousedown|preventDefault on:click={() => dispatch("edit")}>
+            <Icon id="edit" size={0.9} />
+        </button>
     </div>
 </div>
 
@@ -90,12 +89,19 @@
         cursor: pointer;
     }
     .choose:hover:not(:disabled),
-    .pencil:hover {
+    .pencil:hover:not(:disabled) {
         background-color: var(--hover);
     }
     .choose:disabled {
         opacity: 0.5;
         cursor: default;
+    }
+
+    .pencil:disabled {
+        cursor: default;
+    }
+    .pencil:disabled :global(svg) {
+        opacity: 0.3;
     }
 
     .choose {
