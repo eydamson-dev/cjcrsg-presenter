@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ history: vi.fn(), loadAll: vi.fn(), download: vi.fn(), access: {} as { [key: string]: string }, outputs: [] as any[], current: "scripture" }))
+const mocks = vi.hoisted(() => ({ history: vi.fn(), loadAll: vi.fn(), download: vi.fn(), toast: vi.fn(), access: {} as { [key: string]: string }, outputs: [] as any[], current: "scripture" }))
 vi.mock("../../stores", () => Object.fromEntries(["activeProject", "activeShow", "editingProjectTemplate", "projects", "projectTemplates", "scriptureSettings", "showsCache", "styles", "templates"].map((id) => [id, writable({})])))
 vi.mock("../helpers/history", () => ({ history: mocks.history }))
 vi.mock("../helpers/array", () => ({ clone: (a: any) => (a === undefined ? a : structuredClone(a)) }))
@@ -9,7 +9,7 @@ vi.mock("../helpers/media", () => ({ downloadOnlineMedia: mocks.download }))
 vi.mock("../helpers/output", () => ({ getAllNormalOutputs: () => mocks.outputs }))
 vi.mock("../drawer/bible/scripture", () => ({ getScriptureTemplateId: () => mocks.current }))
 vi.mock("../library/moveItems", () => ({ loadAll: mocks.loadAll }))
-vi.mock("../../utils/common", () => ({ wait: () => Promise.resolve() }))
+vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => Promise.resolve() }))
 vi.mock("../../utils/profile", () => ({ getAccess: () => mocks.access }))
 
 import * as stores from "../../stores"
@@ -52,6 +52,73 @@ describe("background for all scripture", () => {
         mocks.access.global = "read"
         expect(await setScriptureBackground(PICTURE)).toBe(false)
         expect(mocks.history).not.toHaveBeenCalled()
+        expect(mocks.toast).not.toHaveBeenCalled()
+    })
+    it("leaves the template of the songs, however it is used for scripture", async () => {
+        mocks.current = "songs"
+        scriptureSettings.set({ template: "custom" })
+        styles.set({ s: { template: "songs" }, t: { template: "custom" } })
+        mocks.outputs = [{ style: "s" }, { style: "t" }]
+        expect(await setScriptureBackground(PICTURE)).toBe(true)
+        expect(changes().templates).toEqual({})
+        expect(Object.keys(changes().shows).sort()).toEqual(["john", "open"])
+        expect(mocks.toast).toHaveBeenCalledWith("toast.background_only_service")
+        mocks.current = "scripture"
+    })
+    it("says why, without a step to undo, when there is no scripture in the service", async () => {
+        mocks.current = "songs"
+        scriptureSettings.set({ template: "songs" })
+        styles.set({ s: { template: "songs" } })
+        showsCache.set({})
+        expect(await setScriptureBackground(PICTURE)).toBe(true)
+        expect(mocks.history).not.toHaveBeenCalled()
+        expect(mocks.toast).toHaveBeenCalledWith("toast.background_only_service")
+        mocks.current = "scripture"
+    })
+})
+
+describe("waiting for an online picture", () => {
+    const online = (name: string) => ({ type: "media", media: { path: `https://a.com/${name}`, type: "image" } }) as const
+    /** The first one is only ready when this is called */
+    function delayFirst() {
+        let finish = () => {}
+        mocks.download.mockImplementation((url: string) => (url.endsWith("first") ? new Promise((resolve) => (finish = () => resolve("/first.png"))) : Promise.resolve("/second.png")))
+        return () => finish()
+    }
+
+    it("keeps the later choice for a template", async () => {
+        const finish = delayFirst()
+        const first = setTemplateBackground("custom", online("first"))
+        expect(await setTemplateBackground("custom", online("second"))).toBe(true)
+        finish()
+        expect(await first).toBe(true)
+        expect(mocks.history).toHaveBeenCalledTimes(1)
+        expect(changes().templates.custom).toEqual({ backgroundPath: "/second.png" })
+    })
+    it("keeps the later choice for all scripture", async () => {
+        const finish = delayFirst()
+        const first = setScriptureBackground(online("first"))
+        await setScriptureBackground(online("second"))
+        finish()
+        expect(await first).toBe(true)
+        expect(mocks.history).toHaveBeenCalledTimes(1)
+        expect(changes().templates.scripture.backgroundPath).toBe("/second.png")
+    })
+    it("counts each template by itself", async () => {
+        const finish = delayFirst()
+        const first = setTemplateBackground("custom", online("first"))
+        await setTemplateBackground("forced", online("second"))
+        finish()
+        await first
+        expect(mocks.history).toHaveBeenCalledTimes(2)
+    })
+    it("changes scripture that was added meanwhile", async () => {
+        const finish = delayFirst()
+        const first = setScriptureBackground(online("first"))
+        projects.set({ p: { shows: [{ id: "john" }, { id: "older" }] } })
+        finish()
+        await first
+        expect(Object.keys(changes().shows).sort()).toEqual(["john", "older", "open"])
     })
 })
 
@@ -59,16 +126,17 @@ describe("background for a template", () => {
     it("saves an online picture first", async () => {
         mocks.download.mockResolvedValueOnce("https://a.com/1").mockResolvedValueOnce("/saved.png")
         expect(await setTemplateBackground("custom", { type: "media", media: { path: "https://a.com/1", type: "image" } })).toBe(true)
-        expect(changes()).toEqual({ key: "settings", data: { backgroundPath: "/saved.png" } })
+        expect(changes()).toEqual({ templates: { custom: { backgroundPath: "/saved.png" } }, shows: {} })
     })
     it("uses the address without internet", async () => {
         vi.stubGlobal("navigator", { onLine: false })
         mocks.download.mockImplementation(async (url: string) => url)
         await setTemplateBackground("custom", { type: "media", media: { path: "https://a.com/1", type: "image" } })
-        expect(changes().data).toEqual({ backgroundPath: "https://a.com/1" })
+        expect(changes().templates.custom).toEqual({ backgroundPath: "https://a.com/1" })
     })
     it("is one step to undo each time", async () => {
         await setTemplateBackground("custom", PICTURE)
+        expect(mocks.history.mock.calls[0][0]).toMatchObject({ id: "BACKGROUNDS", location: { page: "none" } })
         expect(mocks.history.mock.calls[0][0].location.override).toBe(undefined)
     })
     it("does nothing without a template", async () => {

@@ -804,37 +804,41 @@ function handleTemplate(obj, data, initializing) {
                 }
             }
 
-            if (!slideTemplate?.items?.length) return
-            const newTemplate = data.previousData.template !== data.id
-            if (shiftItems && !slide.settings?.template && !newTemplate) slide.items = [...slide.items.slice(1), slide.items[0]].filter((a) => a)
-            if (!shiftItems && newTemplate && !slide.settings?.template && slideTemplate.items?.length > 1) {
-                const previousTemplateItems = get(templates)[data.previousData.template]?.items || []
-                const newTemplateItems = slideTemplate.items || []
-                slide.items = clone(rearrangeContent(slide.items, previousTemplateItems, newTemplateItems))
-            }
-
+            if (!slideTemplate) return
             const changeOverflowItems = !!(slide.settings?.template || createItems)
-            const mode = slideTemplate?.settings?.mode
-            let newItems = mergeWithTemplate(slide.items, slideTemplate.items, changeOverflowItems, obj.save !== false, createItems, mode, slide.customDynamicValues)
+            // without any text box the words stay as they are, but the color and background are still used
+            const hasItems = !!slideTemplate.items?.length
+            if (hasItems) {
+                const newTemplate = data.previousData.template !== data.id
+                if (shiftItems && !slide.settings?.template && !newTemplate) slide.items = [...slide.items.slice(1), slide.items[0]].filter((a) => a)
+                if (!shiftItems && newTemplate && !slide.settings?.template && slideTemplate.items.length > 1) {
+                    const previousTemplateItems = get(templates)[data.previousData.template]?.items || []
+                    const newTemplateItems = slideTemplate.items || []
+                    slide.items = clone(rearrangeContent(slide.items, previousTemplateItems, newTemplateItems))
+                }
 
-            if (changeOverflowItems) {
-                const templateItemCount = getItemsCountByType(slideTemplate.items)
-                const slideItemCount = getItemsCountByType(newItems)
-                newItems = newItems
-                    .reverse()
-                    .filter((a) => {
-                        const type = a.type || "text"
-                        if (templateItemCount[type] - slideItemCount[type] >= 0) return true
-                        if (type !== "text" && !a.fromTemplate) return true
-                        if (type === "text" && !isEmptyOrSpecial(a)) return true
-                        if (type === "media" && a.src) return true
-                        slideItemCount[type]--
-                        return false
-                    })
-                    .reverse()
+                const mode = slideTemplate.settings?.mode
+                let newItems = mergeWithTemplate(slide.items, slideTemplate.items, changeOverflowItems, obj.save !== false, createItems, mode, slide.customDynamicValues)
+
+                if (changeOverflowItems) {
+                    const templateItemCount = getItemsCountByType(slideTemplate.items)
+                    const slideItemCount = getItemsCountByType(newItems)
+                    newItems = newItems
+                        .reverse()
+                        .filter((a) => {
+                            const type = a.type || "text"
+                            if (templateItemCount[type] - slideItemCount[type] >= 0) return true
+                            if (type !== "text" && !a.fromTemplate) return true
+                            if (type === "text" && !isEmptyOrSpecial(a)) return true
+                            if (type === "media" && a.src) return true
+                            slideItemCount[type]--
+                            return false
+                        })
+                        .reverse()
+                }
+
+                show.slides[id].items = clone(newItems)
             }
-
-            show.slides[id].items = clone(newItems)
             if (!show.slides[id].settings) show.slides[id].settings = {}
             const oldSettings = clone(show.slides[id].settings)
             const keepBackground = songHasOwnBackground || (isOpening && !!oldSettings.ownBackground)
@@ -842,7 +846,9 @@ function handleTemplate(obj, data, initializing) {
 
             const isFirst = templateMode === "global" && id === firstLayoutSlideId
             const firstTemplateForUpdate = isFirst && firstSlideTemplateId && (appliedFirstOverride || slide.settings?.template === firstSlideTemplateId) ? firstSlideTemplateId : undefined
-            show.slides[id] = updateSlideFromTemplate(show.slides[id], slideTemplate, isFirst, changeOverflowItems, firstTemplateForUpdate)
+            // the items of an overlay are not added either
+            const slideUpdate = hasItems ? slideTemplate : { ...slideTemplate, settings: { ...slideTemplate.settings, overlayId: "" } }
+            show.slides[id] = updateSlideFromTemplate(show.slides[id], slideUpdate, isFirst, changeOverflowItems, firstTemplateForUpdate)
             keepOwnColor(show.slides[id], oldSettings, isSong || isOpening)
 
             const slideRefs = ref.filter((a) => a.id === id)

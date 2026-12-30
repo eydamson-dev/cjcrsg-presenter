@@ -1,7 +1,7 @@
 import { get } from "svelte/store"
 import type { Show, TemplateSettings } from "../../../types/Show"
 import { activeProject, activeShow, editingProjectTemplate, projects, projectTemplates, scriptureSettings, showsCache, styles, templates } from "../../stores"
-import { wait } from "../../utils/common"
+import { newToast, wait } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
 import { getScriptureTemplateId } from "../drawer/bible/scripture"
 import { clone } from "../helpers/array"
@@ -15,26 +15,43 @@ import { getBackgroundChanges } from "./setBackground"
 
 type ShowChanges = Pick<Show, "layouts" | "media" | "slides">
 
+const choices = new Map<string, number>()
+
+/** Saving an online picture takes a while, and another one can be chosen meanwhile. The returned function tells if this is still the latest choice. */
+function startChoice(target: string) {
+    const choice = (choices.get(target) || 0) + 1
+    choices.set(target, choice)
+    return () => choices.get(target) === choice
+}
+
 /** Returns false if nothing could be changed. An online picture is saved on this computer first. */
 export async function setTemplateBackground(templateId: string, source: BackgroundSource) {
+    const isLatest = startChoice(`template_${templateId}`)
     const saved = await saveOnlineFile(source)
+    // the later choice wins, so this is not a failure
+    if (!isLatest()) return true
     if (!canChangeTemplate(templateId)) return false
 
     const settings = changeTemplateBackground(clone(get(templates)[templateId].settings), saved)
-    // no "override", as that would make several backgrounds one step to undo
-    history({ id: "UPDATE", newData: { key: "settings", data: settings }, oldData: { id: templateId }, location: { page: "edit", id: "template_settings" } })
+    // one step to undo each time, and it stays on the page that is open
+    history({ id: "BACKGROUNDS", newData: { templates: { [templateId]: settings }, shows: {} }, location: { page: "none" } })
     return true
 }
 
 /** Used by every scripture from now on, and by those in the service that is open. Other services stay as they are. Returns false if nothing could be changed. */
 export async function setScriptureBackground(source: BackgroundSource) {
-    const showIds = getOpenShowIds()
-    const [saved] = await Promise.all([saveOnlineFile(source), loadAll(showIds)])
+    const isLatest = startChoice("scripture")
+    const saved = await saveOnlineFile(source)
+    if (!isLatest()) return true
 
+    // read after the wait, so one that was added meanwhile gets it too
+    const showIds = getOpenShowIds()
+    await loadAll(showIds)
+    if (!isLatest()) return true
+
+    const { templateIds, isOnlyForSongs } = getScriptureTemplates()
     const newTemplates: { [id: string]: TemplateSettings } = {}
-    getScriptureTemplates()
-        .filter(canChangeTemplate)
-        .forEach((id) => (newTemplates[id] = changeTemplateBackground(clone(get(templates)[id].settings), saved)))
+    templateIds.filter(canChangeTemplate).forEach((id) => (newTemplates[id] = changeTemplateBackground(clone(get(templates)[id].settings), saved)))
 
     const newShows: { [id: string]: ShowChanges } = {}
     showIds.forEach((id) => {
@@ -43,9 +60,11 @@ export async function setScriptureBackground(source: BackgroundSource) {
         if (changes) newShows[id] = changes
     })
 
-    if (!Object.keys(newTemplates).length && !Object.keys(newShows).length) return false
-    history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location: { page: "none" } })
-    return true
+    const isChanged = !!Object.keys(newTemplates).length || !!Object.keys(newShows).length
+    if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location: { page: "none" } })
+    if (isOnlyForSongs) newToast("toast.background_only_service")
+    // the message above already says why, when nothing was changed
+    return isChanged || isOnlyForSongs
 }
 
 export function canChangeTemplate(templateId: string) {
@@ -57,13 +76,15 @@ export function canChangeTemplate(templateId: string) {
 const STYLE_KEYS = ["templateScripture", "templateScripture_2", "templateScripture_3", "templateScripture_4"] as const
 
 function getScriptureTemplates() {
+    const outputStyles = getAllNormalOutputs().map((output) => get(styles)[output.style || ""])
     // an output can have its own template for scripture
-    const styleTemplateIds = getAllNormalOutputs().flatMap((output) => {
-        const style = get(styles)[output.style || ""]
-        // it would also be behind the songs, if they are shown with the same template
-        return STYLE_KEYS.map((key) => style?.[key] || "").filter((id) => id && id !== style?.template)
-    })
-    return getUsedScriptureTemplates(get(templates), get(scriptureSettings).template || "scripture", getScriptureTemplateId(), styleTemplateIds)
+    const styleTemplateIds = outputStyles.flatMap((style) => STYLE_KEYS.map((key) => style?.[key] || "").filter(Boolean))
+    const usedIds = getUsedScriptureTemplates(get(templates), get(scriptureSettings).template || "scripture", getScriptureTemplateId(), styleTemplateIds)
+
+    // it would also be behind the songs, if they are shown with the same template
+    const songIds = outputStyles.flatMap((style) => [style?.template || "", get(templates)[style?.template || ""]?.settings?.firstSlideTemplate || ""])
+    const templateIds = usedIds.filter((id) => !songIds.includes(id))
+    return { templateIds, isOnlyForSongs: !templateIds.length && !!usedIds.length }
 }
 
 /** The items of the open service, and the one that is open. */

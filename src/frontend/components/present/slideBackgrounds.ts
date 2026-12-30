@@ -206,21 +206,30 @@ function isSameBackground(a: Media | undefined, b: Media) {
     return !b.videoType || a.videoType === b.videoType
 }
 
+/** The disabled slides at the start, and the first one that is shown. A disabled slide passes nothing on, so they need the same. */
+function getStartLength(places: Place[]) {
+    const shown = places.findIndex(({ data }) => !data.disabled)
+    return shown < 0 ? places.length : shown + 1
+}
+
 /** The background of a whole song is stored on its first slide. It stays there when another part becomes the first one. */
-export function keepSongBackground(oldSlides: SlideData[], newSlides: SlideData[]): SlideData[] {
+export function keepSongBackground(oldSlides: SlideData[], newSlides: SlideData[], oldShowSlides: Show["slides"], newShowSlides = oldShowSlides): SlideData[] {
+    const toPlaces = (layoutSlides: SlideData[], slides: Show["slides"]) => getPlaces({ layouts: { song: { name: "", notes: "", slides: layoutSlides } }, slides, media: {} }, "song")
+    const isSet = (place: Place) => !!place.data.background || hasClear(place)
+
     const slides = structuredClone(newSlides)
-    const toPlace = (data: SlideData): Place => ({ slideId: data.id, data, parent: null })
-    const isSet = (data: SlideData | undefined) => !!data && (!!data.background || hasClear(toPlace(data)))
+    const oldPlaces = toPlaces(oldSlides, oldShowSlides)
+    const start = getStartLength(oldPlaces)
+    // a slide that was disabled after the background was chosen leaves the next one without any
+    const [first, ...others] = oldPlaces.slice(0, start).filter(isSet)
+    const isWholeSong = !!first && others.every(({ data }) => (data.background || "") === (first.data.background || "")) && !oldPlaces.slice(start).some(isSet)
+    if (!isWholeSong) return slides
 
-    const [first, ...others] = oldSlides
-    const isWholeSong = isSet(first) && !others.some(isSet) && !oldSlides.some((data) => Object.values(data?.children || {}).some(isSet))
-    if (!slides[0] || !isWholeSong) return slides
-
-    slides.forEach((data) => {
-        delete data.background
-        removeClear(toPlace(data))
+    const places = toPlaces(slides, newShowSlides)
+    places.forEach((place) => {
+        delete place.data.background
+        removeClear(place)
     })
-    if (first.background) slides[0].background = first.background
-    else addClear(toPlace(slides[0]))
+    places.slice(0, getStartLength(places)).forEach((place) => (first.data.background ? setOwn(place, first.data.background) : addClear(place)))
     return slides
 }

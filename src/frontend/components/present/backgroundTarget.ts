@@ -35,7 +35,8 @@ export function canUseBackground(target: BackgroundTarget) {
     if (target.type === "scripture" && !target.showId) return canChangeTemplate(getScriptureTemplateId())
 
     const show = get(showsCache)[target.showId]
-    return !!show && canChangeShow(show)
+    // a song without words has no slide to put it on
+    return !!show && canChangeShow(show) && getLayoutRef(target.showId).length > 0
 }
 
 /** The slides of a presentation that are ticked, with the open one. */

@@ -176,14 +176,18 @@ it("leaves out locked slides", () => {
 })
 
 describe("another order of a song", () => {
+    const slides = makeShow(["a", "b", "c"]).slides
+    const keep = (old: any[], next: any[], showSlides: any = slides) => keepSongBackground(old, next, showSlides) as any[]
+    const shownAfter = (list: any[], showSlides: any = slides) => shown({ media: MEDIA, slides: showSlides, layouts: { main: { slides: list } } })
+
     it("keeps the background on the first slide", () => {
         const [a, b] = [{ id: "a", background: "m1" }, { id: "b" }]
-        expect(keepSongBackground([a, b], [b, a])).toEqual([{ id: "b", background: "m1" }, { id: "a" }])
+        expect(keep([a, b], [b, a])).toEqual([{ id: "b", background: "m1" }, { id: "a" }])
     })
     it("keeps it cleared from the first slide", () => {
         const [a, b] = [{ id: "a", actions: clear() }, { id: "b" }]
         const show = makeShow([])
-        show.layouts.main.slides = keepSongBackground([a, b], [b, a])
+        show.layouts.main.slides = keep([a, b], [b, a])
         expect(clears(show)).toEqual([true, false])
     })
     it("leaves it alone when the slides have different ones", () => {
@@ -191,7 +195,42 @@ describe("another order of a song", () => {
             { id: "a", background: "m1" },
             { id: "b", background: "m2" }
         ]
-        expect(keepSongBackground([a, b], [b, a])).toEqual([b, a])
+        expect(keep([a, b], [b, a])).toEqual([b, a])
+        const disabled = { ...a, disabled: true }
+        expect(keep([disabled, b], [b, disabled])).toEqual([b, disabled])
+    })
+    it("keeps it when the first slide was disabled after it was chosen", () => {
+        const [a, b, c] = [{ id: "a", background: "m1", disabled: true }, { id: "b" }, { id: "c" }]
+        expect(shownAfter(keep([a, b, c], [c, a, b]))).toEqual(["one", "one", "one"])
+        expect(shownAfter(keep([a, b, c], [a, c, b]))).toEqual(["one", "one", "one"])
+    })
+    it("keeps it when the first slide was disabled before it was chosen", () => {
+        const chosen = change(makeShow([{ id: "a", disabled: true }, "b", "c"]), [0, 1, 2], NEW)
+        const [a, b, c] = chosen.layouts.main.slides
+        expect([!!a.background, !!b.background, !!c.background]).toEqual([true, true, false])
+
+        const result = keep([a, b, c], [c, a, b])
+        expect(result.map((data) => !!data.background)).toEqual([true, false, false])
+        const moved = keep(
+            result,
+            [a, c, b].map((data) => result.find((r) => r.id === data.id))
+        )
+        expect(moved.map((data) => !!data.background)).toEqual([true, true, false])
+    })
+    it("keeps no background when the first slide is disabled", () => {
+        const chosen = change(makeShow([{ id: "a", disabled: true }, "b", "c"]), [0, 1, 2], NONE)
+        const [a, b, c] = chosen.layouts.main.slides
+        const show = makeShow([])
+        show.layouts.main.slides = keep([a, b, c], [c, a, b])
+        expect(clears(show)).toEqual([true, false, false])
+    })
+    it("counts the slides of a part", () => {
+        const parts = makeShow(["a", "d"], { a: slide({ children: ["b"] }), b: slide({ group: null }) }).slides
+        const chosen = change(makeShow([{ id: "a", disabled: true }, "d"], parts), [0, 1, 2], NEW)
+        const [a, d] = chosen.layouts.main.slides
+
+        const result = keepSongBackground([a, d], [d, a], parts) as any[]
+        expect([!!result[0].background, !!result[1].background, !!result[1].children?.b?.background]).toEqual([true, false, false])
     })
 })
 

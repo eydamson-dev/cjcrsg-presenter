@@ -754,6 +754,7 @@
     "toast": {
         "background_preparing": "Preparing the picture…",
         "background_not_changed": "The background could not be changed. It may be locked.",
+        "background_only_service": "Songs use the same template as the Bible, so only the scripture in this service was changed.",
         "saving": "Saving...",
         "saved": "Saved",
         "autosize_disabled": "Auto size disabled",
