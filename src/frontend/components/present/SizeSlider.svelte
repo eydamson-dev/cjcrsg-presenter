@@ -17,7 +17,7 @@
 <div class="size">
     <button type="button" disabled={value <= min} aria-label="-" on:click={() => setSize(value - 1)}>−</button>
     {#if !isNarrow}
-        <input type="range" {min} {max} step="1" {value} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} />
+        <input type="range" {min} {max} step="1" {value} aria-label="size" on:input={(e) => setSize(Number(e.currentTarget.value))} on:change={(e) => e.currentTarget.blur()} on:click={(e) => e.currentTarget.blur()} />
     {/if}
     <button type="button" disabled={value >= max} aria-label="+" on:click={() => setSize(value + 1)}>+</button>
 </div>
