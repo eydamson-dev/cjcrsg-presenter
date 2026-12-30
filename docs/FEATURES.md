@@ -72,6 +72,12 @@ Add a line here when a change people can see is merged.
 
 ![The Bible page](features/bible.png)
 
+- Ask an AI in your own words, like "the short man who climbed a tree". The verses come from your own Bible. ([#21])
+- Paste sermon notes and get all their verses at once, or ask for verses that fit the songs of the service. ([#21])
+- Connect your own AI: Claude, ChatGPT, Gemini, OpenCode, Ollama or another one. The key stays on this computer. ([#21])
+
+![The AI chat beside the Bible](features/bible-ai.png)
+
 ## Search
 
 - One search field that is always open. ([#8])
@@ -115,3 +121,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#15]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/15
 [#19]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/19
 [#20]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/20
+[#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21

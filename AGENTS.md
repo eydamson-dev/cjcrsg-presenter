@@ -33,6 +33,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
 | Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
 | Bible page: Bibles, search, verses, right side; what is on the screen and what comes next (`showVerses.ts`) | `components/bible/` |
+| AI chat beside the Bible: the instructions to the AI (`askBible.ts`), the chats, connecting an AI | `components/bible/chat/`, `src/electron/ai/llm/` |
 | Songs and presentations: kind (only `kinds.ts` decides), open tab, its button, moving | `components/library/` |
 | Search field, "Also found" in the other tabs | `components/drawer/Drawer.svelte`, `AlsoFound.svelte`, `alsoFound.ts` |
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |

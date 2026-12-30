@@ -142,6 +142,20 @@ Sketches: [35](35-bible-page-starred-bibles.png) (the page and the Bibles, A was
 Chosen by Claude, not by the owner: the smallest letters are three quarters of the size in the template (60 of 80), one long verse
 stays whole, and Next and Back go through the verses only while the Bible page is open.
 
+## The AI chat beside the Bible (accepted 2026-12-30)
+
+Sketches: [39](39-bible-ai-chat.png) (the chat, and the chats of other services), [40](40-bible-sermon-notes.png) (sermon notes),
+[41](41-connect-your-ai.png) (your key).
+
+- "Ask AI" opens a chat beside the verses. Each service has its own chat, the others are behind the clock.
+- The AI only names the place. The words always come from the Bible on this computer that is open.
+- A click on a place opens it and never changes the screen. The plus button adds it to the service.
+- Sermon notes: the places in the notes, words without a place, and suggestions. "Add all" adds them.
+- One window connects Claude, ChatGPT, Gemini, OpenCode, Ollama or another AI. The key stays on this computer.
+
+Chosen by Claude, not by the owner: chats are only on this computer, pasted notes are sent after "Find the verses" is pressed, "Add all" is
+under every answer with two places or more, and OpenCode uses the Go plan first and says so when it has to use Zen.
+
 ## Proposals (built 2026-12-25, not accepted by the owner yet)
 
 The owner asked for the app to be made easier while away. These are the choices made then, to be confirmed or changed.
