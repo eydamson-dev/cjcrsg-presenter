@@ -32,7 +32,7 @@ export const defaultSettings: { [key in SaveListSettings]: any } = {
     openedFolders: ["default"],
     activeProject: null,
     alertUpdates: true,
-    autoOutput: false,
+    autoOutput: true,
     autosave: "15min",
     timeFormat: "24",
     ports: { remote: 5510, stage: 5511 },

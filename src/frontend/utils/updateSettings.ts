@@ -103,6 +103,7 @@ import {
 import { checkForUpdates } from "./checkForUpdates"
 import { isMainWindow, startAutosave } from "./common"
 import { setLanguage } from "./language"
+import { turnOnOutputFromStart } from "./outputOnFromStart"
 import { startRemoteController } from "./remoteController"
 import { send } from "./request"
 
@@ -149,6 +150,8 @@ export function updateSettings(data: any) {
         delete data.remotePassword
     }
 
+    turnOnOutputFromStart(data)
+
     Object.entries(data).forEach(([key, value]: any) => {
         if (updateList[key as SaveListSettings]) updateList[key as SaveListSettings](value)
         else console.info("RECEIVED UNKNOWN SETTINGS KEY:", key)
@@ -163,7 +166,7 @@ export function updateSettings(data: any) {
             () => {
                 restartOutputs()
                 const delay = 1200
-                if (get(autoOutput)) setTimeout(() => toggleOutputs(null, { autoStartup: true }), get(os).platform === "darwin" ? delay + 300 : delay)
+                if (get(autoOutput)) setTimeout(() => toggleOutputs(null, { autoStartup: true, state: true }), get(os).platform === "darwin" ? delay + 300 : delay)
                 setTimeout(() => checkWindowCapture(true), get(os).platform === "darwin" ? delay + 300 + 500 : delay + 500)
             },
             get(os).platform === "darwin" ? 3500 : 2500
