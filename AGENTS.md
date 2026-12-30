@@ -67,7 +67,9 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 
 - The owner says what to change. Ask what is missing, all at once, then sketch old and new side by side. Build nothing yet.
 - When the owner accepts it, record it in the unfinished list in their words, and write the build plan at once, while you know the code:
-  `plan.md` next to the sketches, from `.claude/skills/start-build/plan-template.md`. Then mark it **Ready to build**.
+  `plan.md` with its sketches, from `.claude/skills/start-build/plan-template.md`. Then mark it **Ready to build**.
+- A plan and its sketches are always in the owner's Engineering vault, `Projects/CJCRSG-Presenter/plans/<name>/`, never only on this computer. The plan
+  shows the sketches. This repository is public: a picture with song words or people of the church stays in the vault.
 - The owner starts the build with `/start-build`. A script builds the plan in small sessions, and a separate one checks the real app.
   One build is one branch and one pull request, however big it is.
   Only a clear bug or a wrong word is fixed right away.
