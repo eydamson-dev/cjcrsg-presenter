@@ -15,7 +15,9 @@ that reads the change once and one that repairs what it found. Do not read code,
 
 **First go to the feature branch, before anything else.** The owner: "we shold be on the feature branch", "it should be this way forever".
 Find the `branch` in the plan. If it has a worktree (`git worktree list`), move this session there with `EnterWorktree`, read
-`.claude/skills/start-build/SKILL.md` again from there, and follow that one: `main` can have older instructions. A new branch: enter its
+`.claude/skills/start-build/SKILL.md` again from there, and follow that one: `main` can have older instructions. A `cd` is not enough: the app
+then still shows `main` under the message box. If `EnterWorktree` is refused because an older, idle session holds the folder, use the app's
+`change_directory` and end the turn: the session moves then. A new branch: enter its
 worktree as soon as the script has made it. Never work from `main`. When the owner says stop or change it, do it at once, not after the step.
 
 **No long tests in the app.** The owner said: "i dont want this. just a few unit tests is ok. and we jus demo it to confirm". The demo is the
