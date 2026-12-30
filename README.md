@@ -1,79 +1,48 @@
-<p align='center'>
- <a href='https://freeshow.app/'>
-  <img src='https://github.com/ChurchApps/FreeShow/assets/17619496/02ac9807-1f47-47fc-b895-b35f857c2b57' width=150 />
- </a>
-</p>
+# CJCRSG Presenter
 
-<h1 align='center'>
-  FreeShow
-</h1>
+A presentation app for our church: songs, announcements, pictures, videos and the Bible on the big screen. It is made to be
+easy for volunteers who are not technical.
 
-<p align='center'>
-  FreeShow is a free software with a user-friendly interface that offers powerful features for creating and editing slideshows. 
-</p>
+It is our own version of [FreeShow](https://github.com/ChurchApps/FreeShow) by ChurchApps, a free and open-source program.
 
-<p align='center'>
-  <a href="https://github.com/ChurchApps/freeshow/releases"><img alt="Download" src="https://img.shields.io/github/downloads/ChurchApps/FreeShow/total?style=for-the-badge" /></a>
-  &nbsp;
-  <a href="https://github.com/ChurchApps/freeshow/blob/main/LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL-blue.svg?style=for-the-badge" /></a>
-  &nbsp;
-  <a href="https://github.com/ChurchApps/FreeShow/"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/ChurchApps/FreeShow?style=for-the-badge" /></a>
-</p>
-<br />
+![A song on the screen](docs/features/song.png)
 
-## Get Started Using FreeShow
+## What it does
 
-[![](https://markdown-videos.vercel.app/youtube/9_1lUNcrU1w)](https://youtu.be/9_1lUNcrU1w)
+- **One screen for a service.** Edit in the middle, show on the right, and always see what is on the screen.
+- **Songs.** Type or paste the words on one page, or search the lyrics online. Click the words to show them.
+- **Presentations.** Add text, pictures and timers with one press.
+- **Bible.** Search by place or by words, pick verses and show them. Connect your own AI to ask in your own words.
+- **Backgrounds.** Drag a picture, video or color onto a song or the verses.
+- **One search** for songs, presentations, media, audio and overlays.
+- **Kept from FreeShow:** more than one output, stage display, phone remote, OBS, NDI, streaming, MIDI and imports from other
+  programs.
 
-## Preview
+See [everything that is different from FreeShow](docs/FEATURES.md).
 
-<div style="display: flex;gap: 10px;">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/0e5e832d-9bb8-4c64-98cc-04f0ce3f966e">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/c1d71b2f-d873-4125-9f04-339e234e55f9">
-</div>
-<div style="display: flex;gap: 10px;margin-top: 10px;">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/39c344fd-5c22-4019-9cae-c6307364d580">
-    <img style="width: 49%;" src="https://github.com/ChurchApps/FreeShow/assets/1447203/b1275bfc-e966-4813-962e-a7350ba6a84a">
-</div>
+The songs and names in the pictures are examples.
 
-## Short description
+| A presentation | The Bible page |
+| --- | --- |
+| ![A presentation](docs/features/presentation.png) | ![The Bible page](docs/features/bible.png) |
 
-FreeShow is a free and open-source presentation program that makes it easy to show text on a big screen. It supports stage display, remote control, media, and many other advanced features. It is open-sourced meaning anyone can contribute.
+| Ask an AI | Search in everything |
+| --- | --- |
+| ![The AI chat beside the Bible](docs/features/bible-ai.png) | ![Search in everything](docs/features/search.png) |
 
-FreeShow exists because the creator found that other similar programs were either expensive or complex to use. He wanted to create a program that is easy to use and affordable for everyone, from small churches to large venues. FreeShow is now used by people all over the world.
+## Run it from the code
 
-## Support Us
+1. Install [Node.js](https://nodejs.org/) 22.12 or newer, [Python 3.12](https://www.python.org/downloads/) and its
+   [`setuptools`](https://pypi.org/project/setuptools/) package.
+2. On Windows, install [Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++".
+   On Debian or Ubuntu:
+   `sudo apt-get install build-essential pkg-config libfontconfig1-dev libudev-dev libusb-1.0-0-dev`
+3. Run `npm install`, then `npm start`.
 
-The only reason this program is free is because of the generous support from users. If you want to support us to keep this free, please head over to [ChurchApps](https://churchapps.org/partner) or [sponsor us on GitHub](https://github.com/sponsors/ChurchApps/). Thank you so much!
+`npm start` uses the same songs and settings as an installed copy, and stops whatever is using port 3000.
 
-## Join the Community
+## Credit and license
 
-We have a great community for end-users on [Facebook](https://www.facebook.com/groups/freeshowapp). It's a good way to ask questions, get tips and follow new updates. Come join us!
+FreeShow is made by ChurchApps. If it helps you, you can [support them](https://churchapps.org/partner).
 
-## Report an issue or request a feature
-
-If you notice a bug, or need a feature. Please create an [issue on GitHub](https://github.com/ChurchApps/freeshow/issues).
-
-## Give feedback
-
-Feedback is welcome! Please [open a discussion here](https://github.com/orgs/ChurchApps/discussions/categories/freeshow) or send a mail to [dev@freeshow.app](mailto:dev@freeshow.app).
-
-## Help translate
-
-Head over to [FreeShow on Transifex](https://app.transifex.com/nettbiter/freeshow/) to request a language.
-
-## Help the development
-
-You are welcome to contribute to the code!
-
-1. Clone the code in this repo
-2. Install [Node.js](https://nodejs.org/en/download/)
-3. Install [Python 3.12](https://www.python.org/downloads/), and the [`setuptools`](https://pypi.org/project/setuptools/) package
-4. On Windows, download [Visual Studio](https://visualstudio.microsoft.com/downloads/) and install "Desktop development with C++", also select the "Windows 10 SDK"
-5. On Debian/Ubuntu, install the native build dependencies: `sudo apt-get install build-essential pkg-config libfontconfig1-dev libudev-dev libusb-1.0-0-dev`
-6. In the terminal, run: `npm install`
-7. To start the app, run: `npm start`
-
-## Join us on Slack
-
-If you would like to get involved contributing in any way, head over to our [Slack Channel](https://join.slack.com/t/livechurchsolutions/shared_invite/zt-i88etpo5-ZZhYsQwQLVclW12DKtVflg) and introduce yourself. We'd love to hear from you.
+Like FreeShow, this app is free software under the [GNU GPL 3.0](LICENSE).
