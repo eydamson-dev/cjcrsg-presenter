@@ -9,6 +9,8 @@
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { liveDropSubtitle } from "../present/liveBackground"
+    import DropArea from "../system/DropArea.svelte"
     import { getShortName } from "./bibles"
     import { bibleSide, getChapterToFollow, getLiveRows, isSelectionLive, toggleHistory } from "./liveVerses"
     import { type BibleVerse, getSelectionName, openBibleId, openBiblePage, openChapter, openedBible } from "./openBible"
@@ -169,26 +171,30 @@
         </div>
 
         {#if $bibleSide === "verses"}
-            <div class="list" bind:this={listElem}>
-                {#each rows as row}
-                    {#if row.heading}
-                        <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
-                    {:else}
-                        <button
-                            class="verse"
-                            class:isLive={row.isLive}
-                            class:isSelected={row.isSelected}
-                            on:click={(e) => {
-                                // Enter would show it again, also after Next
-                                e.currentTarget.blur()
-                                if (!row.heading) show(row.verse)
-                            }}
-                        >
-                            <span class="number">{row.verse.id}</span>
-                            <span class="text" dir="auto">{@html row.verse.html}</span>
-                        </button>
-                    {/if}
-                {/each}
+            <div class="liveList">
+                <DropArea id="background_live" title="present.drop_background" subtitle={$liveDropSubtitle} file>
+                    <div class="list" bind:this={listElem}>
+                        {#each rows as row}
+                            {#if row.heading}
+                                <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
+                            {:else}
+                                <button
+                                    class="verse"
+                                    class:isLive={row.isLive}
+                                    class:isSelected={row.isSelected}
+                                    on:click={(e) => {
+                                        // Enter would show it again, also after Next
+                                        e.currentTarget.blur()
+                                        if (!row.heading) show(row.verse)
+                                    }}
+                                >
+                                    <span class="number">{row.verse.id}</span>
+                                    <span class="text" dir="auto">{@html row.verse.html}</span>
+                                </button>
+                            {/if}
+                        {/each}
+                    </div>
+                </DropArea>
             </div>
         {:else if $bibleSide === "history"}
             <div class="list">
@@ -276,6 +282,19 @@
         flex-direction: column;
         gap: 3px;
         padding: 4px 10px 30px;
+    }
+
+    /* the list scrolls inside of the drop area */
+    .liveList {
+        flex: 1;
+        min-height: 0;
+    }
+    .liveList :global(.droparea > .ParentBlock) {
+        display: block;
+        height: 100%;
+    }
+    .liveList .list {
+        height: 100%;
     }
 
     .verse {

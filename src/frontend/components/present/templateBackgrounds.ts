@@ -37,8 +37,11 @@ export async function setTemplateBackground(templateId: string, source: Backgrou
     return true
 }
 
-/** Used by every scripture from now on, and by those in the service that is open. Other services stay as they are. Returns false if nothing could be changed. */
-export async function setScriptureBackground(source: BackgroundSource) {
+/** A show in an arrangement that might not be the open one. */
+type ShownShow = { showId: string; layoutId: string }
+
+/** Used by every scripture from now on, and by those in the service that is open, and the one on the screen. Other services stay as they are. Returns false if nothing could be changed. */
+export async function setScriptureBackground(source: BackgroundSource, onScreen?: ShownShow) {
     const isLatest = startChoice("scripture")
     const saved = await saveOnlineFile(source)
     if (!isLatest()) return true
@@ -46,7 +49,9 @@ export async function setScriptureBackground(source: BackgroundSource) {
     return changeScripture(
         isLatest,
         (settings) => changeTemplateBackground(settings, saved),
-        (show) => getBackgroundChanges(show, "all", saved)
+        (show, layoutId) => getBackgroundChanges(show, "all", saved, layoutId),
+        "",
+        onScreen
     )
 }
 
@@ -65,9 +70,9 @@ export function setScriptureBackgroundStyle(change: BackgroundStyle) {
 type IsLatest = () => boolean
 
 /** Changes with the same "override" right after each other become one step to undo. */
-async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: TemplateSettings | undefined) => TemplateSettings | null, changeShow: (show: Show) => ShowParts | null, override = "") {
+async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: TemplateSettings | undefined) => TemplateSettings | null, changeShow: (show: Show, layoutId?: string) => ShowParts | null, override = "", onScreen?: ShownShow) {
     // read after the wait for an online picture, so one that was added meanwhile gets it too
-    const showIds = getOpenShowIds()
+    const showIds = [...new Set([...getOpenShowIds(), ...(onScreen ? [onScreen.showId] : [])])]
     await loadAll(showIds)
     if (!isLatest()) return true
 
@@ -81,7 +86,7 @@ async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: Te
     const newShows: { [id: string]: ShowParts } = {}
     showIds.forEach((id) => {
         const show = get(showsCache)[id]
-        const changes = show?.reference?.type === "scripture" ? changeShow(show) : null
+        const changes = show?.reference?.type === "scripture" ? changeShow(show, id === onScreen?.showId ? onScreen.layoutId : undefined) : null
         if (changes) newShows[id] = changes
     })
 

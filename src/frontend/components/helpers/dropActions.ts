@@ -20,6 +20,7 @@ import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
 import { getBackgroundSource } from "../present/backgroundSource"
 import { applyBackground } from "../present/backgroundTarget"
+import { applyLiveBackground } from "../present/liveBackground"
 import { getDroppedPictureBox } from "../present/pictureSize"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
@@ -564,6 +565,9 @@ export const dropActions = {
     overlays: ({ drag, drop }: Data) => dropActions.templates({ drag, drop }),
     background: ({ drag }: Data) => {
         applyBackground(getBackgroundSource(drag))
+    },
+    background_live: ({ drag }: Data) => {
+        applyLiveBackground(getBackgroundSource(drag))
     },
     edit: ({ drag }: Data) => {
         const isStage = get(activePage) === "stage"

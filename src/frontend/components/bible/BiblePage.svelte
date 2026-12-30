@@ -12,6 +12,8 @@
     import Loader from "../main/Loader.svelte"
     import { canAddToService } from "../service/openService"
     import Center from "../system/Center.svelte"
+    import DropArea from "../system/DropArea.svelte"
+    import BibleBackground from "./BibleBackground.svelte"
     import BibleRow from "./BibleRow.svelte"
     import BibleSearch from "./BibleSearch.svelte"
     import BibleChat from "./chat/BibleChat.svelte"
@@ -55,6 +57,16 @@
         // "Add to service" should not add other verses while this is loading
         clearSelection()
         if (await openChapter(book, number)) selectChapter()
+    }
+
+    // BACKGROUND
+
+    let isBackgroundOpen = false
+    // another chapter shows its verses
+    $: chapterKey = `${book} ${chapter}`
+    $: closeBackground(chapterKey)
+    function closeBackground(_key: string) {
+        isBackgroundOpen = false
     }
 
     // CHAPTERS, BESIDE THE CHAT
@@ -141,20 +153,24 @@
                     {/if}
 
                     <div class="chapterText">
-                        {#if error}
-                            <Center>
-                                <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
-                                <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
-                                    <T id="bible.try_again" />
-                                </MaterialButton>
-                            </Center>
-                        {:else if !verses}
-                            <div class="loading"><Loader /></div>
-                        {:else if verses.length}
-                            <VerseList {verses} {selectedNumbers} {copyright} />
-                        {:else}
-                            <Center faded><T id="empty.general" /></Center>
-                        {/if}
+                        <DropArea id="background" title="present.drop_background" subtitle="present.drop_scripture" file>
+                            {#if isBackgroundOpen}
+                                <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} />
+                            {:else if error}
+                                <Center>
+                                    <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
+                                    <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
+                                        <T id="bible.try_again" />
+                                    </MaterialButton>
+                                </Center>
+                            {:else if !verses}
+                                <div class="loading"><Loader /></div>
+                            {:else if verses.length}
+                                <VerseList {verses} {selectedNumbers} {copyright} />
+                            {:else}
+                                <Center faded><T id="empty.general" /></Center>
+                            {/if}
+                        </DropArea>
                     </div>
                 </div>
             </div>
@@ -165,6 +181,12 @@
                     <button class="clear" on:click={clearSelection}><T id="clear.general" /></button>
                 {/if}
 
+                <span class="background">
+                    <MaterialButton variant="outlined" style="padding: 6px 14px;min-height: 33px;" isActive={isBackgroundOpen} on:click={() => (isBackgroundOpen = !isBackgroundOpen)}>
+                        <Icon id="image" />
+                        <T id="preview.background" />
+                    </MaterialButton>
+                </span>
                 <!-- a button that is off has no title -->
                 <span class="add" data-title={translateText($canAddToService ? "context.addToProject [Ctrl+N]" : "bible.no_service", $dictionary)}>
                     <MaterialButton variant="contained" style="padding: 6px 16px;min-height: 33px;" disabled={!selectedCount || !$canAddToService} on:click={add}>
@@ -295,6 +317,10 @@
         flex: 1;
         min-height: 0;
     }
+    .chapterText :global(.droparea > .ParentBlock) {
+        display: block;
+        height: 100%;
+    }
     .error {
         padding: 0 20px;
         white-space: normal;
@@ -348,9 +374,12 @@
     .clear:hover {
         text-decoration: underline;
     }
-    .add {
+    .background {
         flex-shrink: 0;
         margin-inline-start: auto;
+    }
+    .add {
+        flex-shrink: 0;
     }
 
     @media screen and (max-width: 1150px) {

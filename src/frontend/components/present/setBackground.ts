@@ -6,9 +6,9 @@ import type { BackgroundSource } from "./backgroundSource"
 import { changeBackgrounds, changeBackgroundStyle, getUnlockedIndexes, type BackgroundChange, type ShowParts } from "./slideBackgrounds"
 import { storeShow } from "./storeShow"
 
-/** The indexes are places in the arrangement that is open, like in "getLayoutRef". A song always uses "all". Returns false if nothing could be changed. */
-export function setBackground(showId: string, indexes: number[] | "all", source: BackgroundSource) {
-    const changes = getBackgroundChanges(get(showsCache)[showId], indexes, source)
+/** The indexes are places in the arrangement, like in "getLayoutRef": the open one, unless another is named. A song always uses "all". Returns false if nothing could be changed. */
+export function setBackground(showId: string, indexes: number[] | "all", source: BackgroundSource, layoutId?: string) {
+    const changes = getBackgroundChanges(get(showsCache)[showId], indexes, source, layoutId)
     if (changes) storeShow(showId, changes)
     return !!changes
 }
@@ -21,16 +21,15 @@ export function setBackgroundStyle(showId: string, indexes: number[] | "all", ch
 }
 
 /** The changed parts of the show. Null if nothing can be changed. */
-export function getBackgroundChanges(show: Show | undefined, indexes: number[] | "all", source: BackgroundSource): ShowParts | null {
-    return getChanges(show, indexes, (layoutId, unlocked) => changeBackgrounds(show!, layoutId, unlocked, source))
+export function getBackgroundChanges(show: Show | undefined, indexes: number[] | "all", source: BackgroundSource, layoutId?: string): ShowParts | null {
+    return getChanges(show, indexes, (id, unlocked) => changeBackgrounds(show!, id, unlocked, source), layoutId)
 }
 
 export function getStyleChanges(show: Show | undefined, indexes: number[] | "all", change: BackgroundChange): ShowParts | null {
     return getChanges(show, indexes, (layoutId, unlocked) => changeBackgroundStyle(show!, layoutId, unlocked, change))
 }
 
-function getChanges(show: Show | undefined, indexes: number[] | "all", change: (layoutId: string, unlocked: number[]) => ShowParts | null) {
-    const layoutId = show?.settings?.activeLayout || ""
+function getChanges(show: Show | undefined, indexes: number[] | "all", change: (layoutId: string, unlocked: number[]) => ShowParts | null, layoutId = show?.settings?.activeLayout || "") {
     if (!show?.layouts?.[layoutId] || !canChangeShow(show)) return null
 
     const unlocked = getUnlockedIndexes(show, layoutId, indexes)

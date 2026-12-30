@@ -17,6 +17,7 @@
     import Button from "../../inputs/Button.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import LiveButtons from "../../present/LiveButtons.svelte"
+    import { liveDropSubtitle } from "../../present/liveBackground"
     import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
     import OnScreenBar from "../../present/OnScreenBar.svelte"
     import OnScreenItems from "../../present/OnScreenItems.svelte"
@@ -28,6 +29,7 @@
     import Overlay from "../tools/Overlay.svelte"
     import Show from "../tools/Show.svelte"
     import TimerControls from "../tools/TimerControls.svelte"
+    import DropArea from "../../system/DropArea.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
     import { getMaxPictureHeight } from "../../present/pictureSize"
@@ -301,7 +303,10 @@
             <div class="top">
                 <MaterialButton class="hide" icon="hide" style="z-index: 2;" title="preview._hide_preview" on:click={() => (enablePreview = false)} />
                 <!-- disable before hiding: disableTransitions={!enablePreview} -->
-                <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
+                <!-- off and not removed on other pages, so the pictures are not drawn again -->
+                <DropArea id="background_live" title="present.drop_background" subtitle={$liveDropSubtitle} disabled={!isPresentPage} file>
+                    <MultiOutputs {mainHeight} isLimited={isPresenting} othersInRow={isColumn ? 2 : 4} />
+                </DropArea>
                 <div class="preview-meter">
                     <AudioMeter channelId="main" preview />
                 </div>

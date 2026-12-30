@@ -140,7 +140,8 @@ function getBackground(show: Show, ref: LayoutRef[], index: number) {
         if (slideHasAction(data.actions, "clear_background")) mediaId = ""
         else if (data.background) mediaId = data.background
     })
-    const media = show.media?.[mediaId]
+    // its own is shown, also on a slide that is turned off
+    const media = show.media?.[ref[index]?.data?.background || mediaId]
     const path = media?.path || media?.id || ""
     return path && (media.style || media.loop === false) ? path + JSON.stringify([media.style, media.loop]) : path
 }
@@ -156,20 +157,39 @@ export function updateScreen() {
     outputIds.forEach((outputId) => {
         if (!shown[outputId]) return
 
-        const { showId, layoutId, index, background } = shown[outputId]
-        const ref = getRef(showId, layoutId)
-        const newBackground = getBackground(get(showsCache)[showId], ref, index)
-        if (newBackground === background) return
-
-        if (!newBackground) {
-            clearBackground(outputId)
-            return
-        }
-
-        // only the background, so the actions of the slide don't start again
-        const backgroundRef = ref.map((slide, i) => (i === index ? { ...slide, data: { id: slide.id, background: slide.data.background } } : slide))
-        updateOut(showId, index, backgroundRef, true, outputId)
+        showNewBackground(outputId)
     })
 
     refreshOut(outputIds)
+}
+
+/** For a background that was just chosen for this show. It is put on screen, and nothing else is. Returns the outputs that show the show. */
+export function updateShownBackground(showId: string) {
+    if (get(outLocked)) return []
+
+    const outputIds = getAllActiveOutputs()
+        .map(({ id }) => id)
+        .filter((id) => shown[id]?.showId === showId)
+    outputIds.forEach((id) => showNewBackground(id, true))
+    return outputIds
+}
+
+/** Puts the background of the slide on screen the way it is now. A chosen one is also put back after it was cleared. */
+function showNewBackground(outputId: string, isChosen = false) {
+    const current = shown[outputId]
+    const { showId, layoutId, index } = current
+    const ref = getRef(showId, layoutId)
+    const newBackground = getBackground(get(showsCache)[showId], ref, index)
+    if (!isChosen && newBackground === current.background) return
+
+    // it's on screen now, so "Update screen" is not needed for it
+    current.background = newBackground
+    if (!newBackground) {
+        clearBackground(outputId)
+        return
+    }
+
+    // only the background, so the actions of the slide don't start again
+    const backgroundRef = ref.map((slide, i) => (i === index ? { ...slide, data: { id: slide.id, background: slide.data.background } } : slide))
+    updateOut(showId, index, backgroundRef, true, outputId, 10, true)
 }

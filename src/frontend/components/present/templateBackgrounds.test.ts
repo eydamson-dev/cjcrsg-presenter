@@ -48,6 +48,14 @@ describe("background for all scripture", () => {
         expect(Object.values<any>(changes().shows.john.media)[0].path).toBe("/new.png")
         expect([get(templates), get(showsCache)]).toEqual(before)
     })
+    it("also changes the show on the screen, in the arrangement that is on it", async () => {
+        showsCache.update((a: any) => ({ ...a, older: show("scripture", { layouts: { x: { slides: [{ id: "a" }] }, y: { slides: [{ id: "a" }] } } }) }))
+        await setScriptureBackground(PICTURE, { showId: "older", layoutId: "y" })
+
+        const { layouts } = changes().shows.older
+        expect(layouts.y.slides[0].background).toBeTruthy()
+        expect(layouts.x.slides[0].background).toBeFalsy()
+    })
     it("changes nothing when it is not allowed", async () => {
         mocks.access.global = "read"
         expect(await setScriptureBackground(PICTURE)).toBe(false)

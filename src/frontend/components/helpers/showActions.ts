@@ -320,7 +320,7 @@ function randomNumber(end: number) {
     return Math.floor(Math.random() * end)
 }
 
-export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10) {
+export function updateOut(showId: string, index: number, layout: LayoutRef[], extra = true, specificOutputId = "", actionTimeout = 10, backgroundOnly = false) {
     if (!isEditingSlides()) activeEdit.set({ slide: index, items: [] })
 
     _show(showId).set({ key: "timestamps.used", value: new Date().getTime() })
@@ -353,7 +353,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
     // find any selected output with no lines
     const outputAtLine = outputIds.find((id: string) => get(outputs)[id]?.out?.slide?.line)
     // actions will only trigger on index 0 if multiple lines
-    if (outputAtLine) {
+    if (outputAtLine && !backgroundOnly) {
         // restart any next slide timers
         outputIds.map(nextSlideTimers)
         return
@@ -393,7 +393,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
         if (!background && isLeftOverBackground(get(outputs)[outputId]?.out?.background, backgroundShowId)) setOutput("background", null, false, outputId)
 
         // nextTimer - start next slide timer immediately before any awaits
-        nextSlideTimers(outputId)
+        if (!backgroundOnly) nextSlideTimers(outputId)
 
         // background
         if (background && (isSlideBg || _show(showId).get("media")?.[background])) {
@@ -516,7 +516,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
         setTimeout(() => {
             playSlideActions(data.actions!.slideActions!, outputIds, index)
         }, actionTimeout)
-    } else playOutputStyleTemplateActions(outputIds)
+    } else if (!backgroundOnly) playOutputStyleTemplateActions(outputIds)
 
     function nextSlideTimers(outputId) {
         // clear any active slide timer for this output

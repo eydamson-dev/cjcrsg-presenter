@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Show, SlideData } from "../../../types/Show"
     import { outputs, showsCache, styles } from "../../stores"
     import { GetLayout } from "../helpers/get"
     import { getResolution } from "../helpers/output"
@@ -6,12 +7,14 @@
 
     // A large picture of one slide, drawn like the slides everywhere else. It only shows, nothing in it can be used.
 
-    export let showId: string
-    export let index: number
+    export let showId = ""
+    export let index = 0
+    /** for words that are not in a show, like a verse of the Bible */
+    export let preview: { show: Show; layoutSlides: SlideData[] } | null = null
 
-    $: show = $showsCache[showId]
+    $: show = preview?.show || $showsCache[showId]
     // not the cached one: it is a moment behind while a slider moves
-    $: layoutSlides = show ? GetLayout(showId, show.settings?.activeLayout || "") : []
+    $: layoutSlides = preview?.layoutSlides || (show ? GetLayout(showId, show.settings?.activeLayout || "") : [])
     $: layoutSlide = layoutSlides[index]
     $: slide = show?.slides?.[layoutSlide?.id || ""]
 
