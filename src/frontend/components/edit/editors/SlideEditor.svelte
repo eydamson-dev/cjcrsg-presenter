@@ -362,7 +362,7 @@
                             {#if websiteName}
                                 <BackgroundName icon="web" name={websiteName} />
                             {:else}
-                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} {mediaStyle} />
+                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} mediaStyle={player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle} />
                             {/if}
                         </div>
                     {/if}

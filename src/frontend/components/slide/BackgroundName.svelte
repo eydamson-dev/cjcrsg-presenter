@@ -5,8 +5,8 @@
     export let name: string
 </script>
 
-<!-- at the bottom, as the words of a slide are mostly in the middle -->
-<div class="backgroundName">
+<!-- at an edge, as the words of a slide are mostly in the middle. A website's name is at the top, as a Bible reference is at the bottom -->
+<div class="backgroundName" class:top={icon === "web"}>
     <Icon id={icon} size={1.2} style="fill: white;" />
     <span>{name}</span>
 </div>
@@ -25,6 +25,9 @@
         color: white;
         background-color: #1c1f2b;
         font-size: 0.8em;
+    }
+    .backgroundName.top {
+        align-items: flex-start;
     }
     .backgroundName span {
         min-width: 0;

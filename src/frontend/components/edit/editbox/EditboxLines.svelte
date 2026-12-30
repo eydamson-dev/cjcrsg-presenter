@@ -385,6 +385,10 @@
     // itemStyle covers resizing the textbox and lineGap the line spacing
     $: if (html || itemStyle || isAuto || itemFontSize || lineGap) scheduleAutoSize()
 
+    // the stored item is updated after the field, so look at what is in the field now
+    $: fieldText = html.replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
+    $: isEmpty = html ? !fieldText : !getItemText(item).length
+
     let autoSize = 0
     let alignElem: HTMLElement | undefined
 
@@ -774,7 +778,7 @@
 
 {#if item?.lines}
     <div bind:this={alignElem} class="align" class:chords={chordsMode} class:plain style={plain ? null : item.align || null}>
-        {#if item.lines?.length < 2 && !getItemText(item).length}
+        {#if item.lines?.length < 2 && isEmpty}
             <span class="placeholder">
                 <p>
                     {#if chordsMode}

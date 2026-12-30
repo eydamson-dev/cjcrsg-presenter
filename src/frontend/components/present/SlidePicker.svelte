@@ -3,7 +3,6 @@
     import type { Show, SlideData } from "../../../types/Show"
     import { activeDrawerTab, activeEdit, dictionary, drawer, os } from "../../stores"
     import { translateText } from "../../utils/language"
-    import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
     import { clearTicks, createTickGuard, getTickedIndexes, tickAll, tickedSlides, tickRange, toggleTick } from "./tickedSlides"
@@ -31,7 +30,7 @@
         }, 60)
     }
 
-    // TICK BOXES
+    // PICKING MORE SLIDES
 
     $: mediaOpen = $activeDrawerTab === "media" && $drawer.height > 40
     $: canTick = mediaOpen && !disabled && show.reference?.type !== "scripture"
@@ -105,11 +104,6 @@
                 <!-- svelte-ignore a11y-click-events-have-key-events -->
                 <div class="slide" class:active={openIndex === index} class:ticked={isTicked} class:disabled={layoutSlide.disabled} data-edit-index={index} role="none" on:mousedown|capture={(e) => modifierClick(e, index)} on:click|capture={(e) => modifierClick(e, index)}>
                     <Slide {showId} {slide} {show} {layoutSlides} {layoutSlide} {index} color={layoutSlide.color || null} columns={1} noQuickEdit centerPreview stillBackground on:click={() => open(index)} />
-                    {#if showTicks}
-                        <button type="button" class="tick editTools" class:checked={isTicked} role="checkbox" aria-checked={isTicked} aria-label="{translateText('present.tick_slide', $dictionary)} {index + 1}" on:mousedown|preventDefault on:click={() => toggleTick(showId, index, openIndex)}>
-                            {#if isTicked}<Icon id="check" size={1.1} white />{/if}
-                        </button>
-                    {/if}
                 </div>
             {/if}
         {/each}
@@ -183,32 +177,6 @@
     .slide.active {
         border-color: var(--secondary);
         background-color: var(--focus);
-    }
-
-    /* dark with a white edge, so it's seen on white and on black slides */
-    .tick {
-        position: absolute;
-        top: 7px;
-        inset-inline-end: 7px;
-        z-index: 5;
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-
-        background-color: rgb(0 0 0 / 0.55);
-        border: 2px solid white;
-        border-radius: 6px;
-        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7);
-        cursor: pointer;
-    }
-    .tick.checked {
-        color: var(--secondary-text);
-        background-color: var(--secondary);
-        border-color: var(--secondary);
     }
 
     .add {

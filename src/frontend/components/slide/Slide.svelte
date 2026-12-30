@@ -336,10 +336,10 @@
                                 {#if stillIcon}
                                     <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
                                     {#if (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath && thumbnailPath !== failedThumbnail}
-                                        <img class="stillPicture" src={thumbnailPath} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
+                                        <img class="stillPicture" class:youtube={stillIcon === "youtube"} src={thumbnailPath} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
                                     {/if}
                                 {:else}
-                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} {mediaStyle} bind:duration getDuration />
+                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle} bind:duration getDuration />
                                     <!-- loadFullImage={!!(bg.path || bg.id)} -->
                                 {/if}
                             </div>
@@ -621,6 +621,10 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
+    }
+    /* YouTube's picture is 4:3 with black bars, which this cuts off */
+    .background .stillPicture.youtube {
+        object-fit: cover;
     }
 
     .label {
