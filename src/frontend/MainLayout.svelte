@@ -54,8 +54,8 @@
 
     let rightHeight = 0
 
-    // a picture or video only has one button, so it needs no second column
-    $: canSwitchLayout = isPresenting && isCombined
+    // also with nothing for the second column, so the outputs do not move when another item is opened
+    $: canSwitchLayout = isPresenting
     $: isColumns = canSwitchLayout && $hasColumns
     const columnsWidth = Math.max(560, Math.min(800, Math.round(window.innerWidth * 0.44)))
     $: rightPanel = isColumns ? { id: "rightPanelColumns", defaultWidth: columnsWidth, maxWidth: 1100 } : isPresenting ? { id: "rightPanelPresent", defaultWidth: 400, maxWidth: 800 } : { id: "rightPanel", defaultWidth: DEFAULT_WIDTH, maxWidth: DEFAULT_WIDTH * 2.2 }

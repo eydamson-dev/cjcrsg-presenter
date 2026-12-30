@@ -403,7 +403,8 @@
 
     .main.combined.isColumn {
         flex: 0 0 44%;
-        min-width: 0;
+        /* room for "On screen now" beside its buttons in a small window */
+        min-width: 230px;
         max-height: none;
         border-inline-start: 1px solid var(--primary-lighter);
     }

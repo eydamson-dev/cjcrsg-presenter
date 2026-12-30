@@ -1,18 +1,16 @@
 <script lang="ts">
-    import { activeProject, activeShow, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
+    import { activeProject, activeShow, dictionary, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { getBackgroundName } from "../helpers/backgroundName"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { translateText } from "../../utils/language"
     import { openProjectItem } from "../show/project"
-    import { switchLayout } from "./presentLayout"
+    import { hasColumns, switchLayout } from "./presentLayout"
 
     export let showMore: boolean
     export let canSwitchLayout = false
-
-    // only the icon when there is no room for the word
-    let width = 0
 
     $: outputId = getActiveOutputs($outputs, true, true, true)[0]
     $: out = $outputs[outputId]?.out
@@ -35,46 +33,47 @@
     }
 </script>
 
-<div class="bar" class:isCleared bind:clientWidth={width}>
-    <span class="title"><T id={isCleared ? "present.nothing_on_screen" : "present.on_screen_now"} /></span>
-
-    {#if !isCleared && otherShowId}
-        <button class="other" on:click={openOther}
-            ><p>{otherName}</p>
-            <Icon id="arrow_right" size={0.9} white /></button
-        >
-    {:else if !isCleared && otherName}
-        <span class="other"><p>{otherName}</p></span>
-    {/if}
-
+<div class="bar" class:isCleared>
+    <!-- first, so the title and the name flow around the buttons, and a long name gets a full line below them -->
     <div class="right">
         {#if $outLocked}
-            <MaterialButton style="padding: 4px 8px;" title="preview._unlock [Ctrl+L]" on:click={() => outLocked.set(false)} white>
+            <MaterialButton style="padding: 2px 8px;" title="preview._unlock [Ctrl+L]" on:click={() => outLocked.set(false)} white>
                 <Icon id="locked" size={0.9} white />
                 <T id="present.locked" />
             </MaterialButton>
         {/if}
 
         {#if canSwitchLayout}
-            <MaterialButton id="switchLayout" class="switchLayout" style="padding: 3px 8px;gap: 5px;font-size: 0.85em;" title="present.switch_layout" on:click={switchLayout} white>
-                <Icon id="layout" size={0.9} white />
-                {#if width > 265}<T id="present.layout" />{/if}
-            </MaterialButton>
+            <button id="switchLayout" class="switchLayout" class:columns={$hasColumns} role="switch" aria-checked={$hasColumns} aria-label={translateText("present.switch_layout", $dictionary)} data-title={translateText("present.switch_layout", $dictionary)} on:click={switchLayout}>
+                <span class="knob"></span>
+                <span class="side below"><Icon id="layoutBelow" white /></span>
+                <span class="side beside"><Icon id="layoutBeside" white /></span>
+            </button>
         {/if}
 
-        <MaterialButton style="padding: 4px 8px;" icon="more" title={showMore ? "actions.close" : "present.more_controls"} on:click={() => (showMore = !showMore)} white />
+        <MaterialButton style="padding: 2px 8px;" icon="more" title={showMore ? "actions.close" : "present.more_controls"} on:click={() => (showMore = !showMore)} white />
     </div>
+
+    <span class="title"><T id={isCleared ? "present.nothing_on_screen" : "present.on_screen_now"} /></span>
+
+    {#if !isCleared && otherShowId}
+        <button class="other" on:click={openOther}
+            ><p class="name">{otherName}</p>
+            <Icon id="arrow_right" size={0.9} white /></button
+        >
+    {:else if !isCleared && otherName}
+        <span class="other"><p class="name">{otherName}</p></span>
+    {/if}
 </div>
 
 <style>
     .bar {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+        display: flow-root;
 
-        height: 36px;
+        padding-block: 8px;
         padding-inline-start: 12px;
         flex-shrink: 0;
+        line-height: 20px;
 
         color: white;
         background-color: var(--live);
@@ -87,25 +86,23 @@
         color: inherit !important;
     }
 
-    .bar :global(button.switchLayout) {
-        border: 1px solid rgb(255 255 255 / 0.4) !important;
-    }
-    .bar.isCleared :global(button.switchLayout) {
-        border-color: var(--primary-lighter) !important;
-    }
-
     .title {
+        display: inline-block;
+        vertical-align: top;
+        margin-inline-end: 6px;
+
         font-weight: bold;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     .other {
-        display: flex;
+        display: inline-flex;
+        vertical-align: top;
         align-items: center;
         gap: 2px;
-        min-width: 0;
+        max-width: 100%;
+        height: 20px;
+        padding-inline-end: 6px;
 
         font: inherit;
         font-size: 0.9em;
@@ -113,16 +110,63 @@
         background: none;
         border: none;
     }
+    .name {
+        min-width: 0;
+    }
     button.other {
         cursor: pointer;
+    }
+    button.other .name {
         text-decoration: underline;
         text-underline-offset: 3px;
     }
 
+    /* as high as one line, so the second line is free */
     .right {
+        float: inline-end;
         display: flex;
         align-items: center;
-        margin-inline-start: auto;
+        height: 20px;
+        margin-inline-start: 4px;
+    }
+
+    .switchLayout {
+        position: relative;
+        display: flex;
         flex-shrink: 0;
+        width: 62px;
+        height: 26px;
+
+        /* darkens the color of the bar, red or not */
+        background-color: rgb(0 0 0 / 0.45);
+        border: 1px solid rgb(255 255 255 / 0.55);
+        border-radius: 13px;
+        cursor: pointer;
+    }
+    .knob {
+        position: absolute;
+        top: 1px;
+        inset-inline-start: 1px;
+        width: 30px;
+        height: 22px;
+
+        background-color: white;
+        border-radius: 11px;
+        transition: inset-inline-start 0.15s;
+    }
+    .columns .knob {
+        inset-inline-start: 29px;
+    }
+    .side {
+        position: relative;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        color: rgb(255 255 255 / 0.6);
+    }
+    .switchLayout:not(.columns) .below,
+    .switchLayout.columns .beside {
+        color: #161c33;
     }
 </style>
