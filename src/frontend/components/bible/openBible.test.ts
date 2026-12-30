@@ -27,7 +27,7 @@ vi.mock("../drawer/bible/scripture", () => ({
 }))
 
 import * as stores from "../../stores"
-import { addPlacesToService, addVersesToService, clearSelection, getScriptureSource, getSelectionName, openBiblePage, openItemPage, openChapter, openedBible, selectChapter, selectVerses } from "./openBible"
+import { addPlacesToService, addVersesToService, clearSelection, getCloseChapter, getScriptureSource, getSelectionName, openBiblePage, openItemPage, openChapter, openedBible, reopenChapter, selectChapter, selectVerses } from "./openBible"
 
 const { activePage, activeScripture, activeShow, drawerTabsData, scriptures, showsCache } = stores as any
 const reference = () => get<any>(activeScripture).reference
@@ -87,6 +87,32 @@ describe("opening a chapter", () => {
 
         expect(await openChapter(43, 4)).toBe(true)
         expect(get(openedBible).error).toBe("")
+    })
+
+    it("goes to the chapters beside it, also in another book", async () => {
+        const go = async (step: 1 | -1) => {
+            const close = getCloseChapter(get(openedBible), step)
+            if (!close) return null
+            await openChapter(close.book, close.chapter)
+            return `${get(openedBible).book} ${get(openedBible).chapter}`
+        }
+        expect([await go(1), await go(1)]).toEqual(["43 4", null])
+
+        await openChapter("43", 2)
+        expect([await go(-1), await go(-1), await go(1)]).toEqual(["43 1", "42 4", "43 1"])
+
+        await openChapter(42, 1)
+        expect(await go(-1)).toBe(null)
+        expect(getCloseChapter({ ...get(openedBible), chapters: [], chapter: null }, 1)).toBe(null)
+    })
+
+    it("tries the last chapter of a book again", async () => {
+        mocks.load.mockRejectedValueOnce(new Error("no internet"))
+        await openChapter(42, "last")
+        expect(get(openedBible).error).toBe("failed")
+
+        await reopenChapter()
+        expect(get(openedBible)).toMatchObject({ book: 42, chapter: 4, error: "" })
     })
 
     it("opens another Bible when the open one was removed", async () => {

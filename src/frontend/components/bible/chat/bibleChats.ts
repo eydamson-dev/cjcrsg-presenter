@@ -3,7 +3,7 @@ import { derived, get, writable } from "svelte/store"
 import type { AiFailReason } from "../../../../types/ai/Ai"
 import { Main } from "../../../../types/IPC/Main"
 import { requestMain, sendMain } from "../../../IPC/main"
-import { ai, projects, projectTemplates, scriptures } from "../../../stores"
+import { activePopup, ai, projects, projectTemplates, scriptures } from "../../../stores"
 import { isMainWindow, newToast } from "../../../utils/common"
 import { translateText } from "../../../utils/language"
 import { openService } from "../../service/openService"
@@ -32,6 +32,16 @@ export const bibleChats = writable<BibleChats>({})
 export const waitingChats = writable<string[]>([])
 
 export const isChatOpen = writable(false)
+
+/** Set when the field of the chat should get the cursor. */
+export const chatFieldWanted = writable(false)
+
+/** Opens the chat beside the Bible, and "Connect your AI" over it when there is none. */
+export function openChat() {
+    isChatOpen.set(true)
+    chatFieldWanted.set(true)
+    if (!isConnected()) activePopup.set("connect_ai")
+}
 
 const serviceId = derived(openService, (service) => service?.id || NO_SERVICE)
 
@@ -148,8 +158,10 @@ export function retry(): boolean {
     return true
 }
 
+const isConnected = () => (get(ai).llm?.provider || "none") !== "none"
+
 function canAsk(id: string) {
-    return isMainWindow() && (get(ai).llm?.provider || "none") !== "none" && !get(waitingChats).includes(id)
+    return isMainWindow() && isConnected() && !get(waitingChats).includes(id)
 }
 
 async function ask(id: string) {

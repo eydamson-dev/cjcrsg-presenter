@@ -14,7 +14,9 @@
     import Center from "../system/Center.svelte"
     import BibleRow from "./BibleRow.svelte"
     import BibleSearch from "./BibleSearch.svelte"
-    import { addVersesToService, clearSelection, getSelectionName, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
+    import BibleChat from "./chat/BibleChat.svelte"
+    import { isChatOpen } from "./chat/bibleChats"
+    import { addVersesToService, clearSelection, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
     import VerseList from "./VerseList.svelte"
 
     selected.set({ id: "scripture", data: [] })
@@ -54,6 +56,12 @@
         clearSelection()
         if (await openChapter(book, number)) selectChapter()
     }
+
+    // CHAPTERS, BESIDE THE CHAT
+
+    $: chapterName = `${bookNames[books.findIndex((a) => isSame(a.number, book))] || ""} ${chapter || ""}`.trim()
+    $: previousChapter = getCloseChapter($openedBible, -1)
+    $: nextChapter = getCloseChapter($openedBible, 1)
 
     // ADD
 
@@ -98,7 +106,9 @@
             <BibleSearch />
 
             <div class="columns">
-                {#if books.length}
+                {#if $isChatOpen}
+                    <div class="chat"><BibleChat /></div>
+                {:else if books.length}
                     <div class="books" bind:this={booksElem}>
                         {#each books as item, i}
                             {#if i === newTestament && i > 0}
@@ -118,20 +128,34 @@
                 {/if}
 
                 <div class="text">
-                    {#if error}
-                        <Center>
-                            <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
-                            <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={() => openChapter(book, chapter)}>
-                                <T id="bible.try_again" />
+                    {#if $isChatOpen}
+                        <div class="chapterHead">
+                            <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
+                                <Icon id="previous" size={1.2} />
                             </MaterialButton>
-                        </Center>
-                    {:else if !verses}
-                        <div class="loading"><Loader /></div>
-                    {:else if verses.length}
-                        <VerseList {verses} {selectedNumbers} {copyright} />
-                    {:else}
-                        <Center faded><T id="empty.general" /></Center>
+                            <span class="chapterName" data-title={chapterName}>{chapterName}</span>
+                            <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
+                                <Icon id="next" size={1.2} />
+                            </MaterialButton>
+                        </div>
                     {/if}
+
+                    <div class="chapterText">
+                        {#if error}
+                            <Center>
+                                <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
+                                <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
+                                    <T id="bible.try_again" />
+                                </MaterialButton>
+                            </Center>
+                        {:else if !verses}
+                            <div class="loading"><Loader /></div>
+                        {:else if verses.length}
+                            <VerseList {verses} {selectedNumbers} {copyright} />
+                        {:else}
+                            <Center faded><T id="empty.general" /></Center>
+                        {/if}
+                    </div>
                 </div>
             </div>
 
@@ -234,10 +258,42 @@
         opacity: 0.7;
     }
 
-    .text {
-        flex: 1;
+    /* a little under half, and the verses keep enough room in a small window */
+    .chat {
+        flex: 0 1 49%;
         min-width: 0;
+        border-inline-end: 2px solid var(--primary-lighter);
+    }
+
+    .text {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 220px;
         background-color: var(--primary-darkest);
+    }
+    /* as high as the head of the chat */
+    .chapterHead {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 4px;
+
+        height: 42px;
+        padding-inline: 10px;
+        border-bottom: 1px solid var(--primary-lighter);
+    }
+    .chapterName {
+        min-width: 0;
+        font-size: 0.95em;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .chapterText {
+        flex: 1;
+        min-height: 0;
     }
     .error {
         padding: 0 20px;

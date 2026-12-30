@@ -9,6 +9,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
     import { highlightText } from "../quicksearch/searchHighlight"
+    import { isChatOpen, openChat } from "./chat/bibleChats"
     import { type Found, type SearchAnswer, searchBible } from "./bibleSearch"
     import { bibleSide, toggleHistory } from "./liveVerses"
     import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
@@ -186,6 +187,12 @@
         toggleHistory()
     }
 
+    function toggleChat() {
+        isOpen = false
+        if ($isChatOpen) isChatOpen.set(false)
+        else openChat()
+    }
+
     // opened from another part of the app
     $: if ($searchWanted && field) takeFocus()
     async function takeFocus() {
@@ -223,6 +230,10 @@
             <Icon id="history" size={1.2} white />
         </MaterialButton>
     </div>
+
+    <MaterialButton variant="contained" icon="ai" style="flex-shrink: 0;height: 36px;padding: 0 15px;" on:click={toggleChat}>
+        <T id="bible.ask_ai" />
+    </MaterialButton>
 </div>
 
 {#if isOpen}
@@ -294,6 +305,7 @@
         display: flex;
         align-items: center;
         flex-shrink: 0;
+        gap: 10px;
 
         height: 52px;
         padding: 0 10px;

@@ -79,13 +79,18 @@ export function openSelection() {
 }
 
 let latest = 0
+let wanted: Parameters<typeof openChapter> = []
+
+/** Tries the last chapter again, after an error. */
+export const reopenChapter = () => openChapter(...wanted)
 
 /**
- * Opens a chapter of the open Bible, or the first one there is. Verses that are selected in another chapter of the book stay selected.
+ * Opens a chapter of the open Bible, or the first one there is. "last" is the last one of the book. Verses that are selected in another chapter of the book stay selected.
  * Returns if it was opened: false if it failed, or if something else was opened meanwhile.
  */
 export async function openChapter(bookNumber?: BookNumber | null, chapterNumber?: BookNumber | null): Promise<boolean> {
     const loadId = ++latest
+    wanted = [bookNumber, chapterNumber]
     const isStale = () => loadId !== latest
     const update = (data: Partial<OpenedBible>) => openedBible.update((a) => ({ ...a, ...data }))
 
@@ -123,7 +128,8 @@ export async function openChapter(bookNumber?: BookNumber | null, chapterNumber?
         if (isStale()) return false
         const chapters = book.data.chapters.map((a) => Number(a?.number)).filter(Boolean)
         if (!chapters.length) throw new Error("The book has no chapters")
-        const chapter = chapters.includes(Number(chapterNumber)) ? Number(chapterNumber) : chapters[0]
+        const first = chapterNumber === "last" ? chapters[chapters.length - 1] : chapters[0]
+        const chapter = chapters.includes(Number(chapterNumber)) ? Number(chapterNumber) : first
         update({ chapters, chapter })
 
         const chapterData = await inTime(book.getChapter(chapter))
@@ -140,6 +146,19 @@ export async function openChapter(bookNumber?: BookNumber | null, chapterNumber?
         if (!isStale()) update({ error: "failed" })
         return false
     }
+}
+
+/** The chapter before or after the open one, also in the book beside it. Null at the ends of the Bible, and while the book is loading. */
+export function getCloseChapter({ books, book, chapters, chapter }: OpenedBible, step: 1 | -1): { book: BookNumber; chapter: BookNumber } | null {
+    const index = chapters.findIndex((a) => a === chapter)
+    const bookIndex = books.findIndex((a) => String(a.number) === String(book))
+    if (index < 0 || bookIndex < 0) return null
+
+    const close = chapters[index + step]
+    if (close) return { book: books[bookIndex].number, chapter: close }
+
+    const closeBook = books[bookIndex + step]
+    return closeBook ? { book: closeBook.number, chapter: step > 0 ? "first" : "last" } : null
 }
 
 // a request without an answer should not load forever

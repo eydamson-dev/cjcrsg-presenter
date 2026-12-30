@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ ask: vi.fn(), toast: vi.fn(), saved: {} as any, loads: vi.fn(), saves: vi.fn(), isMain: true, stores: {} as any }))
 // the same ones after a restart
-Object.assign(mocks.stores, Object.fromEntries(["ai", "projects", "projectTemplates", "scriptures", "service"].map((id) => [id, writable({})])))
+Object.assign(mocks.stores, Object.fromEntries(["activePopup", "ai", "projects", "projectTemplates", "scriptures", "service"].map((id) => [id, writable({})])))
 vi.mock("../../../stores", () => mocks.stores)
 vi.mock("../../../utils/common", () => ({ isMainWindow: () => mocks.isMain, newToast: mocks.toast }))
 vi.mock("../../../utils/language", () => ({ translateText: (id: string) => (id === "bible.without_service" ? "Without a service" : "Unnamed") }))
@@ -134,6 +134,18 @@ describe("asking", () => {
         expect(mocks.ask.mock.calls[0][0][0].content).toContain("<notes>\n1. The father runs\n</notes>")
         expect(mocks.ask.mock.calls[0][1].kind).toBe("notes")
         expect(messages().map((a) => a.kind)).toEqual(["notes", "notes"])
+    })
+})
+
+describe("opening", () => {
+    it("wants the cursor, and only asks to connect an AI when there is none", () => {
+        mocks.stores.activePopup.set(null)
+        chat.openChat()
+        expect([get(chat.isChatOpen), get(chat.chatFieldWanted), get(mocks.stores.activePopup)]).toEqual([true, true, null])
+
+        mocks.stores.ai.set({ llm: { provider: "none" } })
+        chat.openChat()
+        expect(get(mocks.stores.activePopup)).toBe("connect_ai")
     })
 })
 
