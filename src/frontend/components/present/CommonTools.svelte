@@ -210,7 +210,8 @@
     }
     /* side by side from about 1080px */
     .box {
-        flex: 0 1 662px;
+        flex: 0 1 676px;
+        padding-inline-end: 14px;
     }
     .transform {
         flex: 1 1 420px;
@@ -243,6 +244,11 @@
     .slider {
         flex: 1 1 70px;
         max-width: 85px;
+    }
+    /* as high as the buttons, so all names are on one line */
+    .slider :global(input),
+    .wide :global(input) {
+        height: 32px;
     }
     .lines :global(.buttons button) {
         flex: 1;

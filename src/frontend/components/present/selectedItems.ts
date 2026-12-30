@@ -21,6 +21,16 @@ export function getKind(item: Item): string {
     return getMediaType(getExtension(item.src || "")) === "video" ? "video" : "picture"
 }
 
+export interface SlideItems {
+    slide: string
+    count: number
+}
+
+/** An item was added to the slide and is selected: its tools should be seen at once. */
+export function isJustAdded(before: SlideItems, now: SlideItems, chosen: number[]) {
+    return before.slide === now.slide && now.count === before.count + 1 && chosen.length === 1 && chosen[0] === before.count
+}
+
 const KIND_NAMES: { [kind: string]: string } = { text: "edit.text", picture: "drawer.picture", chat: "chat.chat" }
 export const getKindName = (kind: string) => KIND_NAMES[kind] || `items.${kind}`
 
@@ -38,7 +48,11 @@ export function getSelection(items: Item[], chosen: number[]): ItemSelection {
 export function getItemName(item: Item) {
     const kind = getKind(item)
     if (kind !== "text") return { key: getKindName(kind), words: "", file: item.type === "media" ? item.device?.name || getFileName(item.src || "") : "" }
-    const words = getItemText(item).replace(/\s+/g, " ").trim()
+    const words = (item.lines || [])
+        .map((line) => getItemText({ ...item, lines: [line] }))
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim()
     return { key: words ? "" : "present.empty_text", words: words.slice(0, 50), file: "" }
 }
 

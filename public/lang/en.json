@@ -359,7 +359,7 @@
         "several_items": "$1 items",
         "items": "Items",
         "empty_text": "Empty text",
-        "click_to_select": "Click one to select it",
+        "click_to_select": "Click one to select it. Hold Ctrl to pick more",
         "selected": "Selected",
         "click_for_tools": "Click one to see its tools",
         "line_up": "Line up",

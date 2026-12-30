@@ -6,7 +6,7 @@ vi.mock("../helpers/historyHelpers", () => ({ setDrawerTabData: () => null }))
 vi.mock("../helpers/media", () => ({ getExtension: (path: string) => path.split(".").pop(), getFileName: (path: string) => path, getMediaType: (extension: string) => (extension === "mp4" ? "video" : "image") }))
 
 import { readCommon } from "./commonTools"
-import { getSelection, lineUp, type LineUpTo } from "./selectedItems"
+import { getItemName, getSelection, isJustAdded, lineUp, type LineUpTo } from "./selectedItems"
 
 const text: any = { type: "text", style: "", lines: [] }
 const olderText: any = { style: "", lines: [] }
@@ -35,6 +35,27 @@ describe("the selected items", () => {
     it("leave out one that is gone", () => {
         expect(getSelection([text, timer], [1, 5]).indexes).toEqual([1])
         expect(getSelection([text, timer], [5]).indexes).toEqual([0, 1])
+    })
+})
+
+describe("the name of an item", () => {
+    it("has a space between the lines of a text", () => {
+        const line = (value: string) => ({ align: "", text: [{ value, style: "" }] })
+        expect(getItemName({ style: "", type: "text", lines: [line("Youth night"), line("Friday")] }).words).toBe("Youth night Friday")
+        expect(getItemName({ style: "", type: "text", lines: [] }).key).toBe("present.empty_text")
+    })
+})
+
+describe("an added item", () => {
+    const before = { slide: "a", count: 2 }
+    it("is new when it is the last one and selected", () => {
+        expect(isJustAdded(before, { slide: "a", count: 3 }, [2])).toBe(true)
+    })
+    it("is not new on another slide, when nothing was added, or when something else is selected", () => {
+        expect(isJustAdded(before, { slide: "b", count: 3 }, [2])).toBe(false)
+        expect(isJustAdded(before, before, [2])).toBe(false)
+        expect(isJustAdded(before, { slide: "a", count: 3 }, [0])).toBe(false)
+        expect(isJustAdded(before, { slide: "a", count: 3 }, [])).toBe(false)
     })
 })
 

@@ -202,6 +202,8 @@
 
         height: 100%;
         width: 100%;
+        /* it's as big as the shortest side, so it stays round in a wide box */
+        container-type: size;
     }
 
     /* https://stackoverflow.com/a/6542623 */
@@ -215,9 +217,12 @@
         content: "";
         position: absolute;
         /* transition: 0.5s --percentage; */
-        /* border-radius: 50%; */
+        border-radius: 50%;
 
         inset: 0;
+        width: 100cqmin;
+        height: 100cqmin;
+        margin: auto;
         background:
             radial-gradient(farthest-side, var(--color) 98%, #0000) top/var(--lineWidth) var(--lineWidth) no-repeat,
             conic-gradient(var(--color) calc(var(--percentage) * 1%), #0000 0);

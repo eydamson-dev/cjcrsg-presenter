@@ -23,7 +23,7 @@
     import PictureTools from "./PictureTools.svelte"
     import { changeSource, getPlaying, hasOwnPlaying, openedCrop, PLAYING_KEYS, playingItem, type Playing, type Source } from "./playingTools"
     import PlayingTools from "./PlayingTools.svelte"
-    import { getSelection, lineUp, type LineUpTo } from "./selectedItems"
+    import { getSelection, isJustAdded, lineUp, type LineUpTo } from "./selectedItems"
     import { canChangeShow } from "./setBackground"
     import SeveralItems from "./SeveralItems.svelte"
     import { changeSlideBoxes } from "./slideActions"
@@ -131,6 +131,15 @@
     }
 
     let pressed = "item"
+    let isDuplicating = false
+    // something new opens its own tools. This has to be before "active", as that is only read once
+    let seenItems = { slide: "", count: 0 }
+    $: noteItems({ slide: `${showId}_${slideId}`, count: items.length }, $activeEdit.items)
+    function noteItems(now: typeof seenItems, selectedItems: number[]) {
+        if (!isDuplicating && isJustAdded(seenItems, now, selectedItems)) pressed = "item"
+        isDuplicating = false
+        seenItems = now
+    }
     // an empty slide has only these two. The pressed tab is back when there is an item again
     $: active = items.length || pressed === "background" ? pressed : "slide"
 
@@ -203,8 +212,11 @@
         else if (action === "pasteToAll") pasteWholeStyle(showId, slideId, chosen, true)
         else if (action === "resetStyle") resetWholeStyles(showId, slideId, indexes)
         else {
-            if (action === "duplicate") duplicateItems(showId, slideId, indexes)
-            else if (action === "delete") deleteItems(showId, slideId, indexes)
+            if (action === "duplicate") {
+                // the same tools go on with the copy
+                isDuplicating = true
+                duplicateItems(showId, slideId, indexes)
+            } else if (action === "delete") deleteItems(showId, slideId, indexes)
             else orderItems(showId, slideId, getLayerOrder(items.length, indexes, action))
             // the items have other places in the list now
             openedKey = ""
