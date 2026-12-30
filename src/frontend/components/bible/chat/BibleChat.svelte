@@ -131,6 +131,12 @@
         // it counts from the bottom, and stays there when the cards come
         messagesElem?.scrollTo({ top: 0 })
     }
+
+    /** A new answer that does not fit is read from its start, unless someone scrolled away. */
+    function showStart({ detail: answer }: CustomEvent<HTMLElement>) {
+        if (!messagesElem || Math.abs(messagesElem.scrollTop) > 5 || answer.offsetHeight < messagesElem.clientHeight) return
+        answer.scrollIntoView({ block: "start" })
+    }
 </script>
 
 <div class="bibleChat">
@@ -152,7 +158,7 @@
             <div class="list">
                 {#each messages as message, i (message.id)}
                     {#if message.role === "assistant"}
-                        <ChatAnswer {message} />
+                        <ChatAnswer {message} on:ready={(e) => i === messages.length - 1 && showStart(e)} />
                     {:else}
                         {#if message.kind === "notes"}
                             <button class="question notes" dir="auto" on:click={() => (shownNotes[message.id] = !shownNotes[message.id])}>

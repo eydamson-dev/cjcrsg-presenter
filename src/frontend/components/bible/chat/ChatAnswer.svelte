@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { createEventDispatcher, onDestroy, tick } from "svelte"
     import { customScriptureBooks, dictionary, scriptures, scriptureSettings } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import T from "../../helpers/T.svelte"
@@ -12,6 +12,10 @@
     import { getSentence, type PlaceCards, readCards } from "./placeCards"
 
     export let message: ChatMessage
+
+    const dispatch = createEventDispatcher<{ ready: HTMLElement }>()
+    let answerElem: HTMLElement | undefined
+    let isReady = false
 
     let cards: PlaceCards | null = null
 
@@ -37,7 +41,13 @@
         cards = null
         const places = message.places || []
         const result: PlaceCards = places.length ? await readCards($openBibleId, places, { names: $customScriptureBooks[$openBibleId], divider: $scriptureSettings.referenceDivider || ":" }) : { found: [], error: "" }
-        if (readId === latest) cards = result
+        if (readId !== latest) return
+        cards = result
+
+        if (isReady) return
+        isReady = true
+        await tick()
+        if (answerElem) dispatch("ready", answerElem)
     }
     onDestroy(() => {
         latest++
@@ -61,7 +71,7 @@
     }
 </script>
 
-<div class="answer" use:whenSeen>
+<div class="answer" bind:this={answerElem} use:whenSeen>
     {#if !cards}
         <div class="loading"><Loader size={0.6} /></div>
     {:else}
@@ -94,6 +104,8 @@
 
 <style>
     .answer {
+        scroll-margin-top: 12px;
+
         display: flex;
         flex-direction: column;
         gap: 10px;
