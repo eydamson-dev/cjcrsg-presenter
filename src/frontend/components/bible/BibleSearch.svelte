@@ -1,8 +1,9 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activeScripture, customScriptureBooks, dictionary, scriptures, scriptureSettings, selected } from "../../stores"
+    import { activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, guideActive, scriptures, scriptureSettings, selected } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
+    import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { loadJsonBible } from "../drawer/bible/scripture"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
@@ -11,6 +12,8 @@
     import { highlightText } from "../quicksearch/searchHighlight"
     import { chatDraft, isChatOpen, openChat, sendQuestion } from "./chat/bibleChats"
     import { type Found, type SearchAnswer, searchBible } from "./bibleSearch"
+    import BookMode from "./BookMode.svelte"
+    import { rememberBookNames } from "./bookMode"
     import { bibleSide, toggleHistory } from "./liveVerses"
     import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
     import { showVerses } from "./showVerses"
@@ -37,6 +40,48 @@
     $: textChanged($searchText)
     function textChanged(text: string) {
         isOpen = !!text.trim()
+    }
+
+    // BOOK MODE
+
+    let isBookMode = false
+    // empty while another Bible is loading
+    $: books = $openedBible.id === id ? $openedBible.books : []
+    $: rememberBookNames(id, books, $customScriptureBooks[id])
+
+    $: if (!books.length || $searchText || $searchWanted) isBookMode = false
+
+    function openBooks() {
+        if (!books.length) return false
+
+        searchText.set("")
+        isOpen = false
+        isBookMode = true
+        return true
+    }
+
+    // chapter and verse are typed behind the name
+    async function takeBook(text: string) {
+        isBookMode = false
+        searchText.set(text)
+        await tick()
+        field?.focus()
+        field?.setSelectionRange(text.length, text.length)
+    }
+
+    async function closeBooks(toSearch: boolean) {
+        isBookMode = false
+        if (!toSearch) return
+        await tick()
+        field?.focus()
+    }
+
+    // "/" from anywhere on the page
+    function pageKeydown(e: KeyboardEvent) {
+        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+        if ($activePopup || $contextActive || $guideActive || isTypingTarget(e.target as Element)) return
+
+        if (openBooks()) e.preventDefault()
     }
 
     // SEARCH
@@ -170,7 +215,9 @@
     function keydown(e: KeyboardEvent) {
         if (e.isComposing) return
 
-        if (e.key === "Escape") {
+        if (e.key === "/" && !e.ctrlKey && !e.metaKey) {
+            if (openBooks()) e.preventDefault()
+        } else if (e.key === "Escape") {
             if (!$searchText) return
             // it would also clear the screen
             e.preventDefault()
@@ -196,7 +243,9 @@
     }
 
     function mousedown(e: MouseEvent) {
-        if (!(e.target as Element).closest(".bibleSearch")) isOpen = false
+        if ((e.target as Element).closest(".bibleSearch")) return
+        isOpen = false
+        isBookMode = false
     }
 
     function showHistory() {
@@ -206,6 +255,7 @@
 
     function toggleChat() {
         isOpen = false
+        isBookMode = false
         if ($isChatOpen) isChatOpen.set(false)
         else openChat()
     }
@@ -225,28 +275,37 @@
     })
 </script>
 
-<svelte:window on:mousedown={mousedown} />
+<svelte:window on:mousedown={mousedown} on:keydown={pageKeydown} />
 
 <div class="find bibleSearch">
-    <div class="field">
-        <Icon id="search" white />
-        <input class="input" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.search_placeholder", $dictionary)} bind:this={field} bind:value={$searchText} on:input={open} on:focus={open} on:click={open} on:keydown={keydown} />
-        {#if $searchText}
-            <MaterialButton
-                style="padding: 6px;"
-                title="clear.general"
-                on:click={() => {
-                    close()
-                    field?.focus()
-                }}
-            >
-                <Icon id="close" white />
+    {#if isBookMode}
+        <BookMode {id} {books} on:pick={(e) => takeBook(e.detail)} on:close={(e) => closeBooks(e.detail)} />
+    {:else}
+        <div class="field">
+            <Icon id="search" white />
+            <input class="input" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.search_placeholder", $dictionary)} bind:this={field} bind:value={$searchText} on:input={open} on:focus={open} on:click={open} on:keydown={keydown} />
+            {#if $searchText}
+                <MaterialButton
+                    style="padding: 6px;"
+                    title="clear.general"
+                    on:click={() => {
+                        close()
+                        field?.focus()
+                    }}
+                >
+                    <Icon id="close" white />
+                </MaterialButton>
+            {/if}
+            <MaterialButton style="padding: 5px 9px;gap: 7px;" title="bible.find_book [/]" disabled={!books.length} on:click={openBooks}>
+                <Icon id="scripture" white />
+                <T id="bible.search_books" />
+                <span class="key">/</span>
             </MaterialButton>
-        {/if}
-        <MaterialButton style="padding: 6px;" title="popup.history [Ctrl+H]" isActive={$bibleSide === "history"} on:click={showHistory}>
-            <Icon id="history" size={1.2} white />
-        </MaterialButton>
-    </div>
+            <MaterialButton style="padding: 6px;" title="popup.history [Ctrl+H]" isActive={$bibleSide === "history"} on:click={showHistory}>
+                <Icon id="history" size={1.2} white />
+            </MaterialButton>
+        </div>
+    {/if}
 
     <MaterialButton variant="contained" icon="ai" style="flex-shrink: 0;height: 36px;padding: 0 15px;" on:click={toggleChat}>
         <T id="bible.ask_ai" />
@@ -336,7 +395,7 @@
         border-bottom: 2px solid var(--primary-lighter);
     }
 
-    .field {
+    :global(.bibleSearch .field) {
         display: flex;
         flex: 1;
         align-items: center;
@@ -349,10 +408,10 @@
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
     }
-    .field:focus-within {
+    :global(.bibleSearch .field:focus-within) {
         border-color: var(--secondary);
     }
-    .input {
+    :global(.bibleSearch .input) {
         flex: 1;
         min-width: 0;
 
@@ -362,13 +421,23 @@
         border: none;
         outline: none;
     }
-    .input::placeholder {
+    :global(.bibleSearch .input::placeholder) {
         color: var(--text);
         opacity: 0.4;
     }
 
+    .key {
+        padding: 3px 7px;
+
+        font-size: 0.8em;
+        font-weight: 600;
+        line-height: 1;
+        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+        border-radius: 4px;
+    }
+
     /* over the page, below the field, and never taller than the page */
-    .overlay {
+    :global(.overlay.bibleSearch) {
         position: absolute;
         inset: 49px 10px 8px;
         z-index: 5;
@@ -377,7 +446,7 @@
         flex-direction: column;
         pointer-events: none;
     }
-    .results {
+    :global(.bibleSearch .results) {
         display: flex;
         flex-direction: column;
         min-height: 0;
@@ -388,7 +457,7 @@
         box-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
         pointer-events: auto;
     }
-    .list {
+    :global(.bibleSearch .list) {
         overflow: hidden auto;
     }
 
@@ -397,7 +466,7 @@
         justify-content: center;
         padding: 18px;
     }
-    .message {
+    :global(.bibleSearch .message) {
         padding: 14px;
         white-space: normal;
     }
@@ -407,14 +476,14 @@
         padding-bottom: 14px;
     }
 
-    .heading {
+    :global(.bibleSearch .heading) {
         padding: 12px 14px 4px;
         font-size: 0.8em;
         font-weight: bold;
         opacity: 0.6;
     }
 
-    .result {
+    :global(.bibleSearch .result) {
         display: flex;
         align-items: baseline;
         gap: 14px;
@@ -431,14 +500,14 @@
         border: none;
         cursor: pointer;
     }
-    .result.isActive {
+    :global(.bibleSearch .result.isActive) {
         background-color: var(--hover);
     }
-    .result :global(svg) {
+    :global(.bibleSearch .result svg) {
         flex-shrink: 0;
         align-self: center;
     }
-    .name {
+    :global(.bibleSearch .name) {
         flex-shrink: 0;
         max-width: 40%;
         min-width: 90px;
@@ -472,7 +541,7 @@
         background-color: color-mix(in srgb, var(--secondary) 35%, transparent);
         border-radius: 2px;
     }
-    .count {
+    :global(.bibleSearch .count) {
         flex-shrink: 0;
         font-size: 0.9em;
         opacity: 0.6;
@@ -489,7 +558,7 @@
         white-space: nowrap;
     }
 
-    .keys {
+    :global(.bibleSearch .keys) {
         display: flex;
         flex-wrap: wrap;
         flex-shrink: 0;
@@ -499,7 +568,7 @@
         border-top: 1px solid var(--primary-lighter);
         font-size: 0.85em;
     }
-    .keys span {
+    :global(.bibleSearch .keys span) {
         opacity: 0.8;
     }
 </style>
