@@ -24,6 +24,7 @@
     import Actions from "./Actions.svelte"
     import BackgroundName from "./BackgroundName.svelte"
     import { getBackgroundName } from "../helpers/backgroundName"
+    import { getWebsitePicture } from "../helpers/websitePicture"
     import BreakCountdown from "./BreakCountdown.svelte"
     import Icons from "./Icons.svelte"
     import Textbox from "./Textbox.svelte"
@@ -159,7 +160,8 @@
 
     $: ownStyle = player || isInput ? withoutPlace(bg?.style) : bg?.style
     $: shownMediaStyle = layBackgroundStyle(player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle, ownStyle)
-    $: stillPicture = (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath !== failedThumbnail ? thumbnailPath : ""
+    $: onlinePicture = stillIcon === "youtube" || stillIcon === "vimeo" ? thumbnailPath : disableThumbnails ? "" : getWebsitePicture(player)
+    $: stillPicture = onlinePicture !== failedThumbnail ? onlinePicture : ""
 
     $: group = slide.group
     $: if (slide.globalGroup && $groups[slide.globalGroup]) {
@@ -349,7 +351,7 @@
                                     {#if stillPicture}
                                         <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>
                                             <div class="stillFrame" style={getElementCSS(ownStyle)}>
-                                                <img class="stillPicture" class:youtube={stillIcon === "youtube"} src={stillPicture} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
+                                                <img class="stillPicture" class:youtube={stillIcon === "youtube"} class:website={stillIcon === "web"} src={stillPicture} alt="" on:error={() => (failedThumbnail = onlinePicture)} />
                                             </div>
                                         </div>
                                     {/if}
@@ -644,6 +646,10 @@
     /* YouTube's picture is 4:3 with black bars, which this cuts off */
     .background .stillPicture.youtube {
         object-fit: cover;
+    }
+    .background .stillPicture.website {
+        object-fit: cover;
+        object-position: top;
     }
 
     .label {

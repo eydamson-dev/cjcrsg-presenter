@@ -19,11 +19,12 @@
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
-    import { changeStyle, layBackgroundStyle, withoutPlace } from "../../present/backgroundStyle"
+    import { changeStyle, getElementCSS, getFrameCSS, layBackgroundStyle, withoutPlace } from "../../present/backgroundStyle"
     import { formatText } from "../../show/formatTextEditor"
     import { getPlainEditorText } from "../../show/getTextEditor"
     import Notes from "../../show/tools/Notes.svelte"
     import BackgroundName from "../../slide/BackgroundName.svelte"
+    import { getWebsitePicture } from "../../helpers/websitePicture"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { getStyleResolution } from "../../slide/getStyleResolution"
@@ -118,9 +119,13 @@
         thumbnailPath = media?.thumbnail || ""
     }
 
-    // a website has no small picture
+    // a website has no small picture of its own, only the one the Media tab made
     $: player = background?.type === "player" || $playerVideos[bgPath] ? $playerVideos[bgPath] || (background as any)?.data : null
     $: websiteName = player?.type === "website" ? (background && "name" in background ? background.name : "") || player.name || player.id || bgPath : ""
+
+    let failedPicture = ""
+    $: madePicture = getWebsitePicture(player)
+    $: websitePicture = madePicture !== failedPicture ? madePicture : ""
 
     $: currentOutput = getFirstActiveOutput($outputs)
     $: transparentOutput = !!currentOutput?.transparent
@@ -367,7 +372,17 @@
                     {#if !altKeyPressed && background && mediaPath}
                         <div class="background" style="zoom: {1 / ratio};opacity: {embedded ? 1 : 0.5};{slideFilter};height: 100%;width: 100%;">
                             {#if websiteName}
-                                <BackgroundName icon="web" name={websiteName} />
+                                <!-- the name would be seen through a picture with less opacity -->
+                                {#if !websitePicture || !shownMediaStyle.backgroundStyle}
+                                    <BackgroundName icon="web" name={websiteName} />
+                                {/if}
+                                {#if websitePicture}
+                                    <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>
+                                        <div class="stillFrame" style={getElementCSS(withoutPlace(backgroundStyle))}>
+                                            <img class="websitePicture" src={websitePicture} alt="" on:error={() => (failedPicture = madePicture)} />
+                                        </div>
+                                    </div>
+                                {/if}
                             {:else}
                                 <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} mediaStyle={shownMediaStyle} />
                             {/if}
@@ -497,6 +512,23 @@
         /* overflow: overlay;
         z-index: 1; */
         /* scrollbar-gutter: stable both-edges; */
+    }
+
+    .background {
+        position: relative;
+    }
+    .background .stillFrame {
+        position: absolute;
+        inset: 0;
+    }
+    .background .websitePicture {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
     }
 
     /* disable "glitchy" scroll bars */
