@@ -179,19 +179,70 @@ async function connect() {
     return found
 }
 
-/** What eyes miss: text that is cut off, and controls outside the window. */
-const findCutOff = () => {
+/** What eyes miss and a machine sees: words of the code, text that is cut off or covered, broken pictures, buttons outside the window. */
+const findMistakes = () => {
     const found = []
     const name = (el) => `<${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}>`
+    const short = (text) => text.trim().replace(/\s+/g, " ").slice(0, 60)
+    // also what lets the mouse through can lie over something
+    const all = document.head.appendChild(document.createElement("style"))
+    all.textContent = "* { pointer-events: auto !important; }"
+
     for (const el of document.body.querySelectorAll("*")) {
         const box = el.getBoundingClientRect()
         if (box.width < 4 || box.height < 4 || !el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })) continue
-        const text = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
+        if (el.tagName === "IMG" && el.complete && !el.naturalWidth && el.getAttribute("src")) found.push(`broken picture: ${name(el)} in ${name(el.parentElement)}`)
+
+        const node = [...el.childNodes].find((child) => child.nodeType === 3 && child.textContent.trim())
         const style = getComputedStyle(el)
-        if (text && el.scrollWidth > el.clientWidth + 1 && style.overflowX !== "visible" && !["auto", "scroll"].includes(style.overflowX)) found.push(`cut off: "${el.textContent.trim().slice(0, 60)}" ${name(el)} shows ${el.clientWidth} of ${el.scrollWidth} px`)
-        if (/^(BUTTON|INPUT|A)$/.test(el.tagName) && (box.right > innerWidth + 1 || box.bottom > innerHeight + 1) && !el.closest(".drawer")) found.push(`outside the window: "${(el.textContent || el.id).trim().slice(0, 40)}" ${name(el)}`)
+        if (node && el.scrollWidth > el.clientWidth + 1 && style.overflowX !== "visible" && !["auto", "scroll"].includes(style.overflowX)) found.push(`cut off: "${short(el.textContent)}" ${name(el)} shows ${el.clientWidth} of ${el.scrollWidth} px`)
+        if (/^(BUTTON|INPUT|A)$/.test(el.tagName) && (box.right > innerWidth + 1 || box.bottom > innerHeight + 1) && !el.closest(".drawer")) found.push(`outside the window: "${short(el.textContent || el.id)}" ${name(el)}`)
+        for (const text of [node?.textContent, el.title, el.placeholder]) if (/\[[a-z_]+\.[a-z0-9_]+\]/i.test(text || "")) found.push(`a word of the code: "${short(text)}" ${name(el)}`)
+        if (!node) continue
+
+        // the part of the text that can be seen, without what is scrolled away
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rect = range.getBoundingClientRect()
+        const seen = { left: Math.max(rect.left, 0), top: Math.max(rect.top, 0), right: Math.min(rect.right, innerWidth), bottom: Math.min(rect.bottom, innerHeight) }
+        for (let parent = el; parent; parent = parent.parentElement) {
+            if (getComputedStyle(parent).overflow === "visible") continue
+            const clip = parent.getBoundingClientRect()
+            Object.assign(seen, { left: Math.max(seen.left, clip.left), top: Math.max(seen.top, clip.top), right: Math.min(seen.right, clip.right), bottom: Math.min(seen.bottom, clip.bottom) })
+        }
+        if (seen.right - seen.left < 6 || seen.bottom - seen.top < 6) continue
+        const over = [0.1, 0.5, 0.9].map((part) => document.elementFromPoint(seen.left + (seen.right - seen.left) * part, (seen.top + seen.bottom) / 2)).find((hit) => hit && !hit.contains(el) && !el.contains(hit))
+        const size = over?.getBoundingClientRect()
+        // a window or a menu lies over things on purpose
+        if (over && size.width * size.height < (innerWidth * innerHeight) / 5 && !over.closest(".popup, .contextMenu, #contextMenu, [role=menu], [role=dialog]")) found.push(`covered: "${short(node.textContent)}" ${name(el)} by "${short(over.textContent).slice(0, 30)}" ${name(over)}`)
     }
+    all.remove()
     return [...new Set(found)]
+}
+
+/** The words and controls that can be seen, to find a selector without reading the code. */
+const readOutline = (selector) => {
+    const lines = []
+    const quote = (label, text) => (text?.trim() ? ` ${label}"${text.trim().replace(/\s+/g, " ").slice(0, 60)}"` : "")
+    const look = (el) => {
+        if (!el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })) return
+        const box = el.getBoundingClientRect()
+        const control = /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(el.tagName) || el.getAttribute("role") === "button" || el.isContentEditable
+        const text = [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
+        if ((control || text) && box.width > 3 && box.bottom > 0 && box.top < innerHeight) {
+            const classes = typeof el.className === "string" ? el.className.replace(/\bs-\S+|svelte-\S+/g, "").trim().split(/\s+/).filter(Boolean).slice(0, 3) : [] // prettier-ignore
+            lines.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${classes.map((name) => "." + name).join("")}${quote("", control ? el.innerText || el.value : el.textContent)}${quote("title=", el.title || el.dataset.title)}${quote("placeholder=", el.placeholder)}${el.disabled ? " disabled" : ""} ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}`)
+        }
+        if (!control || el.isContentEditable) for (const child of el.children) look(child)
+    }
+    document.querySelectorAll(selector).forEach(look)
+    return lines
+}
+
+/** What the audience sees: the words, and the names of the pictures and videos. */
+const readScreen = () => {
+    const media = [...document.querySelectorAll("img, video, iframe")].filter((el) => el.checkVisibility()).map((el) => decodeURIComponent((el.currentSrc || el.src || "").split(/[?#]/)[0]).split("/").pop()) // prettier-ignore
+    return [document.body.innerText.trim().replace(/\s+/g, " ").slice(0, 200), ...new Set(media)].filter(Boolean).join(" + ") || "nothing"
 }
 
 export async function runSteps(code, out) {
@@ -202,6 +253,18 @@ export async function runSteps(code, out) {
     page.setDefaultTimeout(8000)
     await page.setViewportSize({ width: state.width, height: state.height })
     mkdirSync(out, { recursive: true })
+
+    const screen = async () => (output ? await output.evaluate(readScreen).catch(() => "no window") : "no window")
+    const screenBefore = await screen()
+    /** Each mistake is told once, until the app starts again. */
+    const tellMistakes = async () => {
+        const found = await page.evaluate(findMistakes)
+        const fresh = found.filter((text) => !(state.told || []).includes(text))
+        state.told = [...(state.told || []), ...fresh]
+        writeFileSync(RUNNING, JSON.stringify(state))
+        fresh.slice(0, 12).forEach((text) => console.log(`  ${text}`))
+        if (fresh.length > 12) console.log(`  and ${fresh.length - 12} more`)
+    }
 
     const helpers = {
         page,
@@ -218,10 +281,12 @@ export async function runSteps(code, out) {
             const path = join(out, name.replace(/(\.png)?$/, ".png"))
             await (typeof target === "string" ? page.locator(target).first() : target).screenshot({ path })
             console.log(`picture: ${path}`)
+            await tellMistakes()
         },
-        cutOff: async () => {
-            const found = await page.evaluate(findCutOff)
-            console.log(found.length ? found.join("\n") : "nothing is cut off")
+        outline: async (selector = "body") => {
+            const lines = await page.evaluate(readOutline, selector)
+            console.log(lines.length ? lines.slice(0, 150).join("\n") : `nothing to see in ${selector}`)
+            if (lines.length > 150) console.log(`and ${lines.length - 150} more: take a smaller part`)
         }
     }
     const AsyncFunction = (async () => {}).constructor
@@ -233,6 +298,8 @@ export async function runSteps(code, out) {
         await helpers.shot("stopped").catch(() => {})
         process.exitCode = 1
     }
+    const screenAfter = await screen()
+    console.log(screenAfter === screenBefore ? "The audience's screen is the same as before." : `The audience's screen changed\n  from: ${screenBefore}\n  to: ${screenAfter}`)
     if (errors.length) console.log(`errors in the app:\n${[...new Set(errors)].slice(0, 8).join("\n").slice(0, 2000)}`)
 }
 

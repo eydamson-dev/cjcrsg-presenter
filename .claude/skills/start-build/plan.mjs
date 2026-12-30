@@ -166,9 +166,33 @@ export function builderText(plan, step, { folder, repo, rules, agents }) {
     return join2([rules, `# The project\n\n${projectRules(agents)}`, `# What the owner wants: ${plan.title}\n\n${plan.owner}`, plan.rules && `# Rules for this work\n\n${plan.rules}`, `# Your step: ${step.name}\n\nFolder: ${repo}\nFiles: ${step.files.join(", ")}\n\n${step.task}`, rows.length && `# It is accepted when\n\n${rows.map((row) => rowText(row, folder)).join("\n")}`, others.length && `# Not in your step\n\n${others.join("\n")}`, code.length && `# The code now\n\n${code.join("\n\n")}`])
 }
 
-export function checkerText(plan, rows, { folder, out, repo, rules, agents, app, diff }) {
-    return join2([rules.replaceAll("{app}", app).replaceAll("{out}", out).replaceAll("{repo}", repo), `# The project\n\n${projectRules(agents)}`, `# What the owner wants: ${plan.title}\n\n${plan.owner}`, plan.rules && `# Rules for this work\n\n${plan.rules}`, `# Go through each of these\n\n${rows.map((row) => rowText(row, folder)).join("\n")}`, `# The change\n\n\`\`\`diff\n${diff}\n\`\`\``])
+/**
+ * The text for the sessions after the build. `part` is what they do: "Look", "Look again" or "Read the change". Only the last one gets the
+ * change: it is long, and each message of a session costs its whole text again.
+ */
+export function checkerText(part, plan, rows, { folder, repo, rules, agents, diff = "", ...places }) {
+    const parts = sections(rules, "## ")
+    const names = { Look: ["The app", "Look", "The report"], "Look again": ["The app", "Look again"], "Read the change": ["Read the change"] }[part]
+    const text = [rules.split("\n## ")[0].trim(), ...names.map((name) => `## ${name}\n\n${parts[name]}`)].join("\n\n")
+    const filled = Object.entries({ ...places, repo }).reduce((all, [name, value]) => all.replaceAll(`{${name}}`, value), text)
+    return join2([filled, `# The project\n\n${projectRules(agents)}`, `# What the owner wants: ${plan.title}\n\n${plan.owner}`, plan.rules && `# Rules for this work\n\n${plan.rules}`, rows.length && `# ${part === "Look" ? "Go through each of these" : "What was accepted"}\n\n${rows.map((row) => rowText(row, folder)).join("\n")}`, diff && `# The change\n\n\`\`\`diff\n${diff}\n\`\`\``])
 }
+
+/** The part of a pull request about one plan. A later plan on the same branch gets its own part, so one branch is one pull request. */
+export function putPart(body, title, text) {
+    const [start, end] = [`<!-- plan: ${title} -->`, `<!-- end of ${title} -->`]
+    const part = `${start}\n${text.trim()}\n${end}`
+    const [from, to] = [body.indexOf(start), body.indexOf(end)]
+    if (from >= 0 && to > from) return body.slice(0, from) + part + body.slice(to + end.length)
+    return `${body.trim()}\n\n${part}\n`.trimStart()
+}
+
+/** The lines of a report for a reader who has neither the plan nor the pictures. */
+export const forReader = (report) =>
+    report
+        .split("\n")
+        .filter((line) => /^- (fixed|open|choose|differs|not checked):/.test(line))
+        .map((line) => line.replace(/\s*\([^()]*\.png[^()]*\)/g, "").replace(/^(- [a-z ]+: )(?:[A-Z]\d+(?:, | and )?)+[:.]\s*/, "$1"))
 
 /** The checker's report has one table with a line for each row of the plan, then the mistakes. */
 export function parseReport(text) {

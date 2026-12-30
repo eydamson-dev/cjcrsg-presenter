@@ -8,7 +8,8 @@
 //   node build.mjs <folder> --stop          stop a running build, its changes stay
 // The branch in the plan can have commits already, also in a worktree: the build goes on after them. In the plan a step
 // that is built already has only "covers" and "done: <commit>". Its rows are looked at in the app like the others.
-// Also: --only <step>, --no-push, and for a test --repo <folder> with --base <commit> (build right there, on a new branch).
+// Also: --only <step>, --no-push, and for a test --repo <folder> with --base <commit> (build right there, on a new branch), --find (look
+// at the app and stop before the repairs), --checker <model> and --reader <model>.
 
 import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -16,17 +17,20 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, findWorktree, parsePlan, parseReport, planProblems, reportProblems } from "./plan.mjs"
-
-const EXIT = { done: 0, question: 2, checks: 3, blocked: 4, plan: 5 }
-const HERE = dirname(fileURLToPath(import.meta.url))
-const FIXES = 2 // how often a session gets its mistakes back
-const CHECKER = { model: "opus", effort: "medium" }
-const MAX_COST = "8" // dollars for one session, against one that runs in circles
+import { builderText, checkerText, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
 
 const argv = process.argv.slice(2)
 const flag = (name) => argv.includes(name)
 const value = (name) => (flag(name) ? argv[argv.indexOf(name) + 1] : undefined)
+
+const EXIT = { done: 0, question: 2, checks: 3, blocked: 4, plan: 5 }
+const HERE = dirname(fileURLToPath(import.meta.url))
+const FIXES = 2 // how often a session gets its mistakes back
+const CHECKER = { model: value("--checker") || "opus", effort: "medium" } // looks at the app, and again after the repairs
+const READER = { model: value("--reader") || "opus", effort: "medium" } // reads the change once, without the app
+const ROWS = 25 // for one look at the app: a long session costs more for each row
+const MAX_COST = "8" // dollars for one session, against one that runs in circles
+
 const folder = argv[0] && !argv[0].startsWith("--") ? resolve(argv[0]) : null
 if (!folder || !existsSync(join(folder, "plan.md"))) finish("plan", "Usage: node build.mjs <folder with plan.md> (see the start of build.mjs)")
 
@@ -70,7 +74,7 @@ function prepareTree(plan) {
     if (value("--repo")) {
         state.tree = mainRepo
         state.base = git(mainRepo, "rev-parse", value("--base") || "HEAD")
-        git(mainRepo, "checkout", "-q", "-B", plan.branch, state.base)
+        git(mainRepo, "checkout", "-q", "-B", plan.branch, plan.steps.some((step) => step.done) ? "HEAD" : state.base)
         return save()
     }
 
@@ -85,8 +89,10 @@ function prepareTree(plan) {
     } else if (existsSync(tree)) throw new Stop("blocked", `${tree} exists, but it is not on the branch ${plan.branch}`)
     else git(mainRepo, "worktree", "add", "-q", ...(known ? [tree, plan.branch] : ["-b", plan.branch, "--no-track", tree, "origin/main"]))
     state.tree = tree
-    state.base = git(tree, "merge-base", "origin/main", "HEAD")
-    const before = Number(git(tree, "rev-list", "--count", `${state.base}..HEAD`))
+    const main = git(tree, "merge-base", "origin/main", "HEAD")
+    const before = Number(git(tree, "rev-list", "--count", `${main}..HEAD`))
+    // commits of another plan on the same branch are not looked at again
+    state.base = plan.steps.some((step) => step.done) ? main : git(tree, "rev-parse", "HEAD")
     if (before) say(`Going on after ${before} commits on ${plan.branch}`)
 
     const lock = (repo) => readFileSync(join(repo, "package-lock.json"), "utf8")
@@ -230,52 +236,93 @@ function getRepairer(plan) {
     return session
 }
 
-/** The diff without what says nothing: the same words in the other two English files. */
-const diffFor = () => git(state.tree, "diff", state.base, "--", ".", ":!public/lang/en_GB.json", ":!public/lang/en_ZM.json", ":!package-lock.json", ":!*.png")
+/** The change without what says nothing: tests, removed files, pictures, and the same words in the other two English files. */
+const diffSince = (commit) => git(state.tree, "diff", "-M", "--irreversible-delete", commit, "--", ".", ":!public/lang/en_GB.json", ":!public/lang/en_ZM.json", ":!package-lock.json", ":!*.test.ts", ":!docs", ":!*.png") // prettier-ignore
 
-async function look(plan, rows) {
-    const round = state.sessions.filter((session) => session.id.startsWith("check-") && session.done).length + 1
-    const session = getSession(`check-${round}`, `Look at the app${round > 1 ? ` (${round})` : ""}`, CHECKER)
-    const promptFile = join(out, `${session.id}.md`)
-    const report = join(out, "report.md")
-    if (!session.sessionId) {
-        const [rules, agents] = [join(HERE, "checker.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
-        writeFileSync(promptFile, checkerText(plan, rows, { folder, out, repo: state.tree, rules, agents, app: join(HERE, "app.mjs"), diff: diffFor() }))
-        if (existsSync(report)) writeFileSync(join(out, `report-${round - 1}.md`), readFileSync(report))
-        rmSync(report, { force: true })
-    }
+/** The report of all looks at the app, for the owner and the pull request. */
+function joinReports() {
+    const all = state.sessions.map((session) => session.report).filter((path) => path && existsSync(path)) // prettier-ignore
+    writeFileSync(join(out, "report.md"), all.map((path) => readFileSync(path, "utf8").trim()).join("\n\n") + "\n")
+}
 
+async function startApp() {
     const other = running()
     if (other && other.repo !== state.tree) throw new Stop("blocked", `A hidden copy of ${other.repo} is running. Only one at a time: wait for it, or stop it with app.mjs stop.`)
     ownApp = true
     await start(state.tree)
-    say(`${session.name}: ${rows.length} rows (${session.model}, ${session.effort})`)
-    await begin(session, "Check the finished work.", promptFile)
+}
+
+/** One session finds, a cheap one repairs everything at once, and a new small one looks at the repairs. No session does two of these: its conversation would only get longer. */
+async function look(plan, rows) {
+    const round = state.sessions.filter((session) => session.id.startsWith("check-") && session.done).length + 1
+    const name = round > 1 ? ` (${round})` : ""
+    const report = join(out, `report-${round}.md`)
+    const review = join(out, `review-${round}.md`)
+    const [rules, agents] = [join(HERE, "checker.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
+    const files = { folder, out, repo: state.tree, rules, agents, report, review, app: join(HERE, "app.mjs") }
+
+    const read = getSession(`read-${round}`, `Read the change${name}`, READER)
+    if (!read.done) {
+        const diff = diffSince(state.read || state.base)
+        const promptFile = join(out, `${read.id}.md`)
+        if (!read.sessionId) writeFileSync(promptFile, checkerText("Read the change", plan, [], { ...files, diff }))
+        say(`${read.name} (${read.model}, ${read.effort})`)
+        if (diff) await begin(read, "Read the change.", promptFile)
+        Object.assign(read, { done: true })
+        state.read = git(state.tree, "rev-parse", "HEAD")
+        save()
+    }
+
+    const checker = getSession(`check-${round}`, `Look at the app${name}`, CHECKER)
+    checker.report = report
+    const promptFile = join(out, `${checker.id}.md`)
+    const getProblems = () => (existsSync(report) ? reportProblems(parseReport(readFileSync(report, "utf8")), rows, out) : ["there is no report"])
+    const complete = async (session, file) => {
+        for (let i = 0; getProblems().length; i++) {
+            if (i === FIXES) throw new Stop("blocked", `The report is not complete: ${getProblems().join("; ")}`)
+            await ask(session, `The report is not complete:\n- ${getProblems().join("\n- ")}`, file)
+        }
+    }
+    const getOpen = (path) => (existsSync(path) ? parseReport(readFileSync(path, "utf8")).open : [])
+    if (!checker.found) {
+        await startApp()
+        if (!checker.sessionId) writeFileSync(promptFile, checkerText("Look", plan, rows, files))
+        say(`${checker.name}: ${rows.length} rows (${checker.model}, ${checker.effort})`)
+        await begin(checker, "Check the finished work.", promptFile)
+        await complete(checker, promptFile)
+        checker.found = [...getOpen(report), ...getOpen(review)]
+        checker.repaired = 0
+        writeFileSync(join(out, `found-${round}.md`), readFileSync(report)) // what it said before the repairs
+        save()
+    }
+    if (flag("--find")) throw new Stop("done", `Found:\n- ${checker.found.join("\n- ")}`)
 
     const repairer = getRepairer(plan)
-    for (let round = 0; ; round++) {
-        const found = existsSync(report) ? parseReport(readFileSync(report, "utf8")) : { rows: [], open: [], fixed: [] }
-        const problems = existsSync(report) ? reportProblems(found, rows, out) : ["there is no report.md"]
-        if (!problems.length && !found.open.length) break
-        if (round === FIXES) {
-            if (problems.length) throw new Stop("blocked", `The report is not complete: ${problems.join("; ")}`)
-            break // what is still open is for the owner, and is in the report
+    const repairerFile = join(out, `${repairer.id}.md`)
+    for (let open = checker.found; open.length && checker.repaired < FIXES; open = checker.found = getOpen(report)) {
+        const again = getSession(`again-${round}-${checker.repaired + 1}`, `Look at the repairs${name}`, CHECKER)
+        const mistakes = `- ${open.join("\n- ")}`
+        if (!again.started) {
+            say(`To repair: ${open.length} mistakes`)
+            repairer.fixes++
+            await ask(repairer, `Somebody checked the finished work and found these mistakes. Find the cause of each and repair it, with a test where it is logic. If one is not a mistake, leave it and say why. End with DONE.\n\n${mistakes}`, repairerFile) // prettier-ignore
+            again.started = true
+            save()
         }
-        if (problems.length) {
-            await ask(session, `The report is not complete:\n- ${problems.join("\n- ")}`, promptFile)
-            continue
-        }
-        say(`Sent back: ${found.open.length} mistakes`)
-        repairer.fixes++
-        const repairerFile = join(out, `${repairer.id}.md`)
-        await ask(repairer, `Somebody looked at the finished work in the real app and found this. Repair it, with a test where it is logic. End with DONE.\n\n- ${found.open.join("\n- ")}`, repairerFile)
-        await start(state.tree)
-        await ask(session, "The open mistakes were repaired, and the app runs again with fresh data. Look at each of them again, and at what the repair could have broken (`git diff`), in as few calls as you can. Do not start a new search for other mistakes. Then bring the report up to date: new pictures for the rows that changed.", promptFile)
+        await startApp()
+        const againFile = join(out, `${again.id}.md`)
+        const touched = rows.filter((row) => new RegExp(`\\b${row.id}\\b`).test(mistakes))
+        if (!again.sessionId) writeFileSync(againFile, checkerText("Look again", plan, touched, { ...files, mistakes }))
+        await begin(again, "Look at the repairs.", againFile)
+        await complete(again, againFile)
+        checker.repaired++
+        save()
     }
     await stop()
-    await checksPass(repairer, join(out, `${repairer.id}.md`)) // its session is smaller and cheaper than the one of the checker
+    await checksPass(repairer, repairerFile)
     commit("fix: what was found in the finished app")
-    session.done = true
+    joinReports()
+    checker.done = true
     state.checked.push(...rows.map((row) => row.id))
     save()
 }
@@ -284,14 +331,18 @@ function publish(plan) {
     // without --repo, gh takes the project that this one is a fork of
     const address = git(state.tree, "remote", "get-url", "origin")
     const repo = ["--repo", address.replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")]
+    const gh = (...args) => execFileSync("gh", ["pr", ...args, ...repo], { cwd: state.tree, encoding: "utf8" }).trim()
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""
-    const found = report.split("\n").filter((line) => /^- (fixed|open|choose|differs|not checked):/.test(line)) // pictures stay on this computer
     const rows = parseReport(report).rows.map((row) => `- ${plan.rows.find((known) => known.id === row.id)?.what || row.id}: ${row.result}`)
+    const text = `${plan.owner}\n\n## Looked at in the app\n\n${rows.join("\n")}\n\n${forReader(report).join("\n")}`
+
+    // one branch is one pull request, also when another plan made it
+    const [known] = JSON.parse(gh("list", "--head", state.branch, "--state", "open", "--json", "url,body"))
     const body = join(out, "pull-request.md")
-    writeFileSync(body, `${plan.owner}\n\n## Looked at in the app\n\n${rows.join("\n")}\n\n${found.join("\n")}\n`)
-    if (state.pr) return execFileSync("gh", ["pr", "edit", state.pr, "--body-file", body, ...repo], { cwd: state.tree })
-    state.pr = execFileSync("gh", ["pr", "create", "--base", "main", "--head", state.branch, "--title", plan.steps.length === 1 ? plan.steps[0].commit : `feat: ${plan.title}`, "--body-file", body, ...repo], { cwd: state.tree, encoding: "utf8" }).trim().split("\n").pop() // prettier-ignore
+    writeFileSync(body, putPart(known?.body || "", plan.title, text))
+    if (known) gh("edit", known.url, "--body-file", body)
+    state.pr = known?.url || gh("create", "--base", "main", "--head", state.branch, "--title", plan.steps.length === 1 ? plan.steps[0].commit : `feat: ${plan.title}`, "--body-file", body).split("\n").pop() // prettier-ignore
     save()
 }
 
@@ -314,8 +365,7 @@ async function main() {
     }
     if (value("--only")) return
 
-    const rows = plan.rows.filter((row) => !state.checked.includes(row.id))
-    if (rows.length) await look(plan, rows)
+    for (let rows; (rows = plan.rows.filter((row) => !state.checked.includes(row.id))).length;) await look(plan, rows.slice(0, Math.ceil(rows.length / Math.ceil(rows.length / ROWS))))
 
     if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
         const repairer = getRepairer(plan)
