@@ -7,7 +7,7 @@
     import { triggerClickOnEnterSpace } from "../../../utils/clickable"
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
-    import { splitPath } from "../../helpers/get"
+    import { getBackgroundName } from "../../helpers/backgroundName"
     import { getExtension, getMediaType } from "../../helpers/media"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import Button from "../../inputs/Button.svelte"
@@ -72,10 +72,6 @@
     })
 
     // $: if (path && videoData) VideoPlayer.updateProperties(path, videoData, outputId)
-
-    let mediaName = ""
-    $: outName = path && path.includes(".") && !path.includes("base64") ? splitPath(path).name : ""
-    $: mediaName = outName ? outName.slice(0, outName.lastIndexOf(".")) : background?.name || ""
 
     // $: activeOutputIds = getActiveOutputs($outputs, true, true, true)
 
@@ -166,11 +162,7 @@
         {/if}
     {:else}
         <span class="name" style="font-size: 0.9em;" role="button" tabindex="0" on:click={openPreview} on:keydown={triggerClickOnEnterSpace}>
-            {#if background?.type === "player"}
-                <p>{$playerVideos[background?.id || ""]?.name || "—"}</p>
-            {:else}
-                <p>{mediaName || "—"}</p>
-            {/if}
+            <p>{getBackgroundName(background, $playerVideos) || "—"}</p>
         </span>
 
         {#if isVideo}

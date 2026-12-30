@@ -260,6 +260,14 @@ describe("another order of a song", () => {
         show.layouts.main.slides = keep([a, b], [b, a])
         expect(clears(show)).toEqual([true, false])
     })
+    it("gives a new part the video that is played once on all of them", () => {
+        const [a, b] = [
+            { id: "a", background: "once" },
+            { id: "b", background: "once" }
+        ]
+        expect(keepSongBackground([a, b], [a, b, { id: "c" }], slides, slides, MEDIA).map((x) => x.background)).toEqual(["once", "once", "once"])
+        expect(keepSongBackground([a], [a, { id: "c" }], slides, slides, MEDIA).map((x) => x.background)).toEqual(["once", "once"])
+    })
     it("leaves it alone when the slides have different ones", () => {
         const [a, b] = [
             { id: "a", background: "m1" },

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
     import { activeDrawerTab, activeEdit, activeShow, copyPasteEdit, dictionary, drawer, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
@@ -10,6 +11,7 @@
     import { getLayoutRef, isSlideLocked } from "../helpers/show"
     import { translateText } from "../../utils/language"
     import BackgroundTools from "../present/BackgroundTools.svelte"
+    import { backgroundTabOpen } from "../present/tickedSlides"
     import { getSelectedSlideIndexes } from "../present/backgroundTarget"
     import { _show } from "../helpers/shows"
     import { getStyles } from "../helpers/style"
@@ -52,6 +54,8 @@
     let opened = false
     $: opened = keepOpened(mediaOpen, opened, active)
     $: openTool = getOpenTool(mediaOpen, opened, active)
+    $: if (embedded) backgroundTabOpen.set(openTool === "background")
+    onDestroy(() => embedded && backgroundTabOpen.set(false))
     function pressTab(id: string) {
         opened = keepOpened(mediaOpen, opened, active, id)
         active = id
@@ -492,7 +496,7 @@
             </div>
         {:else if openTool === "background"}
             <!-- it scrolls, so the slide above the other slides stays in view -->
-            <div class="content backgroundContent" style="max-height: max(90px, calc(100vh - {$drawer.height + 440}px));">
+            <div class="content backgroundContent" style="max-height: max(90px, calc(100vh - {$drawer.height + 270}px));">
                 <BackgroundTools showId={$activeShow?.id || ""} indexes={backgroundIndexes} openIndex={activeSlide} {isScripture} disabled={isLocked || !currentShow || !canChangeShow(currentShow)}>
                     <p class="for">
                         {#if isScripture}

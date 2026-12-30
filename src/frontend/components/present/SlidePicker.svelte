@@ -5,7 +5,7 @@
     import { translateText } from "../../utils/language"
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
-    import { clearTicks, createTickGuard, getTickedIndexes, tickAll, tickedSlides, tickRange, toggleTick } from "./tickedSlides"
+    import { backgroundTabOpen, clearTicks, createTickGuard, getTickedIndexes, tickAll, tickedSlides, tickRange, toggleTick } from "./tickedSlides"
 
     export let showId: string
     export let show: Show
@@ -33,14 +33,15 @@
     // PICKING MORE SLIDES
 
     $: mediaOpen = $activeDrawerTab === "media" && $drawer.height > 40
-    $: canTick = mediaOpen && !disabled && show.reference?.type !== "scripture"
+    $: tickable = mediaOpen || $backgroundTabOpen
+    $: canTick = tickable && !disabled && show.reference?.type !== "scripture"
 
     const guardTicks = createTickGuard()
     $: guardTicks(
         showId,
         show.settings?.activeLayout || "",
         layoutSlides.map((a) => a.id),
-        mediaOpen
+        tickable
     )
     onDestroy(clearTicks)
 
@@ -93,6 +94,9 @@
             {/if}
         {:else}
             <p><b><T id="present.pick_slide" /></b> <span><T id="present.pick_slide_tip" /></span></p>
+        {/if}
+        {#if !disabled}
+            <button type="button" class="link headerAdd" on:click={add}>+ <T id="present.add_slide" /></button>
         {/if}
     </div>
 
@@ -153,6 +157,22 @@
     }
     .link:hover {
         text-decoration: underline;
+    }
+
+    /* above the Background tab of a presentation the slide is the large picture */
+    .headerAdd {
+        display: none;
+    }
+    :global(.tools:has(.backgroundContent) ~ .picker) {
+        flex: 0 1 150px;
+        max-height: 24%;
+    }
+    :global(.tools:has(.backgroundContent) ~ .picker .headerAdd) {
+        display: block;
+        flex-shrink: 0;
+    }
+    :global(.tools:has(.backgroundContent) ~ .picker .add) {
+        display: none;
     }
 
     .slides {

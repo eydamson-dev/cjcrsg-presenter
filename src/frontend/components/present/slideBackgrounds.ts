@@ -253,13 +253,25 @@ function getStartLength(places: Place[]) {
 }
 
 /** The background of a whole song is stored on its first slide. It stays there when another part becomes the first one. */
-export function keepSongBackground(oldSlides: SlideData[], newSlides: SlideData[], oldShowSlides: Show["slides"], newShowSlides = oldShowSlides): SlideData[] {
+export function keepSongBackground(oldSlides: SlideData[], newSlides: SlideData[], oldShowSlides: Show["slides"], newShowSlides = oldShowSlides, media: Show["media"] = {}): SlideData[] {
     const toPlaces = (layoutSlides: SlideData[], slides: Show["slides"]) => getPlaces({ layouts: { song: { name: "", notes: "", slides: layoutSlides } }, slides, media: {} }, "song")
     const isSet = (place: Place) => !!place.data.background || hasClear(place)
 
     const slides = structuredClone(newSlides)
     const oldPlaces = toPlaces(oldSlides, oldShowSlides)
     const start = getStartLength(oldPlaces)
+
+    // a video that is played once does not continue, so every slide has its own
+    const enabled = oldPlaces.filter(({ data }) => !data.disabled)
+    const everywhere = enabled[0]?.data.background || ""
+    if (everywhere && enabled.every(({ data }) => data.background === everywhere) && (isPlayedOnce(media[everywhere]) || oldPlaces.length > start)) {
+        toPlaces(slides, newShowSlides).forEach((place) => {
+            removeClear(place)
+            setOwn(place, everywhere)
+        })
+        return slides
+    }
+
     // a slide that was disabled after the background was chosen leaves the next one without any
     const [first, ...others] = oldPlaces.slice(0, start).filter(isSet)
     const isWholeSong = !!first && others.every(({ data }) => (data.background || "") === (first.data.background || "")) && !oldPlaces.slice(start).some(isSet)

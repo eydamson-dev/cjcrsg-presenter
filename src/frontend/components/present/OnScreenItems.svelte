@@ -5,6 +5,7 @@
     import { stopMetronome } from "../drawer/audio/metronome"
     import { clearBackground, clearOverlay, clearScene, clearSlide, clearTimers } from "../output/clear"
     import Icon from "../helpers/Icon.svelte"
+    import { getBackgroundName } from "../helpers/backgroundName"
     import { getFileName, removeExtension } from "../helpers/media"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import T from "../helpers/T.svelte"
@@ -23,7 +24,8 @@
             scenes: $scenes,
             audio: $playingAudio,
             hasMetronome: !!$playingMetronome,
-            getFileLabel: (path) => $playerVideos[path]?.name || removeExtension(getFileName(path))
+            getFileLabel: (path) => $playerVideos[path]?.name || removeExtension(getFileName(path)),
+            getBackgroundName: (background) => getBackgroundName(background, $playerVideos)
         }
     )
 

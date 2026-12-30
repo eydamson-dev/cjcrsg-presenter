@@ -23,6 +23,7 @@
     import SelectElem from "../system/SelectElem.svelte"
     import Actions from "./Actions.svelte"
     import BackgroundName from "./BackgroundName.svelte"
+    import { getBackgroundName } from "../helpers/backgroundName"
     import BreakCountdown from "./BreakCountdown.svelte"
     import Icons from "./Icons.svelte"
     import Textbox from "./Textbox.svelte"
@@ -343,7 +344,7 @@
                                 {#if stillIcon}
                                     <!-- the name would be seen through a picture with less opacity -->
                                     {#if !stillPicture || !shownMediaStyle.backgroundStyle}
-                                        <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
+                                        <BackgroundName icon={stillIcon} name={getBackgroundName(bg, $playerVideos) || bgPath} />
                                     {/if}
                                     {#if stillPicture}
                                         <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>

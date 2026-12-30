@@ -72,6 +72,10 @@ function cleanAnswer(content: string, json: boolean) {
     return text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")
 }
 
+const canChat = (m: any) => !m.type || m.type === "chat"
+// other services often give no type. Fewer words than for OpenAI, as many chat models are called "instruct"
+const NOT_CHAT = /embed|whisper|(^|[-/])tts|transcri|dall-e|sora|moderation|rerank|realtime|gpt-image|stable-diffusion/i
+
 class OpenAICompatibleProvider extends APIModel {
     readonly fallbackModel: string
 
@@ -95,13 +99,12 @@ class OpenAICompatibleProvider extends APIModel {
 
     async fetchModels(apiKey: string, connection?: Connection): Promise<ModelOption[]> {
         try {
-            if (this.id === "custom") return (await this.readList(apiKey, connection)).map((m) => ({ id: m.id, name: m.name || m.id }))
+            if (this.id === "custom") return (await this.readList(apiKey, connection)).filter((m) => canChat(m) && !NOT_CHAT.test(m.id)).map((m) => ({ id: m.id, name: m.name || m.id }))
 
             const plan = connection?.plan || "go"
             // the free models of Zen work with a Go key too, but the list of Go is enough
             const [list, zenList] = await Promise.all([this.readList(apiKey, { plan }), plan === "go" ? this.readList(apiKey, { plan: "zen" }).catch(() => []) : []])
 
-            const canChat = (m: any) => !m.type || m.type === "chat"
             const models = list.filter(canChat).map(readModel)
             const freeZen = zenList
                 .filter((m) => canChat(m) && !list.some((a) => a.id === m.id))

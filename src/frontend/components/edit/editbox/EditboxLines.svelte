@@ -389,6 +389,9 @@
     $: fieldText = html.replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, "")
     $: isEmpty = html ? !fieldText : !getItemText(item).length
 
+    // "Type something" is only for a slide without any words
+    $: otherHasWords = !!ref.showId && (ref.type || "show") === "show" && !!$showsCache[ref.showId]?.slides?.[ref.id]?.items?.some((a, i) => i !== index && getItemText(a).trim())
+
     let autoSize = 0
     let alignElem: HTMLElement | undefined
 
@@ -778,7 +781,7 @@
 
 {#if item?.lines}
     <div bind:this={alignElem} class="align" class:chords={chordsMode} class:plain style={plain ? null : item.align || null}>
-        {#if item.lines?.length < 2 && isEmpty}
+        {#if item.lines?.length < 2 && isEmpty && !otherHasWords}
             <span class="placeholder">
                 <p>
                     {#if chordsMode}

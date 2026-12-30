@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
+    import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
     import EditTools from "../edit/EditTools.svelte"
@@ -157,7 +157,7 @@
 {/if}
 
 <!-- "editTools" keeps the text and items selected -->
-<div class="tools editTools">
+<div class="tools editTools" class:low={$drawer.height > 40}>
     <div class="add">
         <MaterialButton variant="outlined" icon="text" style={BUTTON} disabled={isLocked} on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
         <PictureButton disabled={isLocked} on:picked={(e) => add("media", e.detail)}><T id="present.add_picture" /></PictureButton>
@@ -235,6 +235,16 @@
             font-size: 0.78em;
         }
         .add :global(button svg) {
+            display: none;
+        }
+    }
+
+    /* the Background tab needs the room, when there is little of it */
+    :global(.tools.low:has(.backgroundContent) > .add) {
+        display: none;
+    }
+    @media screen and (max-height: 800px) {
+        :global(.tools:has(.backgroundContent) > .add) {
             display: none;
         }
     }

@@ -71,7 +71,7 @@ function setSongText(showId: string, songText: string, override = "", originalSh
 
     // the part that had the background of the whole song might not be the first one anymore
     const layoutId = show.layouts[oldShow.settings?.activeLayout] ? oldShow.settings.activeLayout : Object.keys(show.layouts)[0]
-    show.layouts[layoutId].slides = keepSongBackground(oldShow.layouts[layoutId].slides, show.layouts[layoutId].slides, oldShow.slides, show.slides)
+    show.layouts[layoutId].slides = keepSongBackground(oldShow.layouts[layoutId].slides, show.layouts[layoutId].slides, oldShow.slides, show.slides, oldShow.media)
 
     storeShow(showId, { slides: show.slides, layouts: show.layouts }, override)
 }
@@ -141,7 +141,7 @@ export function setSongOrder(showId: string, layoutSlides: Show["layouts"][strin
     const slides = clone(layoutSlides)
 
     const layouts = clone(show.layouts)
-    layouts[layoutId].slides = keepSongBackground(oldSlides, slides, show.slides)
+    layouts[layoutId].slides = keepSongBackground(oldSlides, slides, show.slides, show.slides, show.media)
     storeShow(showId, { layouts })
 }
 

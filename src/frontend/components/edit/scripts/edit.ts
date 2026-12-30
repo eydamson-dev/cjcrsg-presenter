@@ -91,7 +91,8 @@ export function openDrawer(id: string, openPopup = false) {
         return
     }
 
-    activePage.set("show")
+    // the Bible page has the Media tab below it too, with its own choices
+    if (id !== "media" || get(activePage) !== "bible") activePage.set("show")
 
     // set sub tab
     const drawerPageId = drawerPages[id]

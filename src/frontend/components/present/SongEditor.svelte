@@ -330,7 +330,7 @@
     }
     .big {
         position: relative;
-        flex: 1 0 120px;
+        flex: 1 0 90px;
         margin: 0 14px;
     }
     .big :global(.droparea),

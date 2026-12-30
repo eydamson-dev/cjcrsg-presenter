@@ -6,7 +6,7 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import { findBookNames, listBooks, loadOtherBookNames, markLetters, moveInGrid, splitNumbers } from "./bookMode"
+    import { findBookNames, getChapterCount, listBooks, loadOtherBookNames, markLetters, moveInGrid, splitNumbers } from "./bookMode"
     import type { BibleBook } from "./openBible"
 
     // the styles of the field and the list are the ones of the search, in "BibleSearch"
@@ -22,7 +22,6 @@
     let listWidth = 0
     let value = ""
     let active = 0
-    // not known for a Bible from the internet
     let chapterCounts: number[] = []
 
     onMount(() => {
@@ -116,8 +115,8 @@
 
 <div class="field" role="presentation" on:mousedown={mousedown}>
     <span class="chip">
-        <Icon id="scripture" />
-        <T id="bible.search_books" />
+        <Icon id="scripture" style="fill: currentColor;" />
+        <span class="chipText"><T id="bible.search_books" /></span>
     </span>
     <input class="input" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.book_placeholder", $dictionary)} bind:this={input} bind:value on:input={typed} on:keydown={keydown} on:blur={blur} />
     <MaterialButton style="padding: 6px;" title="actions.close" on:click={() => dispatch("close", true)}>
@@ -157,8 +156,8 @@
                                     >
                                 {/if}
                             </span>
-                            {#if chapterCounts[match.index]}
-                                <span class="count">{translateText(chapterCounts[match.index] === 1 ? "bible.one_chapter" : "bible.chapter_count", $dictionary, [String(chapterCounts[match.index])])}</span>
+                            {#if getChapterCount(chapterCounts, match.index, list.length)}
+                                <span class="count">{translateText(getChapterCount(chapterCounts, match.index, list.length) === 1 ? "bible.one_chapter" : "bible.chapter_count", $dictionary, [String(getChapterCount(chapterCounts, match.index, list.length))])}</span>
                             {/if}
                             {#if index === 0}
                                 <span class="key">Tab</span>
@@ -193,8 +192,14 @@
         background-color: var(--secondary);
         border-radius: 4px;
     }
-    .chip :global(svg) {
-        fill: currentColor;
+    /* the whole hint of the field has to fit */
+    @media screen and (max-width: 1150px) {
+        .chipText {
+            display: none;
+        }
+        .input::placeholder {
+            font-size: 0.9em;
+        }
     }
 
     .grid {

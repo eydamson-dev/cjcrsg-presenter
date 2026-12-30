@@ -10,6 +10,9 @@ export function getTickedIndexes(showId: string, ticked: { showId: string; index
     return [...new Set(indexes)].filter((i) => Number.isInteger(i) && i >= 0 && i < count).sort((a, b) => a - b)
 }
 
+/** Slides can also be ticked while the Background tab is open, not only the Media tab. */
+export const backgroundTabOpen = writable(false)
+
 export function clearTicks() {
     tickedSlides.set({ showId: "", indexes: [] })
 }

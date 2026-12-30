@@ -7,7 +7,8 @@
     import { getScriptureTemplateId } from "../drawer/bible/scripture"
     import { openDrawer } from "../edit/scripts/edit"
     import { GetLayout } from "../helpers/get"
-    import { encodeFilePath, getFileName, getMedia, mediaSize, removeExtension } from "../helpers/media"
+    import { getBackgroundName } from "../helpers/backgroundName"
+    import { encodeFilePath, getMedia, mediaSize } from "../helpers/media"
     import T from "../helpers/T.svelte"
     import { getTemplateBackground } from "../helpers/templateBackground"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -44,8 +45,7 @@
     $: kind = getBackgroundKind(media, $playerVideos)
     $: controls = getBackgroundControls(kind, isScripture)
     $: style = changeStyle(media?.style) || {}
-    $: player = kind === "online" ? $playerVideos[path] || (media as any)?.data : null
-    $: name = player?.name || media?.name || removeExtension(getFileName(path))
+    $: name = getBackgroundName(media, $playerVideos)
 
     // SMALL PICTURE
 
@@ -183,9 +183,13 @@
                 <span class="label"><T id="drawer.picture" /></span>
                 <div class="file">
                     {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
-                    <span class="name" data-title={name}>{name}</span>
-                    <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
-                    <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
+                    <div class="fileText">
+                        <span class="name" data-title={name}>{name}</span>
+                        <span class="fileLinks">
+                            <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
+                            <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -202,7 +206,7 @@
                 {@const value = style[key] ?? STYLE_LIMITS[key][2]}
                 <label class="slider">
                     <span class="label">
-                        <span><T id={label} /></span>
+                        <span class="sliderName" data-title={translateText(label, $dictionary)}><T id={label} /></span>
                         <b>
                             {#if key === "blur" && !value}<T id="present.blur_off" />{:else}{value}{unit}{/if}
                         </b>
@@ -241,6 +245,7 @@
     }
 
     .rows {
+        container-type: inline-size;
         flex-shrink: 0;
         padding-bottom: 12px;
         background-color: var(--primary);
@@ -327,7 +332,21 @@
         display: flex;
         flex-direction: column;
         gap: 3px;
-        width: 176px;
+        flex: 1 1 80px;
+        min-width: 0;
+        max-width: 176px;
+    }
+    .sliderName {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    .fileText,
+    .fileLinks {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
     }
     .slider .label {
         display: flex;
@@ -360,11 +379,40 @@
         .control .label {
             display: none;
         }
-        .slider {
-            width: 140px;
-        }
         .slider input {
             height: 22px;
+        }
+    }
+
+    /* still two rows next to the service list and the screen */
+    @container (max-width: 1080px) {
+        .row {
+            gap: 8px;
+        }
+        .row :global(.buttons button) {
+            min-width: 24px;
+            padding-inline: 5px;
+            font-size: 0.75em;
+        }
+        .file {
+            gap: 7px;
+        }
+        .fileText {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0;
+            line-height: 1.25;
+        }
+        .fileLinks {
+            gap: 8px;
+        }
+        .fileLinks .link {
+            padding: 0;
+            font-size: 0.75em;
+        }
+        .name {
+            max-width: 100px;
+            font-size: 0.8em;
         }
     }
 </style>

@@ -1,12 +1,13 @@
 <script lang="ts">
     import type { Item, Show, SlideData } from "../../../types/Show"
-    import { drawerTabsData, scriptureSettings, templates } from "../../stores"
+    import { drawerTabsData, outputs, scriptureSettings, styles, templates } from "../../stores"
     import { getScriptureSlidesNew, getScriptureTemplateId } from "../drawer/bible/scripture"
     import { getTemplateBackground } from "../helpers/templateBackground"
     import T from "../helpers/T.svelte"
     import BackgroundPicture from "../present/BackgroundPicture.svelte"
     import { canUseBackground } from "../present/backgroundTarget"
     import BackgroundTools from "../present/BackgroundTools.svelte"
+    import { isScriptureTemplateShared } from "../present/templateBackgrounds"
     import { openedBible } from "./openBible"
 
     // The background of all scripture, in place of the verses.
@@ -17,6 +18,8 @@
     $: templateId = [$templates, $scriptureSettings] && getScriptureTemplateId()
     $: settings = $templates[templateId]?.settings
     $: disabled = [$templates, $scriptureSettings] && !canUseBackground({ type: "scripture", showId: "" })
+
+    $: isShared = [$templates, $scriptureSettings, $styles, $outputs] && isScriptureTemplateShared()
 
     // WORDS
 
@@ -48,12 +51,16 @@
 </script>
 
 <div class="background">
-    <BackgroundTools isScripture {disabled}>
-        <p class="for"><T id="present.for_scripture" /></p>
-        <div class="big">
-            {#if preview}<BackgroundPicture {preview} />{/if}
-        </div>
-    </BackgroundTools>
+    {#if isShared}
+        <p class="for"><T id="present.shared_template" /></p>
+    {:else}
+        <BackgroundTools isScripture {disabled}>
+            <p class="for"><T id="present.for_scripture" /></p>
+            <div class="big">
+                {#if preview}<BackgroundPicture {preview} />{/if}
+            </div>
+        </BackgroundTools>
+    {/if}
 </div>
 
 <style>
@@ -72,7 +79,7 @@
     }
     .big {
         position: relative;
-        flex: 1 0 120px;
+        flex: 1 0 90px;
         margin: 0 14px;
     }
 </style>

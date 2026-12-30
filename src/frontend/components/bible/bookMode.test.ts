@@ -15,7 +15,7 @@ vi.mock("../../stores", async () => {
 vi.mock("../drawer/bible/scripture", () => ({ loadJsonBible: mocks.load }))
 
 import * as stores from "../../stores"
-import { findBookNames, listBooks, loadOtherBookNames, markLetters, moveInGrid, rememberBookNames, splitNumbers } from "./bookMode"
+import { getChapterCount, findBookNames, listBooks, loadOtherBookNames, markLetters, moveInGrid, rememberBookNames, splitNumbers } from "./bookMode"
 
 const TAGALOG =
     "Genesis,Exodus,Leviticus,Mga Bilang,Deuteronomio,Josue,Mga Hukom,Ruth,1 Samuel,2 Samuel,1 Mga Hari,2 Mga Hari,1 Mga Cronica,2 Mga Cronica,Ezra,Nehemias,Ester,Job,Mga Salmo,Mga Kawikaan,Ang Mangangaral,Ang Awit,Isaias,Jeremias,Mga Panaghoy,Ezekiel,Daniel,Hoseas,Joel,Amos,Obadias,Jonas,Micas,Nahum,Habakuk,Zefanias,Hageo,Zacarias,Malakias,Mateo,Marcos,Lucas,Juan,Mga Gawa,Mga Taga-Roma,1 Mga Taga-Corinto,2 Mga Taga-Corinto,Mga Taga-Galacia,Mga Taga-Efeso,Mga Taga-Filipos,Mga Taga-Colosas,1 Mga Taga-Tesalonica,2 Mga Taga-Tesalonica,1 Timoteo,2 Timoteo,Tito,Filemon,Mga Hebreo,Santiago,1 Pedro,2 Pedro,1 Juan,2 Juan,3 Juan,Judas,Pahayag".split(
@@ -156,5 +156,13 @@ describe("the names of the Bibles", () => {
         expect(mocks.load.mock.calls.map((a) => a[0])).toEqual(["broken", "tl"])
         expect(Object.keys(get(stores.special).bibleBookNames)).toEqual(["tl"])
         vi.restoreAllMocks()
+    })
+})
+
+describe("getChapterCount", () => {
+    it("knows the usual number when the Bible does not tell", () => {
+        expect(getChapterCount([], 42, 66)).toBe(21)
+        expect(getChapterCount([22], 0, 66)).toBe(22)
+        expect(getChapterCount([], 0, 73)).toBe(0)
     })
 })

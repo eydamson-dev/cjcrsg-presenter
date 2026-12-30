@@ -622,7 +622,7 @@
 
 <!-- MAIN -->
 
-<div class="scroll" class:tipped={!!tip} style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
+<div class="scroll mediaList" class:tipped={!!tip} style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;">
         {#if isProviderSection && activeProviderId}
             <ContentLibraryBrowser providerId={activeProviderId} columns={$mediaOptions.columns} {searchValue} />
@@ -713,7 +713,7 @@
 <!-- NAV -->
 
 {#if tip}
-    <div class="tip" class:above={hasLeftBar}>
+    <div class="tip mediaTip" class:above={hasLeftBar}>
         <span><T id={tip} /></span>
     </div>
 {/if}
@@ -822,6 +822,11 @@
 {/if}
 
 <style>
+    /* there is nothing to drag or right-click */
+    :global(.scroll.mediaList:not(:has(.card)) ~ .tip.mediaTip) {
+        display: none;
+    }
+
     .tabs {
         display: flex;
         /* a second row in a small window, so the names are whole */

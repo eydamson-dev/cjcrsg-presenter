@@ -48,3 +48,17 @@ describe("a template without a text box", () => {
         expect(mocks.layouts.mock.calls[0][2].settings.backgroundPath).toBe("/a.png")
     })
 })
+
+describe("a template without a color", () => {
+    it("leaves the color of the slide when the show is opened", () => {
+        mocks.slide.mockImplementation((slide: any) => ({ ...slide, settings: { ...slide.settings, color: "" } }))
+        showsCache.update((a: any) => {
+            a.song.slides.a.settings = { color: "#1862AB" }
+            return a
+        })
+        templates.set({ plain: { items: [], settings: {} } })
+        historyActions({ obj: { id: "TEMPLATE", save: false, newData: { id: "plain", data: { createItems: true } }, location: {} } as any, undo: null }).TEMPLATE()
+
+        expect(get<any, any>(showsCache).song.slides.a.settings.color).toBe("#1862AB")
+    })
+})

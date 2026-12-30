@@ -9,7 +9,8 @@ const sources = {
     scenes: {},
     audio: {},
     hasMetronome: false,
-    getFileLabel: (path: string) => path.split("/").pop() || ""
+    getFileLabel: (path: string) => path.split("/").pop() || "",
+    getBackgroundName: (background: { name?: string; path?: string; id?: string }) => background.name || (background.path || background.id || "").split("/").pop() || ""
 }
 
 describe("getOnScreenItems", () => {

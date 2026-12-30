@@ -413,6 +413,11 @@ describe("what is sent and read", () => {
         expect((await getModels({ providerId: "openai", key: KEY })).map((m) => m.id)).toEqual(["chatgpt-4o-latest", "gpt-5", "o4-mini"])
     })
 
+    it("leaves out what can not chat for another AI", async () => {
+        pretendFetch(reply(200, { data: ["llama-3-instruct", "text-embedding-3-small", "whisper-1", "tts-1", "dall-e-3", "mistral"].map((id) => ({ id })) }))
+        expect((await getModels({ providerId: "custom", address: "api.example.com/v1" })).map((m) => m.id)).toEqual(["llama-3-instruct", "mistral"])
+    })
+
     it("says when the answer of Claude was cut off", async () => {
         const { result } = await ask("anthropic", reply(200, { stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] }))
         expect(result.error).toContain("cut off")

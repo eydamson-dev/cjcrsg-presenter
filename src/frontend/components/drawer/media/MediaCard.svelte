@@ -115,8 +115,13 @@
         if (!iconClicked) selectClicked(e, "media", { name, path, type, contentProvider })
     }
 
+    let wait = false
     function play() {
-        if ($outLocked) return
+        if ($outLocked || wait) return
+
+        // don't hide again when double clicking
+        wait = true
+        setTimeout(() => (wait = false), 800)
 
         const activeOutputs = getAllActiveOutputs()
 

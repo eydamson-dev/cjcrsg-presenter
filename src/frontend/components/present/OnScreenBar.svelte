@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { activeProject, activeShow, outLocked, outputs, playingAudio, playingMetronome, projects, shows } from "../../stores"
+    import { activeProject, activeShow, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
-    import { getFileName, removeExtension } from "../helpers/media"
+    import { getBackgroundName } from "../helpers/backgroundName"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -21,9 +21,8 @@
     // another item can be on screen while this one is edited
     $: outShowId = out?.slide?.id && $shows[out.slide.id] ? out.slide.id : ""
     $: otherShowId = outShowId && outShowId !== $activeShow?.id ? outShowId : ""
-    $: otherName = otherShowId ? $shows[otherShowId].name : out?.slide?.id !== $activeShow?.id ? out?.slide?.name || getFileLabel(out?.background?.path) : ""
-
-    const getFileLabel = (path = "") => removeExtension(getFileName(path))
+    // a slide is never called what its background is called
+    $: otherName = otherShowId ? $shows[otherShowId].name : out?.slide ? (out.slide.id !== $activeShow?.id ? out.slide.name || "" : "") : getBackgroundName(out?.background, $playerVideos)
 
     function openOther() {
         if (!otherShowId) return

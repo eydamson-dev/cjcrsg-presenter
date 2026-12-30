@@ -76,12 +76,14 @@ async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: Te
     await loadAll(showIds)
     if (!isLatest()) return true
 
-    const { templateIds, isOnlyForSongs } = getScriptureTemplates()
+    const { templateIds, isShared } = getScriptureTemplates()
     const newTemplates: { [id: string]: TemplateSettings } = {}
-    templateIds.filter(canChangeTemplate).forEach((id) => {
-        const settings = changeTemplate(clone(get(templates)[id].settings))
-        if (settings) newTemplates[id] = settings
-    })
+    templateIds
+        .filter((id) => !isShared && canChangeTemplate(id))
+        .forEach((id) => {
+            const settings = changeTemplate(clone(get(templates)[id].settings))
+            if (settings) newTemplates[id] = settings
+        })
 
     const newShows: { [id: string]: ShowParts } = {}
     showIds.forEach((id) => {
@@ -94,9 +96,9 @@ async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: Te
     const isChanged = !!ids.length
     const location = { page: "none" as const, ...(override ? { override: `${override}_${ids.join("_")}` } : {}) }
     if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location })
-    if (isOnlyForSongs) newToast("toast.background_only_service")
+    if (isShared) newToast(Object.keys(newShows).length ? "toast.background_only_service" : "toast.background_shared_template")
     // the message above already says why, when nothing was changed
-    return isChanged || isOnlyForSongs
+    return isChanged || isShared
 }
 
 export function canChangeTemplate(templateId: string) {
@@ -116,8 +118,15 @@ function getScriptureTemplates() {
     // it would also be behind the songs, if they are shown with the same template
     const songIds = outputStyles.flatMap((style) => [style?.template || "", get(templates)[style?.template || ""]?.settings?.firstSlideTemplate || ""])
     const templateIds = usedIds.filter((id) => !songIds.includes(id))
-    return { templateIds, isOnlyForSongs: !templateIds.length && !!usedIds.length }
+    // the one that is shown now is also used for the songs, so changing the others would change nothing that is seen
+    const currentId = getScriptureTemplateId()
+    const shownIds = outputStyles.length ? outputStyles.map((style) => style?.templateScripture || currentId) : [currentId]
+    const isShared = shownIds.some((id) => songIds.includes(id)) || (!templateIds.length && !!usedIds.length)
+    return { templateIds, isShared }
 }
+
+/** True when a background for all scripture would also be behind the songs, so it is not set. */
+export const isScriptureTemplateShared = () => getScriptureTemplates().isShared
 
 /** The items of the open service, and the one that is open. */
 function getOpenShowIds() {

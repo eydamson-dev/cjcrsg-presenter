@@ -24,7 +24,7 @@ export const FREE_BIBLES: FreeBible[] = [
     },
     {
         id: "tgl_ulb",
-        name: "banal na Bibliya",
+        name: "Banal na Bibliya",
         maker: "eBible.org",
         copyright: "Tagalog Unlocked Literal Bible, eBible.org. CC BY-SA 4.0"
     },

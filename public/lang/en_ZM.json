@@ -315,6 +315,7 @@
         "for_slide": "For the selected slide",
         "for_slides": "For the $1 selected slides",
         "for_scripture": "For all scripture",
+        "shared_template": "Songs use the same template as the Bible, so a background for all scripture would be behind the songs too. Choose another template for one of them in Settings, Styles.",
         "no_picture": "There is no picture or video behind the words yet.",
         "open_media": "Open the Media tab"
     },
@@ -773,6 +774,7 @@
     "toast": {
         "background_preparing": "Preparing the picture…",
         "background_not_changed": "The background could not be changed. It may be locked.",
+        "background_shared_template": "Songs use the same template as the Bible, so the background was not changed. Choose another template for one of them in Settings, Styles.",
         "background_only_service": "Songs use the same template as the Bible, so only the scripture in this service was changed.",
         "saving": "Saving...",
         "saved": "Saved",

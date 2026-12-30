@@ -851,6 +851,8 @@ function handleTemplate(obj, data, initializing) {
             const slideUpdate = hasItems ? slideTemplate : { ...slideTemplate, settings: { ...slideTemplate.settings, overlayId: "" } }
             show.slides[id] = updateSlideFromTemplate(show.slides[id], slideUpdate, isFirst, changeOverflowItems, firstTemplateForUpdate)
             keepOwnColor(show.slides[id], oldSettings, isSong || isOpening)
+            // opening a show does not remove a color when the template has none
+            if (isOpening && !slideTemplate.settings?.backgroundColor && oldSettings.color) show.slides[id].settings!.color = oldSettings.color
 
             const slideRefs = ref.filter((a) => a.id === id)
             const oldTemplate = get(templates)[previousTemplateId || ""] || {}

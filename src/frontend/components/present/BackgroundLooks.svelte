@@ -1,5 +1,6 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
+    import { drawer } from "../../stores"
     import T from "../helpers/T.svelte"
     import { LOOKS } from "./backgroundStyle"
 
@@ -8,10 +9,16 @@
     export let active = "normal"
     export let disabled = false
 
+    // small pictures when there is little height, so the large one above stays large
+    let innerHeight = 0
+    $: low = $drawer.height > 40 || innerHeight < 1000
+
     const dispatch = createEventDispatcher<{ select: string; failed: void }>()
 </script>
 
-<div class="looks">
+<svelte:window bind:innerHeight />
+
+<div class="looks" class:low>
     <span class="label"><T id="present.look" /></span>
 
     <div class="row">
@@ -32,6 +39,7 @@
 
 <style>
     .looks {
+        container-type: inline-size;
         flex-shrink: 0;
         min-width: 0;
         padding: 9px 14px 12px;
@@ -44,13 +52,27 @@
     }
 
     .row {
-        display: flex;
-        gap: 8px;
-        overflow-x: auto;
+        display: grid;
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        gap: 4px;
+    }
+    @container (max-width: 640px) {
+        .row {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+    }
+    .low {
+        padding-block: 5px 7px;
+    }
+    .low .label {
+        display: none;
+    }
+    .low .view {
+        aspect-ratio: auto;
+        height: 30px;
     }
 
     button {
-        flex: 1 0 82px;
         display: flex;
         flex-direction: column;
         gap: 5px;
@@ -59,7 +81,7 @@
         overflow: hidden;
 
         font: inherit;
-        font-size: 0.82em;
+        font-size: 0.75em;
         text-align: center;
         color: var(--text);
         background-color: var(--primary-darkest);

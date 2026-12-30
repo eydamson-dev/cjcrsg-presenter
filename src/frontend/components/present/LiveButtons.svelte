@@ -43,7 +43,7 @@
     </MaterialButton>
 
     <div class="row">
-        <MaterialButton variant="outlined" style="flex: 1;padding: 8px;" title="preview._previous_slide [Arrow Left]" disabled={$outLocked || !canGoBack} on:click={() => OutputHelper.advanceOutputs("previous")}>
+        <MaterialButton variant="outlined" style="flex: 1;min-width: max-content;padding: 8px 4px;" title="preview._previous_slide [Arrow Left]" disabled={$outLocked || !canGoBack} on:click={() => OutputHelper.advanceOutputs("previous")}>
             <span>‹ <T id="present.back" /></span>
         </MaterialButton>
 
@@ -71,6 +71,7 @@
 
     .row {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
     }
 

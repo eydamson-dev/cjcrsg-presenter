@@ -80,7 +80,7 @@ describe("background for all scripture", () => {
         showsCache.set({})
         expect(await setScriptureBackground(PICTURE)).toBe(true)
         expect(mocks.history).not.toHaveBeenCalled()
-        expect(mocks.toast).toHaveBeenCalledWith("toast.background_only_service")
+        expect(mocks.toast).toHaveBeenCalledWith("toast.background_shared_template")
         mocks.current = "scripture"
     })
 })

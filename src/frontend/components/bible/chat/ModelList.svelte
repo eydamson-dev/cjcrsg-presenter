@@ -9,6 +9,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import Loader from "../../main/Loader.svelte"
     import { getBolts, getTime, groupModels } from "./aiModels"
+    import { MODEL_TIMES } from "./modelTimes"
 
     export let providerId: AIProviderId
     export let models: ModelOption[] = []
@@ -141,13 +142,14 @@
             {#each section.models as model (model.id)}
                 {@const seconds = getTime(model, thinkLonger, providerId, $ai.llm?.times)}
                 {@const bolts = getBolts(seconds)}
+                {@const canThinkLonger = !!model.effort?.long || (providerId === "opencode" && !models.length && !!MODEL_TIMES[model.id]?.long)}
                 <button type="button" class="row" class:on={model.id === chosen.id} data-model={model.id} aria-pressed={model.id === chosen.id} on:click={() => dispatch("choose", model)}>
                     <span class="mark">
                         {#if model.id === chosen.id}<Icon id="check" size={1.1} />{/if}
                     </span>
                     <span class="name">{model.name}</span>
-                    <span class="mark" data-title={model.effort?.long ? translateText("bible.model_can_think", $dictionary) : ""}>
-                        {#if model.effort?.long}<Icon id="think" size={1.1} color="#f48fd0" white />{/if}
+                    <span class="mark" data-title={canThinkLonger ? translateText("bible.model_can_think", $dictionary) : ""}>
+                        {#if canThinkLonger}<Icon id="think" size={1.1} color="#f48fd0" white />{/if}
                     </span>
                     <span class="bolts" data-title={getTimeText(seconds, $dictionary)}>
                         {#each [1, 2, 3] as bolt}
@@ -198,6 +200,7 @@
 
 <style>
     .modelList {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         width: 100%;
@@ -350,6 +353,21 @@
         text-align: end;
         white-space: nowrap;
         opacity: 0.75;
+    }
+
+    /* in a narrow chat the name has a line of its own */
+    @container (max-width: 320px) {
+        .row {
+            flex-wrap: wrap;
+            gap: 2px 10px;
+        }
+        .row:not(.link) .name {
+            flex-basis: calc(100% - 28px);
+            white-space: normal;
+        }
+        .row:not(.link) .name + .mark {
+            margin-inline-start: 28px;
+        }
     }
 
     .status {

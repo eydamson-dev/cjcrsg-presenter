@@ -28,7 +28,7 @@ import { projectDropFolders } from "./drop"
 import { history } from "./history"
 import { downloadOnlineMedia, encodeFilePath, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
 import { addToPos, getIndexes, mover } from "./mover"
-import { getResolution, updateActiveSceneOutputs } from "./output"
+import { updateActiveSceneOutputs, getFirstActiveOutput, getOutputResolution } from "./output"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
@@ -62,7 +62,8 @@ async function addMediaItems(sources: string[]) {
         const type = getMediaType(getExtension(src))
         if (type === "audio") return addItem("media", null, { src })
 
-        const box = getDroppedPictureBox(getResolution(), sizes[i])
+        // in the pixels of the slide: "getResolution" can be only a ratio, like 16 to 9
+        const box = getDroppedPictureBox(getOutputResolution(getFirstActiveOutput()?.id || ""), sizes[i])
         addItem("media", null, { src }, "", { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
     })
 }
