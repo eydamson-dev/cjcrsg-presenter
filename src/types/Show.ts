@@ -473,6 +473,24 @@ export interface Media {
     data?: { type?: string; id?: string; name?: string } // online player
     fromTemplate?: boolean // added by a template, and not chosen for this show
     cloud?: { [key: string]: string }
+    style?: BackgroundStyle // only when it's the background of a slide
+}
+
+/** How a background looks in one song, slide or template, laid over the style of the file. Nothing is the normal value. */
+export interface BackgroundStyle {
+    size?: "cover" | "contain" | "fill" | "blur" | "original" // nothing is the setting of the output
+    x?: number // 0, 50 or 100
+    y?: number
+    flipX?: boolean
+    flipY?: boolean
+    dim?: number // 0 to 90
+    opacity?: number // 10 to 100
+    blur?: number // 0 to 40, for a picture of 1080 high
+    zoom?: number // 100 to 300
+    contrast?: number // 50 to 150
+    saturation?: number // 0 to 200
+    look?: string // name in LOOKS
+    speed?: number // times the speed of the file
 }
 
 export interface Action {
@@ -587,6 +605,7 @@ export interface TemplateSettings {
     backgroundColor?: string
     backgroundPath?: string
     backgroundMedia?: Media // used instead of "backgroundPath" for online players, websites and inputs like cameras
+    backgroundStyle?: BackgroundStyle
     clearBackground?: boolean // a color or no background was chosen, so a picture from before should not stay behind the text
     overlayId?: string
     firstSlideTemplate?: string
@@ -638,6 +657,7 @@ export interface OutBackground {
     data?: Media["data"] // player, also when it is removed from the Media tab
     cameraGroup?: string // camera
     folderPath?: string // project media folder
+    style?: BackgroundStyle
 
     isStandalone?: boolean // standalone background type
     showId?: ID // the show it is a background in

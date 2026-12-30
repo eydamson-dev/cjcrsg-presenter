@@ -359,8 +359,9 @@
     $: if (!mirror && outputId && $mediaFill[outputId] !== opaqueBackground) mediaFill.update((a) => ({ ...a, [outputId]: opaqueBackground }))
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
-    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true }
-    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($media[templateBackground.path || ""] || {}) } : null
+    // "style" in the media store is a CSS text of the file, and not how the background looks
+    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true, style: undefined }
+    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($media[templateBackground.path || ""] || {}), style: templateBackground.style } : null
     $: backgroundData = templateBackgroundData || background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)

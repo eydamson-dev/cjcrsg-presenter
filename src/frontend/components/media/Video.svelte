@@ -1,9 +1,12 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy, onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
+    import type { Resolution } from "../../../types/Settings"
     import { currentWindow, media, playingVideoState, renderGroups } from "../../stores"
     import { findGroupRendererId, getMirrorVideo, MirrorCloneDrawer, MirrorRegistration, mirrorRegistryTick, mirrorVideoKey } from "./video/mirrorVideoRegistry"
     import { enableSubtitle, encodeFilePath, isVideoSupported } from "../helpers/media"
+    import { getBackdropCSS, getFrameCSS, getPictureCSS } from "../present/backgroundStyle"
+    import { getFileSize } from "./fileSize"
     import { SoftLoopSync } from "./video/softLoop"
     import { clampPlaybackRate, clearVideoSyncState, syncVideoToAudio, videoSync } from "./video/videoSync"
 
@@ -34,7 +37,8 @@
 
     // a follower mirror paints the renderer's frames instead of decoding again
     $: groupRendererId = mirror && !$currentWindow ? findGroupRendererId($renderGroups, outputId) : null
-    $: cloneSource = groupRendererId && $mirrorRegistryTick >= 0 ? getMirrorVideo(mirrorVideoKey(groupRendererId, path)) : null
+    // the canvas can't be placed and sized like a video with its own style
+    $: cloneSource = groupRendererId && !mediaStyle.backgroundStyle && $mirrorRegistryTick >= 0 ? getMirrorVideo(mirrorVideoKey(groupRendererId, path)) : null
 
     const mirrorRegistration = new MirrorRegistration()
     $: mirrorRegistration.update(mirror && !$currentWindow && video && !cloneSource ? mirrorVideoKey(outputId, path) : null, video, !!cloneSource)
@@ -224,8 +228,19 @@
         }, 20)
     }
 
-    $: mediaStyleString = `width: 100%;height: 100%;object-fit: ${mediaStyle.fit === "blur" ? "contain" : mediaStyle.fit || "contain"};object-position: ${mediaStyle.fit === "cover" ? mediaStyle.fitOptions?.fitPosition || "center" : "center"};filter: ${mediaStyle.filter || ""};transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});mix-blend-mode: ${mediaStyle.blend || "normal"};`
-    $: mediaStyleBlurString = `position: absolute;filter: ${mediaStyle.filter || ""} blur(${mediaStyle.fitOptions?.blurAmount ?? 6}px) opacity(${mediaStyle.fitOptions?.blurOpacity || 0.3});object-fit: cover;width: 100%;height: 100%;transform: scale(${mediaStyle.flipped ? "-1" : "1"}, ${mediaStyle.flippedY ? "-1" : "1"});`
+    // only known when it is needed
+    let fileSize: Resolution | null | undefined = undefined
+    let sizeKey = ""
+    $: if (mediaStyle.fit === "original") loadFileSize(path)
+    async function loadFileSize(filePath: string) {
+        // not again for each step of a slider
+        if (filePath === sizeKey) return
+        sizeKey = filePath
+        fileSize = undefined
+        const size = await getFileSize(filePath, true)
+        if (filePath === sizeKey) fileSize = size
+    }
+    $: pictureCSS = getPictureCSS(mediaStyle, fileSize)
 
     let blurVideo: HTMLVideoElement | null = null
     $: if (blurVideo && (videoTime < blurVideo.currentTime - 0.1 || videoTime > blurVideo.currentTime + 0.1)) blurVideo.currentTime = videoTime
@@ -257,20 +272,20 @@
     $: if (softLoopVideo && softLoopVideo.playbackRate !== safeTargetPlaybackRate) softLoopVideo.playbackRate = safeTargetPlaybackRate
 </script>
 
-<div bind:this={container} style="display: flex;width: 100%;height: 100%;place-content: center;{animationStyle}">
+<div bind:this={container} style="display: flex;width: 100%;height: 100%;place-content: center;{mediaStyle.backgroundStyle ? 'position: relative;' : ''}{getFrameCSS(mediaStyle)}{animationStyle}">
     {#if cloneSource}
         <canvas class="media" style="width: 100%;height: 100%;filter: {mediaStyle.filter || ''};transform: scale({mediaStyle.flipped ? '-1' : '1'}, {mediaStyle.flippedY ? '-1' : '1'});" bind:this={cloneCanvas} />
     {:else}
         {#if mediaStyle.fit === "blur" && !perfectFit}
-            <video class="media" style={mediaStyleBlurString} src={encodeFilePath(path)} bind:this={blurVideo} muted loop={videoData.loop} />
+            <video class="media" style={getBackdropCSS(mediaStyle)} src={encodeFilePath(path)} bind:this={blurVideo} muted loop={videoData.loop} />
         {/if}
-        <video class="media" style={mediaStyleString} bind:this={video} on:loadedmetadata={loaded} on:playing={playing} on:error bind:currentTime={videoTime} muted src={encodeFilePath(path)} loop={videoData.loop}>
+        <video class="media" style={pictureCSS} bind:this={video} on:loadedmetadata={loaded} on:playing={playing} on:error bind:currentTime={videoTime} muted src={encodeFilePath(path)} loop={videoData.loop}>
             {#each tracks as track}
                 <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />
             {/each}
         </video>
         {#if softLoopValue > 0 && videoData.loop}
-            <video class="media" style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(path)} muted loop={videoData.loop} />
+            <video class="media" style="position: absolute;top: 0;left: 0;{pictureCSS}transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(path)} muted loop={videoData.loop} />
         {/if}
     {/if}
 </div>

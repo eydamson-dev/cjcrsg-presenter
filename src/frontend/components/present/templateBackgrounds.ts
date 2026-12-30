@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import type { Show, TemplateSettings } from "../../../types/Show"
+import type { BackgroundStyle, Show, TemplateSettings } from "../../../types/Show"
 import { activeProject, activeShow, editingProjectTemplate, projects, projectTemplates, scriptureSettings, showsCache, styles, templates } from "../../stores"
 import { newToast, wait } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
@@ -8,12 +8,11 @@ import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
 import { downloadOnlineMedia } from "../helpers/media"
 import { getAllNormalOutputs } from "../helpers/output"
-import { changeTemplateBackground, getUsedScriptureTemplates } from "../helpers/templateBackground"
+import { changeTemplateBackground, changeTemplateStyle, getUsedScriptureTemplates } from "../helpers/templateBackground"
 import { loadAll } from "../library/moveItems"
 import type { BackgroundSource } from "./backgroundSource"
-import { getBackgroundChanges } from "./setBackground"
-
-type ShowChanges = Pick<Show, "layouts" | "media" | "slides">
+import { getBackgroundChanges, getStyleChanges } from "./setBackground"
+import type { ShowParts } from "./slideBackgrounds"
 
 const choices = new Map<string, number>()
 
@@ -44,24 +43,52 @@ export async function setScriptureBackground(source: BackgroundSource) {
     const saved = await saveOnlineFile(source)
     if (!isLatest()) return true
 
-    // read after the wait, so one that was added meanwhile gets it too
+    return changeScripture(
+        isLatest,
+        (settings) => changeTemplateBackground(settings, saved),
+        (show) => getBackgroundChanges(show, "all", saved)
+    )
+}
+
+/** Changes only how the background of all scripture looks, in the same places. A template always plays a video over and over. */
+export function setScriptureBackgroundStyle(change: BackgroundStyle) {
+    const keys = Object.keys(change).join("_")
+    return changeScripture(
+        // two different controls don't replace each other
+        startChoice(`scripture_style_${keys}`),
+        (settings) => changeTemplateStyle(settings, change),
+        (show) => getStyleChanges(show, "all", change),
+        `background_style_${keys}`
+    )
+}
+
+type IsLatest = () => boolean
+
+/** Changes with the same "override" right after each other become one step to undo. */
+async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: TemplateSettings | undefined) => TemplateSettings | null, changeShow: (show: Show) => ShowParts | null, override = "") {
+    // read after the wait for an online picture, so one that was added meanwhile gets it too
     const showIds = getOpenShowIds()
     await loadAll(showIds)
     if (!isLatest()) return true
 
     const { templateIds, isOnlyForSongs } = getScriptureTemplates()
     const newTemplates: { [id: string]: TemplateSettings } = {}
-    templateIds.filter(canChangeTemplate).forEach((id) => (newTemplates[id] = changeTemplateBackground(clone(get(templates)[id].settings), saved)))
+    templateIds.filter(canChangeTemplate).forEach((id) => {
+        const settings = changeTemplate(clone(get(templates)[id].settings))
+        if (settings) newTemplates[id] = settings
+    })
 
-    const newShows: { [id: string]: ShowChanges } = {}
+    const newShows: { [id: string]: ShowParts } = {}
     showIds.forEach((id) => {
         const show = get(showsCache)[id]
-        const changes = show?.reference?.type === "scripture" ? getBackgroundChanges(show, "all", saved) : null
+        const changes = show?.reference?.type === "scripture" ? changeShow(show) : null
         if (changes) newShows[id] = changes
     })
 
-    const isChanged = !!Object.keys(newTemplates).length || !!Object.keys(newShows).length
-    if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location: { page: "none" } })
+    const ids = [...Object.keys(newTemplates), ...Object.keys(newShows)]
+    const isChanged = !!ids.length
+    const location = { page: "none" as const, ...(override ? { override: `${override}_${ids.join("_")}` } : {}) }
+    if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location })
     if (isOnlyForSongs) newToast("toast.background_only_service")
     // the message above already says why, when nothing was changed
     return isChanged || isOnlyForSongs

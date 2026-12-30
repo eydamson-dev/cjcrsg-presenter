@@ -19,6 +19,7 @@
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
+    import { changeStyle, layBackgroundStyle, withoutPlace } from "../../present/backgroundStyle"
     import { formatText } from "../../show/formatTextEditor"
     import { getPlainEditorText } from "../../show/getTextEditor"
     import Notes from "../../show/tools/Notes.svelte"
@@ -127,6 +128,12 @@
 
     let mediaStyle: MediaStyle = {}
     $: if (mediaPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+
+    $: backgroundStyle = background && "style" in background ? background.style : undefined
+    $: isFile = !player && (!background?.type || ["image", "video"].includes(background.type))
+    $: shownMediaStyle = layBackgroundStyle(player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle, isFile ? backgroundStyle : withoutPlace(backgroundStyle))
+    // the color of the slide is seen through it, as on the screen
+    $: isOpaque = !changeStyle(backgroundStyle)?.opacity
 
     $: {
         if (active.length) setTimeout(updateStyles)
@@ -355,14 +362,14 @@
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
             <DropArea id="edit" title={dropTitle} subtitle={dropSubtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
-                <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
+                <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background && isOpaque ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
                     {#if !altKeyPressed && background && mediaPath}
                         <div class="background" style="zoom: {1 / ratio};opacity: {embedded ? 1 : 0.5};{slideFilter};height: 100%;width: 100%;">
                             {#if websiteName}
                                 <BackgroundName icon="web" name={websiteName} />
                             {:else}
-                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} mediaStyle={player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle} />
+                                <MediaLoader path={mediaPath} {thumbnailPath} {loadFullImage} type={background.type !== "player" ? background.type : null} mediaStyle={shownMediaStyle} />
                             {/if}
                         </div>
                     {/if}

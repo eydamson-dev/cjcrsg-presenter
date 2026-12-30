@@ -129,7 +129,7 @@ function getContent(show: Show, ref: LayoutRef[], index: number) {
     return JSON.stringify({ items: slide?.items, color: slide?.settings?.color, overlays, filter, filterEnabled })
 }
 
-/** The background of a slide continues on the next slides, until there is a new one. */
+/** The background of a slide and how it looks. It continues on the next slides, until there is a new one. */
 function getBackground(show: Show, ref: LayoutRef[], index: number) {
     const ownBackground = show.slides[ref[index]?.id]?.settings?.backgroundImage
     if (ownBackground && !ref[index]?.data?.background) return ownBackground
@@ -141,7 +141,8 @@ function getBackground(show: Show, ref: LayoutRef[], index: number) {
         else if (data.background) mediaId = data.background
     })
     const media = show.media?.[mediaId]
-    return media?.path || media?.id || ""
+    const path = media?.path || media?.id || ""
+    return path && (media.style || media.loop === false) ? path + JSON.stringify([media.style, media.loop]) : path
 }
 
 /** Puts the edited version of the slide and overlays on screen. */

@@ -19,6 +19,7 @@
     import { getGroupName, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import Effect from "../output/effects/Effect.svelte"
+    import { getElementCSS, getFrameCSS, layBackgroundStyle, withoutPlace } from "../present/backgroundStyle"
     import SelectElem from "../system/SelectElem.svelte"
     import Actions from "./Actions.svelte"
     import BackgroundName from "./BackgroundName.svelte"
@@ -152,6 +153,10 @@
 
     // updater
     $: if (bgPath) mediaStyle = getMediaStyle($media[bgPath], currentStyle)
+
+    $: ownStyle = player || isInput ? withoutPlace(bg?.style) : bg?.style
+    $: shownMediaStyle = layBackgroundStyle(player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle, ownStyle)
+    $: stillPicture = (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath !== failedThumbnail ? thumbnailPath : ""
 
     $: group = slide.group
     $: if (slide.globalGroup && $groups[slide.globalGroup]) {
@@ -334,12 +339,19 @@
                         {#key $refreshSlideThumbnails}
                             <div class="background" style="zoom: {1 / ratio};{slideFilter}">
                                 {#if stillIcon}
-                                    <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
-                                    {#if (stillIcon === "youtube" || stillIcon === "vimeo") && thumbnailPath && thumbnailPath !== failedThumbnail}
-                                        <img class="stillPicture" class:youtube={stillIcon === "youtube"} src={thumbnailPath} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
+                                    <!-- the name would be seen through a picture with less opacity -->
+                                    {#if !stillPicture || !shownMediaStyle.backgroundStyle}
+                                        <BackgroundName icon={stillIcon} name={bg.name || player?.name || player?.id || bgPath} />
+                                    {/if}
+                                    {#if stillPicture}
+                                        <div class="stillFrame" style={getFrameCSS(shownMediaStyle)}>
+                                            <div class="stillFrame" style={getElementCSS(ownStyle)}>
+                                                <img class="stillPicture" class:youtube={stillIcon === "youtube"} src={stillPicture} alt="" on:error={() => (failedThumbnail = thumbnailPath)} />
+                                            </div>
+                                        </div>
                                     {/if}
                                 {:else}
-                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={player?.type === "youtube" ? { ...mediaStyle, fit: "cover" } : mediaStyle} bind:duration getDuration />
+                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={shownMediaStyle} bind:duration getDuration />
                                     <!-- loadFullImage={!!(bg.path || bg.id)} -->
                                 {/if}
                             </div>
@@ -611,6 +623,10 @@
         height: 100%;
         position: absolute;
         top: 0;
+    }
+    .background .stillFrame {
+        position: absolute;
+        inset: 0;
     }
     .background .stillPicture {
         position: absolute;

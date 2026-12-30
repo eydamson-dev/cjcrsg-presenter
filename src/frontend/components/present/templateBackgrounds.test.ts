@@ -13,7 +13,7 @@ vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => Promis
 vi.mock("../../utils/profile", () => ({ getAccess: () => mocks.access }))
 
 import * as stores from "../../stores"
-import { setScriptureBackground, setTemplateBackground } from "./templateBackgrounds"
+import { setScriptureBackground, setScriptureBackgroundStyle, setTemplateBackground } from "./templateBackgrounds"
 
 const { activeProject, activeShow, editingProjectTemplate, projects, scriptureSettings, showsCache, styles, templates } = stores as any
 const PICTURE = { type: "media", media: { path: "/new.png", name: "new", type: "image" } } as const
@@ -74,6 +74,31 @@ describe("background for all scripture", () => {
         expect(mocks.history).not.toHaveBeenCalled()
         expect(mocks.toast).toHaveBeenCalledWith("toast.background_only_service")
         mocks.current = "scripture"
+    })
+})
+
+describe("the style for all scripture", () => {
+    beforeEach(() => {
+        templates.set({ scripture: { settings: { backgroundPath: "/a.png" } }, scripture_2: {}, custom: {}, forced: {}, songs: { settings: { backgroundPath: "/a.png" } } })
+        showsCache.set({ john: show("scripture", { media: { m: { path: "/a.png" } }, layouts: { x: { slides: [{ id: "a", background: "m" }] } } }), open: show("scripture"), hymn: show("") })
+    })
+
+    it("changes the templates and the open service that have a picture, as one step while a slider moves", async () => {
+        expect(await setScriptureBackgroundStyle({ dim: 30 })).toBe(true)
+        expect(changes().templates).toEqual({ scripture: { backgroundPath: "/a.png", backgroundStyle: { dim: 30 } } })
+        expect(Object.keys(changes().shows)).toEqual(["john"])
+        expect(Object.values<any>(changes().shows.john.media)).toEqual([{ path: "/a.png", style: { dim: 30 } }])
+
+        await setScriptureBackgroundStyle({ dim: 31 })
+        await setScriptureBackgroundStyle({ zoom: 120 })
+        const keys = mocks.history.mock.calls.map(([a]) => a.location.override)
+        expect(keys[0]).toBeTruthy()
+        expect(keys[1]).toBe(keys[0])
+        expect(keys[2]).not.toBe(keys[0])
+    })
+    it("keeps two different controls that are changed right after each other", async () => {
+        await Promise.all([setScriptureBackgroundStyle({ dim: 30 }), setScriptureBackgroundStyle({ zoom: 120 })])
+        expect(mocks.history).toHaveBeenCalledTimes(2)
     })
 })
 

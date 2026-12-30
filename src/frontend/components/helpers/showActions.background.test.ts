@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 import { outputs, showsCache } from "../../stores"
-import { setOutput } from "./output"
+import { changeShownBackground, setOutput } from "./output"
 import { updateOut } from "./showActions"
 
 // only what decides the background is real, the rest of the app can not be loaded in a test
-vi.mock("./output", () => ({ setOutput: vi.fn(), resolveOutputId: (id: string) => id, getActiveOutputs: () => ["main"], isOutCleared: vi.fn() }))
+vi.mock("./output", () => ({ setOutput: vi.fn(), changeShownBackground: vi.fn(), resolveOutputId: (id: string) => id, getActiveOutputs: () => ["main"], isOutCleared: vi.fn() }))
 vi.mock("./media", () => ({ getExtension: () => "", getMediaType: () => "video", getMedia: vi.fn(), getMediaStyle: () => ({}), getFileName: (path: string) => path, removeExtension: (name: string) => name }))
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: vi.fn() }))
 vi.mock("../../audio/audioFading", () => ({ clearAudio: vi.fn() }))
@@ -40,5 +40,21 @@ describe("background of a slide", () => {
         updateOut("song", 0, [{ id: "a", data: { background: "m" } }] as any, true, "main")
 
         await vi.waitFor(() => expect(setOutput).toHaveBeenCalledWith("background", expect.objectContaining({ type: "player", data }), false, "main"))
+    })
+    it("gets another style without starting again, and nothing happens when it is the same", async () => {
+        const show = (style?: object) => ({ slides: { a: { items: [] } }, layouts: {}, media: { m: { path: "rid", type: "player", style } }, settings: {} })
+        const play = async (showId: string) => {
+            vi.clearAllMocks()
+            updateOut(showId, 0, [{ id: "a", data: { background: "m" } }] as any, true, "main")
+            await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        showsCache.set({ dimmed: show({ dim: 40 }), plain: show() } as any)
+        outputs.set({ main: { enabled: true, active: true, out: { background: { path: "rid", showId: "dimmed", loop: true, style: { dim: 40 } } } } } as any)
+
+        await play("dimmed")
+        expect(changeShownBackground).not.toHaveBeenCalled()
+        await play("plain")
+        expect(changeShownBackground).toHaveBeenCalledWith("main", { showId: "plain", loop: true, style: undefined })
+        expect(setOutput).not.toHaveBeenCalledWith("background", expect.anything(), false, "main")
     })
 })

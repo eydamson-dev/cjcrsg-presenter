@@ -23,6 +23,7 @@ import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../dra
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
+import { isSameStyle } from "../present/backgroundStyle"
 import { isLeftOverBackground } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import {
@@ -65,7 +66,7 @@ import {
 } from "./../../stores"
 import { clone, keysToID, sortByName } from "./array"
 import { downloadOnlineMedia, encodeFilePath, getExtension, getFileName, getMedia, getMediaStyle, getMediaType, locateMediaFile, removeExtension } from "./media"
-import { defaultLayers, getActiveOutputs, getAllActiveOutputIds, getAllNormalOutputs, getAllStageOutputs, getFirstActiveOutput, getFirstOutput, getWindowOutputId, isOutCleared, refreshOut, resolveOutputId, resolveOutputIds, setOutput, startFolderTimer } from "./output"
+import { changeShownBackground, defaultLayers, getActiveOutputs, getAllActiveOutputIds, getAllNormalOutputs, getAllStageOutputs, getFirstActiveOutput, getFirstOutput, getWindowOutputId, isOutCleared, refreshOut, resolveOutputId, resolveOutputIds, setOutput, startFolderTimer } from "./output"
 import { OutputHelper } from "./OutputHelper"
 import { getSetChars } from "./randomValue"
 import { loadShows } from "./setShow"
@@ -429,19 +430,19 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     loop,
                     muted,
                     ...mediaStyle,
+                    style: bg.style,
                     isStandalone,
                     showId: backgroundShowId,
                     bindings
                 }
 
                 setOutput("background", bgData, false, outputId)
-            } else if (bg && m && outputBg && outputBg.showId !== backgroundShowId) {
-                // the same picture or video plays on, but it belongs to this show now
-                outputs.update((a) => {
-                    const current = a[outputId]?.out?.background
-                    if (current) a[outputId].out!.background = { ...current, showId: backgroundShowId }
-                    return a
-                })
+            } else if (bg && m && outputBg) {
+                // the same picture or video plays on, but it belongs to this show now, and might look different here
+                const loop = bg.loop !== false
+                const isChanged = (outputBg.loop !== false) !== loop || !isSameStyle(outputBg.style, bg.style)
+                if (isChanged) changeShownBackground(outputId, { showId: backgroundShowId, loop, style: bg.style })
+                else if (outputBg.showId !== backgroundShowId) changeShownBackground(outputId, { showId: backgroundShowId })
             }
         }
 

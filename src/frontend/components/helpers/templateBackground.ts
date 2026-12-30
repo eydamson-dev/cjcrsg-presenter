@@ -1,5 +1,6 @@
-import type { Media, OutBackground, TemplateSettings } from "../../../types/Show"
+import type { BackgroundStyle, Media, OutBackground, TemplateSettings } from "../../../types/Show"
 import type { BackgroundSource } from "../present/backgroundSource"
+import { changeStyle } from "../present/backgroundStyle"
 
 // The only place that reads and writes the background of a template. A picture or video is stored as "backgroundPath", like
 // in FreeShow. Everything else, like YouTube and cameras, needs more than a path and is stored as "backgroundMedia".
@@ -7,8 +8,11 @@ import type { BackgroundSource } from "../present/backgroundSource"
 /** The picture, video, online player or input behind a template. It plays over and over without sound. */
 export function getTemplateBackground(settings: TemplateSettings | undefined | null): Media | null {
     const own = settings?.backgroundMedia
-    if (own?.path) return { ...own, loop: true, muted: true }
-    return settings?.backgroundPath ? { path: settings.backgroundPath, loop: true, muted: true } : null
+    const background = own?.path ? own : settings?.backgroundPath ? { path: settings.backgroundPath } : null
+    if (!background) return null
+
+    const style = changeStyle(settings?.backgroundStyle)
+    return { ...background, loop: true, muted: true, ...(style ? { style } : {}) }
 }
 
 /** The way it's put on an output. */
@@ -16,15 +20,16 @@ export function getTemplateOutBackground(settings: TemplateSettings | undefined 
     const background = getTemplateBackground(settings)
     if (!background) return null
 
-    const { path, name, type, cameraGroup, data } = background
+    const { path, name, type, cameraGroup, data, style } = background
     // an online player that is not marked as behind the text is cleared by the next slide
-    return { path, ...(type ? { name, type } : {}), ...(cameraGroup ? { cameraGroup } : {}), ...(data ? { data } : {}), loop: true, muted: true, isStandalone: false }
+    return { path, ...(type ? { name, type } : {}), ...(cameraGroup ? { cameraGroup } : {}), ...(data ? { data } : {}), ...(style ? { style } : {}), loop: true, muted: true, isStandalone: false }
 }
 
 export function changeTemplateBackground(settings: TemplateSettings | undefined, source: BackgroundSource): TemplateSettings {
     const changed: TemplateSettings = { ...settings }
     delete changed.backgroundPath
     delete changed.backgroundMedia
+    delete changed.backgroundStyle
     delete changed.clearBackground
 
     if (source.type === "media") {
@@ -40,10 +45,22 @@ export function changeTemplateBackground(settings: TemplateSettings | undefined,
     return changed
 }
 
+/** Null if the template has no picture or anything else with a style. */
+export function changeTemplateStyle(settings: TemplateSettings | undefined, change: BackgroundStyle): TemplateSettings | null {
+    if (!getTemplateBackground(settings)) return null
+
+    const changed: TemplateSettings = { ...settings }
+    const style = changeStyle(changed.backgroundStyle, change)
+    if (style) changed.backgroundStyle = style
+    else delete changed.backgroundStyle
+    return changed
+}
+
 /** For a file picker. Without any path the background is removed. */
 export function setTemplateBackgroundPath(settings: TemplateSettings | undefined, path: string): TemplateSettings {
     const changed: TemplateSettings = { ...settings, backgroundPath: path }
     delete changed.backgroundMedia
+    delete changed.backgroundStyle
     delete changed.clearBackground
     return changed
 }

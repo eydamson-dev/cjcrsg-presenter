@@ -4,7 +4,7 @@ import { OUTPUT } from "../../../types/Channels"
 import { Main } from "../../../types/IPC/Main"
 import type { Output, Outputs, RtmpDestination } from "../../../types/Output"
 import type { Resolution, Styles } from "../../../types/Settings"
-import type { Item, Layout, LayoutRef, Media, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
+import type { Item, Layout, LayoutRef, Media, OutBackground, OutSlide, Show, Slide, SlideData, Template, TemplateSettings, Transition } from "../../../types/Show"
 import { AudioAnalyser } from "../../audio/audioAnalyser"
 import { requestMain, sendMain } from "../../IPC/main"
 import {
@@ -64,6 +64,7 @@ import { getItemText, getSlideText } from "../edit/scripts/textStyle"
 import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { getStyledSpeed, isSameStyle } from "../present/backgroundStyle"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -357,7 +358,7 @@ function checkAudio(type: string, data: any, allOutputIds: string[], outs: strin
                 if (v.path !== newPath) VideoPlayer.stop(v.path)
             })
 
-            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
+            VideoPlayer.start(newPath, { loop: data.loop, muted: data.muted, startAt: data.startAt || 0, speed: getStyledSpeed(get(media)[newPath]?.speed, data.style), isOnline: data.type === "player" && get(playerVideos)[newPath]?.type !== "website", hasActiveBg }, allOutputIds)
         } else {
             VideoPlayer.stopByOutputIds(allOutputIds)
         }
@@ -463,6 +464,18 @@ function _stopBreakRecording() {
         slideData.breakDuration = totalElapsed
         return a
     })
+}
+
+/** The background that is on the screen goes on with these changes, and a video is not started again. */
+export function changeShownBackground(outputId: string, changes: Partial<OutBackground>) {
+    outputs.update((a) => {
+        const current = a[outputId]?.out?.background
+        if (current) a[outputId].out!.background = clone({ ...current, ...changes })
+        return a
+    })
+
+    const path = get(outputs)[outputId]?.out?.background?.path
+    if (path && changes.loop !== undefined) VideoPlayer.changePlaying(path, outputId, changes.loop, getStyledSpeed(get(media)[path]?.speed, changes.style))
 }
 
 function changeOutputBackground(data, { id }) {
@@ -1736,9 +1749,9 @@ export function updateLayoutsFromTemplate(layouts: { [key: string]: Layout }, me
         // chosen for the song itself
     } else if (background) {
         // find existing
-        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === background.path)
+        const existingId = Object.keys(media).find((id) => (media[id].path || media[id].id) === background.path && isSameStyle(media[id].style, background.style))
         bgId = existingId || uid()
-        if (!existingId) media[bgId] = { ...(settings.backgroundMedia ? background : { path: background.path }), name: background.name || removeExtension(getFileName(background.path || "")), fromTemplate: true }
+        if (!existingId) media[bgId] = { ...(settings.backgroundMedia ? background : { path: background.path, ...(background.style ? { style: background.style } : {}) }), name: background.name || removeExtension(getFileName(background.path || "")), fromTemplate: true }
     } else if ((templateMode !== "global" || slideIndex === 0) && oldPath && oldPath === media[slide.background || ""]?.path) {
         // remove background if previous template has current background
         if (slide.background) slide.background = ""

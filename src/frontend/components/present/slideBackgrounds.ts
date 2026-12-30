@@ -1,11 +1,13 @@
 import { uid } from "uid"
-import type { Media, Show, SlideData } from "../../../types/Show"
+import type { BackgroundStyle, Media, Show, SlideData } from "../../../types/Show"
+import { videoExtensions } from "../../values/extensions"
 import type { BackgroundSource } from "./backgroundSource"
+import { changeStyle, isSameStyle } from "./backgroundStyle"
 
 // A background continues on the next slides, until one of them has its own or clears it. So when one slide is changed,
 // the slides after it might need their own to keep what they show. This follows "updateOut" in showActions.ts.
 
-type ShowParts = Pick<Show, "layouts" | "media" | "slides">
+export type ShowParts = Pick<Show, "layouts" | "media" | "slides">
 
 /** A slide in the arrangement. The same slide can be there more than once. */
 interface Place {
@@ -127,6 +129,43 @@ export function changeBackgrounds(show: ShowParts, layoutId: string, indexes: nu
     return changed
 }
 
+/** What can be changed on a background without choosing another one. "loop" is only used for video files. */
+export type BackgroundChange = BackgroundStyle & { loop?: boolean }
+
+/** Changes the style of every background these slides show, and every other slide keeps the one it had. Null if they show none. The show itself is not changed. */
+export function changeBackgroundStyle(show: ShowParts, layoutId: string, indexes: number[], { loop, ...change }: BackgroundChange): ShowParts | null {
+    const places = getPlaces(show, layoutId)
+    const shown = getAllShown(places, { ...show, media: show.media || {} })
+    const shownIds = [...new Set(indexes.flatMap((i) => shown[i] || []))]
+    if (!shownIds.length) return null
+
+    let changed = show
+    shownIds.forEach((id) => {
+        const { fromTemplate, style, ...media }: Media = id.startsWith(IMAGE) ? getImage(id) : show.media[id]
+        const newStyle = changeStyle(style, change)
+        if (newStyle) Object.assign(media, { style: newStyle })
+        if (loop !== undefined && isVideoFile(media)) media.loop = loop
+
+        const targets = places.flatMap((_, i) => (shown[i] === id && indexes.includes(i) ? [i] : []))
+        changed = changeBackgrounds(changed, layoutId, targets, { type: "media", media })
+    })
+
+    removeUnusedMedia(changed, shownIds)
+    return changed
+}
+
+function isVideoFile({ type, path }: Media) {
+    return type ? type === "video" : videoExtensions.includes(path?.split(".").pop()?.toLowerCase() || "")
+}
+
+/** Each step of a slider would leave one behind. */
+function removeUnusedMedia(show: ShowParts, ids: string[]) {
+    const used = JSON.stringify([show.layouts, show.slides])
+    ids.forEach((id) => {
+        if (!used.includes(JSON.stringify(id))) delete show.media[id]
+    })
+}
+
 /** Writes as little as possible: nothing where it already continues from the slide before. */
 function writeBackgrounds(show: ShowParts, places: Place[], shownBefore: (string | null)[], targets: Set<number>, newId: string | null) {
     let continuing: Continuing
@@ -203,6 +242,7 @@ function isSameBackground(a: Media | undefined, b: Media) {
     if (!a || a.fromTemplate || (a.path || a.id) !== (b.path || b.id)) return false
     if ((a.cameraGroup || "") !== (b.cameraGroup || "") || (a.type && b.type && a.type !== b.type)) return false
     if (isPlayedOnce(a) !== isPlayedOnce(b) || (a.muted !== false) !== (b.muted !== false)) return false
+    if (!isSameStyle(a.style, b.style)) return false
     return !b.videoType || a.videoType === b.videoType
 }
 

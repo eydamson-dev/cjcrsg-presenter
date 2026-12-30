@@ -1,6 +1,7 @@
 import type { Stats } from "fs"
 import type { dataFolderNames } from "../electron/utils/files"
 import type { Cropping } from "./Settings"
+import type { BackgroundStyle } from "./Show"
 
 export interface Config {
     loaded: boolean
@@ -199,7 +200,7 @@ export interface MediaStyle {
     flipped?: boolean
     flippedY?: boolean
     blend?: string
-    fit?: MediaFit | ""
+    fit?: MediaFit | "original" | ""
     fitOptions?: any
     speed?: string
     fromTime?: number
@@ -224,6 +225,7 @@ export interface MediaStyle {
     pingbackUrl?: string // URL for sending pingback after playback
     cropping?: Partial<Cropping>
     style?: string // used to transfer styles from main item to cropped part (like border radius)
+    backgroundStyle?: BackgroundStyle // of the song, slide or template, never stored for the file
 
     isStandalone?: boolean // standalone background type
 }

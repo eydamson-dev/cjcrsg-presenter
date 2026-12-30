@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { BackgroundSource } from "./backgroundSource"
-import { changeBackgrounds, getShownBackgrounds, getUnlockedIndexes, keepSongBackground } from "./slideBackgrounds"
+import { changeBackgrounds, changeBackgroundStyle, getShownBackgrounds, getUnlockedIndexes, keepSongBackground } from "./slideBackgrounds"
 
 const picture = (path: string): BackgroundSource => ({ type: "media", media: { path, name: path, type: "image" } })
 const NEW = picture("new")
@@ -131,6 +131,76 @@ describe("a color or no background", () => {
         const result = change(change(makeShow(["a", "b"]), [0, 1], COLOR), [0, 1], NEW)
         expect(shown(result)).toEqual(["new", "new"])
         expect(clears(result)).toEqual([false, false])
+    })
+})
+
+describe("the style of a background", () => {
+    const style = (show: any, layoutId = "main") => getShownBackgrounds(show, layoutId).map((a) => a?.style || null)
+    const restyle = (show: any, indexes: number[], change: any) => changeBackgroundStyle(show, "main", indexes, change) as any
+    const DIM = { dim: 40 }
+
+    it("changes on 2 of 4 slides, and the others keep theirs", () => {
+        const base = makeShow([{ id: "a", background: "m1" }, "b", "c", "d"])
+        const before = structuredClone(base)
+        const result = restyle(base, [1, 2], DIM)
+        expect(style(result)).toEqual([null, DIM, DIM, null])
+        expect(shown(result)).toEqual(["one", "one", "one", "one"])
+        expect(base).toEqual(before)
+    })
+    it("is added to different pictures, which stay different", () => {
+        const result = restyle(makeShow([{ id: "a", background: "m1" }, "b", { id: "c", background: "m2" }, { id: "d", actions: clear() }]), [0, 1, 2, 3], DIM)
+        expect(shown(result)).toEqual(["one", "one", "two", null])
+        expect(style(result)).toEqual([DIM, DIM, DIM, null])
+        expect(own(result)).toEqual(["one", null, "two", null])
+    })
+    it("keeps what each picture had, and only changes this", () => {
+        const base = makeShow([
+            { id: "a", background: "m1" },
+            { id: "b", background: "m2" }
+        ])
+        base.media.m1.style = { blur: 5 }
+        expect(style(restyle(base, [0, 1], DIM))).toEqual([{ ...DIM, blur: 5 }, DIM])
+    })
+    it("leaves nothing behind while a slider moves, or when it is back to normal", () => {
+        let show = makeShow([{ id: "a", background: "m1" }, "b"])
+        const count = Object.keys(show.media).length
+        for (let dim = 1; dim <= 20; dim++) show = restyle(show, [0, 1], { dim })
+        expect(style(show)).toEqual([{ dim: 20 }, { dim: 20 }])
+        expect(Object.keys(show.media)).toHaveLength(count)
+
+        show = restyle(show, [0, 1], { dim: 0 })
+        expect(Object.values<any>(show.media).some((a) => "style" in a)).toBe(false)
+        expect(Object.keys(show.media)).toHaveLength(count)
+    })
+    it("keeps the picture that another arrangement uses", () => {
+        const other = { other: { name: "", notes: "", slides: [{ id: "a", background: "m1" }] } }
+        const result = restyle(makeShow([{ id: "a", background: "m1" }], {}, other), [0], DIM)
+        expect([style(result), style(result, "other")]).toEqual([[DIM], [null]])
+    })
+    it("is not used for another picture, or when the same one is chosen again", () => {
+        const styled = restyle(makeShow([{ id: "a", background: "m1" }, "b"]), [0, 1], DIM)
+        expect(style(change(styled, [0, 1], NEW))).toEqual([null, null])
+        expect(style(change(styled, [0], picture("one")))).toEqual([null, DIM])
+    })
+    it("belongs to the song when a template added the picture, or when it is on the slide itself", () => {
+        const base = makeShow([{ id: "a", background: "m1" }, "b"], { b: slide({ settings: { backgroundImage: "/x/img.png" } }) })
+        base.media.m1.fromTemplate = true
+        const result = restyle(base, [0, 1], DIM)
+        expect(shown(result)).toEqual(["one", "/x/img.png"])
+        expect(style(result)).toEqual([DIM, DIM])
+        expect(Object.values<any>(result.media).some((a) => a.fromTemplate)).toBe(false)
+    })
+    it("has loop only for a video, on each of its slides", () => {
+        const base = makeShow([{ id: "a", background: "m1" }, "b", { id: "c", background: "m2" }])
+        base.media.m1 = { path: "/sea.MP4" }
+        base.media.m2 = { path: "/sea.png" }
+        const once = restyle(base, [0, 1, 2], { loop: false })
+        expect(shown(once)).toEqual(["/sea.MP4", "/sea.MP4", "/sea.png"])
+        expect(getShownBackgrounds(once, "main").map((a) => a?.loop)).toEqual([false, false, undefined])
+        expect(own(restyle(once, [0, 1, 2], { loop: true }))).toEqual(["/sea.MP4", null, "/sea.png"])
+    })
+    it("is nothing without a background", () => {
+        expect(restyle(makeShow(["a", "b"]), [0, 1], DIM)).toBe(null)
     })
 })
 

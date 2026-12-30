@@ -12,6 +12,7 @@ import { getItemKind } from "../library/kinds"
 import { hasOwnBackground, keepOwnColor } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID } from "./array"
+import { isSameStyle } from "../present/backgroundStyle"
 import { history } from "./history"
 import { _updaters } from "./historyHelpers"
 import { addToPos } from "./mover"
@@ -572,7 +573,7 @@ function addSlideToLayout(slide, slideId, slideIndex, i, showId, layout, ref, da
     if (data.layout?.backgrounds?.length) {
         const background = data.layout.backgrounds[i] || data.layout.backgrounds[0]
         const existingBackgrounds = _show(showId).get("media") || {}
-        const existingId = Object.keys(existingBackgrounds).find((mediaId) => existingBackgrounds[mediaId].path === background.path)
+        const existingId = Object.keys(existingBackgrounds).find((mediaId) => existingBackgrounds[mediaId].path === background.path && isSameStyle(existingBackgrounds[mediaId].style, background.style))
         const bgId = existingId || _show(showId).media().add(background, "")
         layoutValue.background = bgId
     }

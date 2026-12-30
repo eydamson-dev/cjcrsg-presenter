@@ -26,6 +26,7 @@ import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
 import { getTemplateBackground, getTemplateOutBackground } from "../../helpers/templateBackground"
+import { isSameStyle } from "../../present/backgroundStyle"
 import { addToOpenService } from "../../service/openService"
 
 const SCRIPTURE_API_URL = "https://api.churchapps.org/content/bibles"
@@ -403,7 +404,7 @@ export async function playScripture(verses: VersesToPlay | null = null) {
     const currentStyle = get(styles)[currentOutput?.style || ""] || {}
 
     const mediaStyle = getMediaStyle(get(media)[templateBackground.path || ""], currentStyle)
-    setOutput("background", { ...templateBackground, ...mediaStyle, showId: "temp" })
+    setOutput("background", { ...templateBackground, ...mediaStyle, style: templateBackground.style, showId: "temp" })
     return true
 
     ///
@@ -1960,7 +1961,7 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
             slides2[firstLayoutId].settings = { ...(slides2[firstLayoutId].settings || {}), template: firstSlideTemplateId }
             if (firstTemplateSettings?.backgroundColor) slides2[firstLayoutId].color = firstTemplateSettings.backgroundColor
             const firstBackground = getTemplateBackground(firstTemplateSettings)
-            if (firstBackground && firstBackground.path !== background?.path) {
+            if (firstBackground && (firstBackground.path !== background?.path || !isSameStyle(firstBackground.style, background?.style))) {
                 const mediaId = uid(5)
                 media[mediaId] = firstBackground
                 layouts[0].background = mediaId

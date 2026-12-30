@@ -123,6 +123,10 @@ export class VideoPlayer {
             if (options.paused) this.pause(id, linkedOutputIds?.[0])
             else this.play(id, linkedOutputIds?.[0])
 
+            // the same background can have another speed on the next slide
+            const isNewSpeed = "speed" in options && options.speed !== existingPlaying.speed && existingPlaying.type !== "item"
+            if (isNewSpeed) this.changePlaying(id, linkedOutputIds?.[0] || "", !!existingPlaying.loop, options.speed)
+
             this.isStarting.delete(id)
             return true
         }
@@ -147,6 +151,8 @@ export class VideoPlayer {
         }
 
         const globalOpts = { ...this.getOptions(id), ...options }
+        // a background without its own speed has the one of the file
+        if (options.type !== "item") globalOpts.speed = options.speed ?? this.getOptions(id).speed
         const softLoop = globalOpts.softLoop || 0
         const loop = globalOpts.loop ?? false
         const fromTime = globalOpts.fromTime || 0
@@ -724,9 +730,22 @@ export class VideoPlayer {
 
     static toggleLoop(path: string, outputId: string) {
         const playing = this.getPlaying(path, outputId ? [outputId] : undefined)
-        if (!playing) return
+        if (playing) this.setLoop(path, !playing.loop)
+    }
 
-        const newLoop = !playing.loop
+    /** Without a speed it is the one of the file. */
+    static changePlaying(path: string, outputId: string, loop: boolean, speed: number | string | undefined) {
+        const playing = this.getPlaying(path, outputId ? [outputId] : undefined)
+        if (!playing || playing.type === "item") return
+
+        if (!!playing.loop !== loop) this.setLoop(path, loop)
+        if (playing.speed === speed) return
+
+        playing.speed = speed
+        if (!playing.isOnline) this.setTempo(path, Number(this.getOptions(path)?.speed) || 1, outputId)
+    }
+
+    private static setLoop(path: string, newLoop: boolean) {
         playingVideos.update((a) => {
             const item = a.find((v) => v.path === path)
             if (item) {

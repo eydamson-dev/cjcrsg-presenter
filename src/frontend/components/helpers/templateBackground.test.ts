@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { BackgroundSource } from "../present/backgroundSource"
-import { changeTemplateBackground, getTemplateBackground, getTemplateOutBackground, getUsedScriptureTemplates, setTemplateBackgroundPath } from "./templateBackground"
+import { changeTemplateBackground, changeTemplateStyle, getTemplateBackground, getTemplateOutBackground, getUsedScriptureTemplates, setTemplateBackgroundPath } from "./templateBackground"
 
 const video: BackgroundSource = { type: "media", media: { path: "/a.mp4", name: "a", type: "video", loop: true, muted: true } }
 const youtube: BackgroundSource = { type: "media", media: { path: "rid", name: "Sea", type: "player", loop: true, muted: true } }
@@ -35,6 +35,20 @@ describe("background of a template", () => {
         expect(changeTemplateBackground(settings, { type: "color", color: "blue" })).toEqual({ backgroundColor: "blue", clearBackground: true })
         expect(changeTemplateBackground(settings, { type: "none" })).toEqual({ clearBackground: true })
         expect(settings).toEqual({ backgroundColor: "red", backgroundPath: "/a.png" })
+    })
+})
+
+describe("the style of a template's background", () => {
+    it("goes to the output, and is gone with another picture", () => {
+        const styled = changeTemplateStyle({ backgroundPath: "/a.png" }, { dim: 40, zoom: 100 })!
+        expect(styled).toEqual({ backgroundPath: "/a.png", backgroundStyle: { dim: 40 } })
+        expect(getTemplateOutBackground(styled)?.style).toEqual({ dim: 40 })
+        expect(changeTemplateStyle(styled, { dim: 0 })).toEqual({ backgroundPath: "/a.png" })
+        expect(changeTemplateBackground(styled, video)).toEqual({ backgroundPath: "/a.mp4" })
+        expect(setTemplateBackgroundPath(styled, "/b.png")).toEqual({ backgroundPath: "/b.png" })
+    })
+    it("is nothing without a picture", () => {
+        expect(changeTemplateStyle({ backgroundColor: "red" }, { dim: 40 })).toBe(null)
     })
 })
 
