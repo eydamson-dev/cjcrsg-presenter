@@ -157,3 +157,15 @@ describe("on the slide", () => {
         expect([turn(first), turn(second)].map((a) => readCommon(a).rotate)).toEqual([30, -170])
     })
 })
+
+describe("the Edit window", () => {
+    it("keeps the shape of a box when asked to", () => {
+        const { width, height } = readCommon(change(BOX, { key: "width", value: 910, keepShape: true }))
+        expect([width, height]).toEqual([910, 452])
+    })
+    it("puts only the typed CSS on the other boxes", () => {
+        const typed = getBoxChange({ key: "css", value: "color: red;opacity: 0.5;" }, "color: red;left: 5px;")
+        const other = getStyles(typed("color: blue;left: 9px;top: 3px;"))
+        expect(other).toEqual({ color: "blue", opacity: "0.5", top: "3px" })
+    })
+})

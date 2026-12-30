@@ -115,6 +115,9 @@ node .claude/skills/start-build/app.mjs start     # a hidden copy of the app wit
 - FreeShow has about 200 old type errors, some failing tests and unformatted files. Leave them, and format only the files you change.
 - The hidden copy cannot reach the desktop, the real data or the graphics card (that once crashed the PC): do not start one another way.
   `app.mjs run` goes through steps and makes pictures (`checker.md` has the helpers). One at a time, and `app.mjs stop` at the end.
+- No CI for commits or pull requests. A release, only when the owner asks and says the version: `npm run release:tag -- 1.7.0` on the newest
+  `main` runs the tests here, then makes the tag. Only a tag starts GitHub, which builds the installers as a draft.
+- This is the owner's own fork: no account, signing or store entry of FreeShow in the builds.
 - `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
 - `npm start` runs the app for development. It stops whatever is using port 3000.
 - Do not test with the real data in `Documents/CJCRSG Presenter`. Use a copy, with its own `--user-data-dir`.

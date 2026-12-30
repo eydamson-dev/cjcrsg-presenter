@@ -46,7 +46,9 @@ export type CommonTool = "behind" | "border" | "shadow"
 export type PlaceTool = "fit" | "stretch" | "center" | "centerX" | "centerY"
 
 type ValueKey = Exclude<keyof CommonValues, "flipX" | "flipY">
-export type CommonChange = { [K in ValueKey]: { key: K; value: CommonValues[K] } }[ValueKey] | { key: "quick"; tool: CommonTool; name: string } | { key: "turn"; by: number } | { key: "flip"; axis: "X" | "Y" } | { key: "place"; to: PlaceTool; slide?: Resolution } | { key: "paste"; copied: string } | { key: "reset" }
+/** What has no value of its own: a whole part of the style, or all of the CSS */
+type TextChange = { key: "style"; name: "backdrop-filter" | "shape-outside"; value: string } | { key: "css"; value: string }
+export type CommonChange = { [K in ValueKey]: { key: K; value: CommonValues[K]; keepShape?: boolean } }[ValueKey] | TextChange | { key: "quick"; tool: CommonTool; name: string } | { key: "turn"; by: number } | { key: "flip"; axis: "X" | "Y" } | { key: "place"; to: PlaceTool; slide?: Resolution } | { key: "paste"; copied: string } | { key: "reset" }
 
 /** The ends of the sliders. An older value can be larger: it's kept until its slider is moved. */
 export const COMMON_LIMITS = {
@@ -273,7 +275,8 @@ export function changeCommon(style: string | undefined, change: CommonChange, op
         case "borderWidth":
             return setBorder(text, { width: positive(change.value) })
         case "borderLine":
-            return setBorder(text, { line: change.value })
+            // there is no line to see without a border
+            return setBorder(text, { line: change.value, width: now.borderWidth ? undefined : QUICK_LOOKS.border.thin.borderWidth })
         case "corners":
             return setStyles(text, { "border-radius": change.value > 0 ? px(change.value) : null })
 
@@ -288,8 +291,9 @@ export function changeCommon(style: string | undefined, change: CommonChange, op
         case "shadowSize":
         case "shadowX":
         case "shadowY":
-        case "shadowInside":
             return setShadow(text, { [change.key]: change.value })
+        case "shadowInside":
+            return setShadow(text, { ...(change.value && !hasShadow(now) ? QUICK_LOOKS.shadow.soft : {}), shadowInside: change.value })
 
         case "turn":
             return setTransform(text, { rotate: toDegrees(now.rotate + change.by) })
@@ -310,8 +314,19 @@ export function changeCommon(style: string | undefined, change: CommonChange, op
         case "top":
             return setStyles(text, { [change.key]: px(change.value) })
         case "width":
-        case "height":
-            return setStyles(text, { [change.key]: px(Math.max(1, change.value)) })
+        case "height": {
+            const value = Math.max(1, change.value)
+            if (!change.keepShape) return setStyles(text, { [change.key]: px(value) })
+
+            const box = readBox(text)
+            const scale = value / box[change.key]
+            return writeBox(text, { width: box.width * scale, height: box.height * scale })
+        }
+
+        case "style":
+            return setStyles(text, { [change.name]: change.value || null })
+        case "css":
+            return change.value
         case "size":
             return setSize(text, (readBox(opened).width * Math.max(1, change.value)) / 100)
         case "place":
@@ -508,14 +523,24 @@ const MOVING_KEYS = ["left", "top", "width", "height", "rotate"] as const
 
 /** For many boxes at once. The tools show the values of the first one: when that is moved or turned, the others do the same from their own place. */
 export function getBoxChange(change: CommonChange, first: string | undefined): (style: string | undefined, opened?: string) => string {
+    if (change.key === "css") {
+        // only what was typed, so what else is different between the boxes is kept
+        const before = getStyles(first)
+        const after = getStyles(change.value)
+        const typed = Object.keys({ ...before, ...after }).filter((name) => before[name] !== after[name])
+        const changes = Object.fromEntries(typed.map((name) => [name, after[name] ?? null]))
+        return (style) => setStyles(style || "", changes)
+    }
+
     const key = MOVING_KEYS.find((a) => a === change.key)
     if (!key) return (style, opened) => changeCommon(style, change, opened)
 
     const by = (change as { value: number }).value - readCommon(first)[key]
-    return (style, opened) => changeCommon(style, { key, value: readCommon(style)[key] + by }, opened)
+    return (style, opened) => changeCommon(style, { ...change, value: readCommon(style)[key] + by } as CommonChange, opened)
 }
 
 /** Changes with the same key right after each other are one step to undo, like when a slider is dragged. Empty for a press of a button. */
 export function getUndoKey(change: CommonChange) {
+    if (change.key === "style") return change.name
     return "value" in change && change.key !== "borderLine" && change.key !== "shadowInside" ? change.key : ""
 }

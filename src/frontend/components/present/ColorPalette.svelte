@@ -6,7 +6,10 @@
     import { addRecent, getColorName, isLightColor, suggestTextColors, TEXT_COLORS, toHexColor } from "./textColors"
 
     export let value: string
-    export let background: SlideBackground
+    /** what the suggested colors have to be read on */
+    export let background: SlideBackground = { type: "color", color: "#000000" }
+    /** for colors that are not for words */
+    export let onlyAll = false
 
     const dispatch = createEventDispatcher<{ change: string }>()
 
@@ -23,34 +26,36 @@
 </script>
 
 <div class="palette">
-    <div class="suggested">
-        <p>
-            <b><T id="present.suggested" /></b>
-            <span class="note">
-                <T id="present.easy_to_read_on" />
-                {#if background.type === "color"}
-                    <span class="lowercase"><T id="present.color_{getColorName(background.color)}" /></span>
-                {:else}
-                    <T id="present.{isLightColor(background.color) ? 'light' : 'dark'}_{background.type}" />
-                {/if}
-            </span>
-        </p>
+    {#if !onlyAll}
+        <div class="suggested">
+            <p>
+                <b><T id="present.suggested" /></b>
+                <span class="note">
+                    <T id="present.easy_to_read_on" />
+                    {#if background.type === "color"}
+                        <span class="lowercase"><T id="present.color_{getColorName(background.color)}" /></span>
+                    {:else}
+                        <T id="present.{isLightColor(background.color) ? 'light' : 'dark'}_{background.type}" />
+                    {/if}
+                </span>
+            </p>
 
-        <div class="samples">
-            {#each suggested as color}
-                <button type="button" class="sample" class:active={color === current} style="color: {color};background-color: {background.color};" aria-label={getColorName(color)} on:mousedown|preventDefault on:click={() => select(color)}>Aa</button>
-            {/each}
-        </div>
-
-        {#if recent.length}
-            <div class="recent">
-                <span class="note"><T id="present.used_recently" /></span>
-                {#each recent as color}
-                    <button type="button" class="swatch" class:active={color === current} style="background-color: {color};" aria-label={getColorName(color)} on:mousedown|preventDefault on:click={() => select(color)} />
+            <div class="samples">
+                {#each suggested as color}
+                    <button type="button" class="sample" class:active={color === current} style="color: {color};background-color: {background.color};" aria-label={getColorName(color)} on:mousedown|preventDefault on:click={() => select(color)}>Aa</button>
                 {/each}
             </div>
-        {/if}
-    </div>
+
+            {#if recent.length}
+                <div class="recent">
+                    <span class="note"><T id="present.used_recently" /></span>
+                    {#each recent as color}
+                        <button type="button" class="swatch" class:active={color === current} style="background-color: {color};" aria-label={getColorName(color)} on:mousedown|preventDefault on:click={() => select(color)} />
+                    {/each}
+                </div>
+            {/if}
+        </div>
+    {/if}
 
     <div class="all">
         <p>
@@ -64,6 +69,8 @@
                 <button type="button" class="swatch" class:active={color === current} style="background-color: {color};" aria-label={getColorName(color)} on:mousedown|preventDefault on:click={() => select(color)} />
             {/each}
         </div>
+
+        <slot />
     </div>
 </div>
 

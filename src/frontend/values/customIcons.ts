@@ -6,6 +6,13 @@ export const customIcons = {
     placeLeft: '<path d="M0 0h24v24H0z" fill="none"/><path d="M11 8v3h10v2H11v3l-4-4 4-4zM3 4h2v16H3V4z"/>',
     placeCenter: '<path d="M0 0h24v24H0z" fill="none"/><path d="M19 8v3h4v2h-4v3l-4-4 4-4zM5 16v-3H1v-2h4V8l4 4-4 4zM11 4h2v16h-2V4z"/>',
     placeRight: '<path d="M0 0h24v24H0z" fill="none"/><path d="M13 16v-3H3v-2h10V8l4 4-4 4zM19 4h2v16h-2V4z"/>',
+    // turning a box a quarter
+    turnLeft: '<path d="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z" transform="translate(24 0) scale(-1 1)"/>',
+    turnRight: '<path d="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"/>',
+    // the line of a border
+    lineSolid: '<path d="M3 11h18v2H3z"/>',
+    lineDashed: '<path d="M3 11h8v2H3zM13 11h8v2h-8z"/>',
+    lineDotted: '<path d="M3 10.5h3.5v3H3zM10.25 10.5h3.5v3h-3.5zM17.5 10.5H21v3h-3.5z"/>',
     empty: '<path d="M0 0h24v24H0z" fill="none"/>',
     circle: '<path d="M0 0h24v24H0z" fill="none"/><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2z"/>',
     triangle: '<path d="M0 0h24v24H0z" fill="none"/><path d="M1 21h22L12 2"/>',

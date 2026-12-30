@@ -13,23 +13,26 @@
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import { getPlainEditorText } from "../show/getTextEditor"
+    import { getItemText } from "../edit/scripts/textStyle"
     import { addFoundLyrics } from "../show/lyrics/foundLyrics"
     import { getLinesPerSlide, hasMultipleTextboxes } from "../show/lyrics/lyricsText"
     import { createLyrics, hasTemporaryName } from "../show/lyrics/newLyrics"
     import { translateText } from "../../utils/language"
     import BackgroundPicture from "./BackgroundPicture.svelte"
     import BackgroundTools from "./BackgroundTools.svelte"
+    import type { CommonChange } from "./commonTools"
+    import CommonTools from "./CommonTools.svelte"
     import ItemHeader from "./ItemHeader.svelte"
     import LyricsPage from "./LyricsPage.svelte"
     import { beforeSongBackground } from "./backgroundTarget"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
-    import { writeOutParts, changeLinesPerSlide, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, isPartName, setSongPage, unlockSong } from "./songActions"
+    import { writeOutParts, changeLinesPerSlide, changeSongBox, changeSongStyle, changeSongWithTool, cleanUpSong, getFirstTextItem, getSongBox, isPartName, setSongPage, unlockSong } from "./songActions"
     import SongOrder from "./SongOrder.svelte"
     import SongTools from "./SongTools.svelte"
     import { readSong, writePage, type SongPage } from "./songPage"
     import TextControls from "./TextControls.svelte"
     import ToolTabs from "./ToolTabs.svelte"
-    import { readTextStyles, type TextChange } from "./textStyles"
+    import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
 
     /** a new editor is created for each song */
     export let showId: string
@@ -184,12 +187,24 @@
         if (key === backgroundKey) background = newBackground
     }
 
+    // COMMON
+
+    $: songBox = getSongBox(showId, currentShow)
+    // a slide with words shows the most
+    $: wordsSlide = layoutSlides.findIndex((slide: SlideData) => !slide.disabled && currentShow?.slides?.[slide.id]?.items?.some((item) => isTextItem(item) && getItemText(item).trim()))
+
+    // how it was when the tab was opened, for Size and Reset
+    let openedSlides: Show["slides"] | undefined
+    let openedStyle = ""
+
+    const changeBox = (change: CommonChange) => changeSong(() => changeSongBox(showId, change, openedSlides))
+
     // TABS
 
     let tab = "words"
     // a song without words has no slide to put a background on
     $: if (isEmpty) tab = "words"
-    $: tabs = { words: { name: "edit.text", icon: "text" }, background: { name: "preview.background", icon: "image", disabled: isEmpty } }
+    $: tabs = { words: { name: "edit.text", icon: "text" }, background: { name: "preview.background", icon: "image", disabled: isEmpty }, common: { name: "present.common", icon: "options", disabled: isEmpty } }
 
     function openTab(id: string) {
         if (id === tab) return
@@ -198,6 +213,10 @@
         save()
         isTyping = false
         if (id === "words") loadPage()
+        if (id === "common") {
+            openedSlides = clone($showsCache[showId]?.slides)
+            openedStyle = getSongBox(showId)?.style || ""
+        }
         tab = id
     }
 
@@ -226,7 +245,32 @@
     <ToolTabs {tabs} active={tab} on:press={(e) => openTab(e.detail)} />
 </div>
 
-{#if tab === "background"}
+{#if tab === "common"}
+    <div class="common">
+        {#if isLocked}
+            <div class="hint line locked">
+                <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
+                {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
+            </div>
+        {/if}
+
+        <div class="commonArea">
+            <CommonTools style={songBox?.style} opened={openedStyle} kind="song" disabled={isLocked || !songBox} on:change={(e) => changeBox(e.detail)} />
+
+            {#if overriddenBy}
+                <p class="note"><T id={overriddenBy} /></p>
+            {/if}
+        </div>
+
+        <div class="hint line">
+            <span><T id="present.for_song" /></span>
+        </div>
+
+        <div class="big">
+            <BackgroundPicture {showId} index={wordsSlide < 0 ? firstSlide : wordsSlide} />
+        </div>
+    </div>
+{:else if tab === "background"}
     <div class="background">
         <!-- above the tools, so it says why they are off also without a picture -->
         {#if isLocked}
@@ -323,13 +367,34 @@
         flex-direction: column;
         overflow: hidden auto;
     }
-    .background .line {
+    .common {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding-bottom: 14px;
+    }
+    /* it scrolls when the window is too low for all of it. Its windows go over what is under it */
+    .commonArea {
+        position: relative;
+        z-index: 10;
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow: hidden auto;
+        background-color: var(--primary);
+        border-bottom: 1px solid var(--primary-lighter);
+    }
+
+    .background .line,
+    .common .line {
         flex-shrink: 0;
         margin: 0;
         padding: 9px 14px 7px;
     }
     /* joins the open tab */
-    .background .locked {
+    .background .locked,
+    .common .locked {
         background-color: var(--primary);
     }
     .big {
