@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import type { BackgroundStyle, Show, TemplateSettings } from "../../../types/Show"
+import type { BackgroundStyle, Item, Show, Template, TemplateSettings } from "../../../types/Show"
 import { activeProject, activeShow, editingProjectTemplate, projects, projectTemplates, scriptureSettings, showsCache, styles, templates } from "../../stores"
 import { newToast, wait } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
@@ -8,7 +8,7 @@ import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
 import { downloadOnlineMedia } from "../helpers/media"
 import { getAllNormalOutputs } from "../helpers/output"
-import { changeTemplateBackground, changeTemplateStyle, getUsedScriptureTemplates } from "../helpers/templateBackground"
+import { changeTemplateBackground, changeTemplateStyle, getUsedScriptureTemplates, SCRIPTURE_STYLE_KEYS } from "../helpers/templateBackground"
 import { loadAll } from "../library/moveItems"
 import type { BackgroundSource } from "./backgroundSource"
 import { getBackgroundChanges, getStyleChanges } from "./setBackground"
@@ -17,7 +17,7 @@ import type { ShowParts } from "./slideBackgrounds"
 const choices = new Map<string, number>()
 
 /** Saving an online picture takes a while, and another one can be chosen meanwhile. The returned function tells if this is still the latest choice. */
-function startChoice(target: string) {
+export function startChoice(target: string) {
     const choice = (choices.get(target) || 0) + 1
     choices.set(target, choice)
     return () => choices.get(target) === choice
@@ -46,31 +46,43 @@ export async function setScriptureBackground(source: BackgroundSource, onScreen?
     const saved = await saveOnlineFile(source)
     if (!isLatest()) return true
 
-    return changeScripture(
+    return changeScripture({
         isLatest,
-        (settings) => changeTemplateBackground(settings, saved),
-        (show, layoutId) => getBackgroundChanges(show, "all", saved, layoutId),
-        "",
+        changeTemplate: ({ settings }) => ({ settings: changeTemplateBackground(settings, saved) }),
+        changeShow: (show, showId) => getBackgroundChanges(show, "all", saved, showId === onScreen?.showId ? onScreen.layoutId : undefined),
         onScreen
-    )
+    })
 }
 
 /** Changes only how the background of all scripture looks, in the same places. A template always plays a video over and over. */
 export function setScriptureBackgroundStyle(change: BackgroundStyle) {
     const keys = Object.keys(change).join("_")
-    return changeScripture(
+    return changeScripture({
         // two different controls don't replace each other
-        startChoice(`scripture_style_${keys}`),
-        (settings) => changeTemplateStyle(settings, change),
-        (show) => getStyleChanges(show, "all", change),
-        `background_style_${keys}`
-    )
+        isLatest: startChoice(`scripture_style_${keys}`),
+        changeTemplate: (template) => {
+            const settings = changeTemplateStyle(template.settings, change)
+            return settings && { settings }
+        },
+        changeShow: (show) => getStyleChanges(show, "all", change),
+        override: `background_style_${keys}`
+    })
 }
 
-type IsLatest = () => boolean
+interface ScriptureChange {
+    isLatest: () => boolean
+    /** Gets a copy. Null if there is nothing to change. */
+    changeTemplate: (template: Template) => { settings?: TemplateSettings; items?: Item[] } | null
+    /** "templateIds" are the ones that are changed too. */
+    changeShow: (show: Show, showId: string, templateIds: string[]) => (Partial<ShowParts> & { settings?: { template: string | null } }) | null
+    /** Changes with the same one right after each other become one step to undo. */
+    override?: string
+    onScreen?: ShownShow
+    sharedMessage?: string
+}
 
-/** Changes with the same "override" right after each other become one step to undo. */
-async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: TemplateSettings | undefined) => TemplateSettings | null, changeShow: (show: Show, layoutId?: string) => ShowParts | null, override = "", onScreen?: ShownShow) {
+/** Changes the templates of all scripture, and the scripture in the open service, as one step. Returns false if nothing could be changed. */
+export async function changeScripture({ isLatest, changeTemplate, changeShow, override = "", onScreen, sharedMessage = "toast.background_shared_template" }: ScriptureChange) {
     // read after the wait for an online picture, so one that was added meanwhile gets it too
     const showIds = [...new Set([...getOpenShowIds(), ...(onScreen ? [onScreen.showId] : [])])]
     await loadAll(showIds)
@@ -78,25 +90,28 @@ async function changeScripture(isLatest: IsLatest, changeTemplate: (settings: Te
 
     const { templateIds, isShared } = getScriptureTemplates()
     const newTemplates: { [id: string]: TemplateSettings } = {}
+    const newItems: { [id: string]: Item[] } = {}
     templateIds
         .filter((id) => !isShared && canChangeTemplate(id))
         .forEach((id) => {
-            const settings = changeTemplate(clone(get(templates)[id].settings))
-            if (settings) newTemplates[id] = settings
+            const changed = changeTemplate(clone(get(templates)[id]))
+            if (changed?.settings) newTemplates[id] = changed.settings
+            if (changed?.items) newItems[id] = changed.items
         })
+    const changedIds = [...new Set([...Object.keys(newTemplates), ...Object.keys(newItems)])]
 
-    const newShows: { [id: string]: ShowParts } = {}
+    const newShows: { [id: string]: NonNullable<ReturnType<typeof changeShow>> } = {}
     showIds.forEach((id) => {
         const show = get(showsCache)[id]
-        const changes = show?.reference?.type === "scripture" ? changeShow(show, id === onScreen?.showId ? onScreen.layoutId : undefined) : null
+        const changes = show?.reference?.type === "scripture" ? changeShow(show, id, changedIds) : null
         if (changes) newShows[id] = changes
     })
 
-    const ids = [...Object.keys(newTemplates), ...Object.keys(newShows)]
+    const ids = [...changedIds, ...Object.keys(newShows)]
     const isChanged = !!ids.length
     const location = { page: "none" as const, ...(override ? { override: `${override}_${ids.join("_")}` } : {}) }
-    if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows }, location })
-    if (isShared) newToast(Object.keys(newShows).length ? "toast.background_only_service" : "toast.background_shared_template")
+    if (isChanged) history({ id: "BACKGROUNDS", newData: { templates: newTemplates, shows: newShows, ...(Object.keys(newItems).length ? { items: newItems } : {}) }, location })
+    if (isShared) newToast(Object.keys(newShows).length ? "toast.background_only_service" : sharedMessage)
     // the message above already says why, when nothing was changed
     return isChanged || isShared
 }
@@ -107,12 +122,11 @@ export function canChangeTemplate(templateId: string) {
     return !!template && profile.global !== "read" && profile[template.category || ""] !== "read"
 }
 
-const STYLE_KEYS = ["templateScripture", "templateScripture_2", "templateScripture_3", "templateScripture_4"] as const
-
-function getScriptureTemplates() {
+/** The templates a change for all scripture is for. */
+export function getScriptureTemplates() {
     const outputStyles = getAllNormalOutputs().map((output) => get(styles)[output.style || ""])
     // an output can have its own template for scripture
-    const styleTemplateIds = outputStyles.flatMap((style) => STYLE_KEYS.map((key) => style?.[key] || "").filter(Boolean))
+    const styleTemplateIds = outputStyles.flatMap((style) => SCRIPTURE_STYLE_KEYS.map((key) => style?.[key] || "").filter(Boolean))
     const usedIds = getUsedScriptureTemplates(get(templates), get(scriptureSettings).template || "scripture", getScriptureTemplateId(), styleTemplateIds)
 
     // it would also be behind the songs, if they are shown with the same template
@@ -129,7 +143,7 @@ function getScriptureTemplates() {
 export const isScriptureTemplateShared = () => getScriptureTemplates().isShared
 
 /** The items of the open service, and the one that is open. */
-function getOpenShowIds() {
+export function getOpenShowIds() {
     const templateId = get(editingProjectTemplate)
     const service = templateId ? get(projectTemplates)[templateId] : get(projects)[get(activeProject) || ""]
     const items = [...(service?.shows || []), get(activeShow)]

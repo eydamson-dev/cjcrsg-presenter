@@ -1,18 +1,20 @@
 import { derived, get, writable, type Writable } from "svelte/store"
 import type { MediaStyle } from "../../../types/Main"
-import type { Item, OutSlide, Timer } from "../../../types/Show"
-import { activeTimers, media, outputs, overlays, showsCache, styles, timers, transitionData } from "../../stores"
+import type { Styles } from "../../../types/Settings"
+import type { Item, OutSlide, Template, Timer } from "../../../types/Show"
+import { activeTimers, media, outputs, overlays, scriptureSettings, showsCache, styles, templates, timers, transitionData } from "../../stores"
 import { clone } from "../helpers/array"
 import { getMediaStyle } from "../helpers/media"
 import { getStyleTemplate } from "../helpers/output"
 import { _show } from "../helpers/shows"
-import { getTemplateOutBackground } from "../helpers/templateBackground"
+import { getTemplateOutBackground, getUsedScriptureTemplates, SCRIPTURE_STYLE_KEYS } from "../helpers/templateBackground"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { getStyledSpeed } from "./backgroundStyle"
 import { getShownItems } from "./liveState"
 
 // A file and a timer are shared: everything that shows them reads the same settings. So when one is edited while it is on the
 // screen, its old settings are kept here, and the outputs use these until the screen is updated. This is never saved.
+// The same goes for the templates of scripture, and which of them is chosen, while scripture is on the screen.
 
 type List<T> = { [id: string]: T }
 /** Changes the copy it gets, or returns a new one. */
@@ -21,11 +23,19 @@ type Change<T> = (value: T) => T | void
 /** The old settings of what is on the screen and was edited since. Empty when nothing waits. */
 export const heldMedia: Writable<List<MediaStyle>> = writable({})
 export const heldTimers: Writable<List<Timer>> = writable({})
+export const heldTemplates: Writable<List<Template>> = writable({})
+/** The template that was chosen for scripture, null when nothing waits. */
+export const heldScripture: Writable<string | null> = writable(null)
 
 const layOver = <T>([all, held]: [List<T>, List<T>]) => (Object.keys(held).length ? { ...all, ...held } : all)
 /** What the outputs show. */
 export const shownMedia = derived([media, heldMedia], (lists) => layOver<MediaStyle>(lists))
 export const shownTimers = derived([timers, heldTimers], (lists) => layOver<Timer>(lists))
+export const shownTemplates = derived([templates, heldTemplates], (lists) => layOver<Template>(lists))
+export const shownScripture = derived([scriptureSettings, heldScripture], ([settings, held]): string => held ?? (settings.template || ""))
+
+/** Stands for the choice of a template, between the ids of what is held. */
+const SCRIPTURE_CHOICE = "scriptureSettings.template"
 
 /** A running timer goes on with the ones it was started with. */
 export const TIMER_TIMES = ["start", "end", "startDynamic", "endDynamic"]
@@ -44,25 +54,48 @@ export function editTimer(id: string, change: Change<Timer>) {
     if (!get(heldTimers)[id]) updateRunningTimer(id, old)
 }
 
-function edit<T extends object>(store: Writable<List<T>>, held: Writable<List<T>>, id: string, change: Change<T>): T {
-    const old = clone(get(store)[id] || ({} as T))
-    const copy = clone(old)
-    const value = change(copy) || copy
+/** For every tool that edits the look of scripture. The templates that don't exist are left out. */
+export function editTemplates(ids: string[], change: (template: Template, id: string) => Template | void) {
+    const existing = ids.filter((id) => get(templates)[id])
+    if (existing.length) editAll(templates, heldTemplates, existing, change)
+}
 
-    const shown = get(held)[id] || (isOnScreen(id) ? old : null)
-    const isWaiting = !!shown && getChangedKeys(shown, value).length > 0
+/** Chooses the template for all scripture. */
+export function editScriptureChoice(templateId: string) {
+    const shown = get(shownScripture)
+    if (get(heldScripture) === null && shown !== templateId && isOnScreen(SCRIPTURE_CHOICE)) heldScripture.set(shown)
 
-    // first, so the outputs never get the new settings
-    if (isWaiting && !get(held)[id]) held.update((a) => ({ ...a, [id]: shown }))
+    scriptureSettings.update((a) => ({ ...a, template: templateId }))
+    if (get(heldScripture) === templateId) heldScripture.set(null)
+}
 
-    store.update((a) => {
-        a[id] = value
-        return a
+const edit = <T extends object>(store: Writable<List<T>>, held: Writable<List<T>>, id: string, change: Change<T>): T => editAll(store, held, [id], change)[id]
+
+/** Returns the old ones. */
+function editAll<T extends object>(store: Writable<List<T>>, held: Writable<List<T>>, ids: string[], change: (value: T, id: string) => T | void): List<T> {
+    const oldValues: List<T> = {}
+    const newValues: List<T> = {}
+    const newHeld: List<T> = {}
+    const notWaiting: string[] = []
+
+    ids.forEach((id) => {
+        const old = clone(get(store)[id] || ({} as T))
+        const copy = clone(old)
+        const value = change(copy, id) || copy
+        oldValues[id] = old
+        newValues[id] = value
+
+        const shown = get(held)[id] || (isOnScreen(id) ? old : null)
+        // or it's changed back to what is on the screen
+        if (!shown || !getChangedKeys(shown, value).length) notWaiting.push(id)
+        else if (!get(held)[id]) newHeld[id] = shown
     })
 
-    // changed back to what is on the screen
-    if (!isWaiting) take(held, [id])
-    return old
+    // first, so the outputs never get the new settings
+    if (Object.keys(newHeld).length) held.update((a) => ({ ...a, ...newHeld }))
+    store.update((a) => Object.assign(a, newValues))
+    take(held, notWaiting)
+    return oldValues
 }
 
 /** For a change that is not made by an edit tool, like one from the API: it's on the screen at once, and what was edited still waits. */
@@ -71,9 +104,10 @@ export function changeHeldTimer(id: string, changes: Partial<Timer>) {
 }
 
 // not set, turned off and empty look the same
-const toText = (value: unknown) => JSON.stringify(value === "" || value === false ? undefined : value)
+// and a measured size or the time of a change is not an edit
+const toText = (value: unknown) => JSON.stringify(value === "" || value === false ? undefined : value, (key, a) => (key === "autoFontSize" ? undefined : a))
 function getChangedKeys(old: object, value: object) {
-    return [...new Set([...Object.keys(old), ...Object.keys(value)])].filter((key) => toText(old[key]) !== toText(value[key]))
+    return [...new Set([...Object.keys(old), ...Object.keys(value)])].filter((key) => key !== "modified" && toText(old[key]) !== toText(value[key]))
 }
 
 // SHOW
@@ -82,6 +116,9 @@ function getChangedKeys(old: object, value: object) {
 export function releaseHeld(ids?: string[]) {
     const files = take(heldMedia, ids)
     const oldTimers = take(heldTimers, ids)
+    // the outputs read these when they are drawn again
+    take(heldTemplates, ids)
+    if (get(heldScripture) !== null && (!ids || ids.includes(SCRIPTURE_CHOICE))) heldScripture.set(null)
 
     files.forEach(([path, old]) => updateShownFile(path, old))
     oldTimers.forEach(([id, old]) => updateRunningTimer(id, old))
@@ -143,7 +180,7 @@ export function releaseShownAgain(type: string, data: any, outputIds: string[]) 
     if (!data || !getHeldIds().length) return
 
     if (type === "background") releaseHeld([data.path || data.id])
-    else if (type === "slide") releaseHeld(getItemIds(getSlideItems(data)))
+    else if (type === "slide") releaseHeld([...getItemIds(getSlideItems(data)), ...(isScripture(data) ? getHeldIds().filter(isHeldTemplate) : [])])
     else if (type === "overlays") {
         // the others are only kept, or taken off
         const current = outputIds.flatMap((id) => get(outputs)[id]?.out?.overlays || [])
@@ -151,6 +188,9 @@ export function releaseShownAgain(type: string, data: any, outputIds: string[]) 
         releaseHeld(getItemIds(getOverlayItems(added)))
     }
 }
+
+/** What was edited in the look of scripture is not kept from the screen any more. */
+export const releaseScripture = () => releaseHeld(getHeldIds().filter(isHeldTemplate))
 
 /** The old settings are not needed when no output shows them any more. */
 export function forgetHidden() {
@@ -163,11 +203,13 @@ export function forgetHidden() {
 
 // ON THE SCREEN
 
-const getHeldIds = () => [...Object.keys(get(heldMedia)), ...Object.keys(get(heldTimers))]
+const getHeldIds = () => [...Object.keys(get(heldMedia)), ...Object.keys(get(heldTimers)), ...Object.keys(get(heldTemplates)), ...(get(heldScripture) === null ? [] : [SCRIPTURE_CHOICE])]
+/** A template for scripture, or which one is chosen. */
+export const isHeldTemplate = (id: string) => id === SCRIPTURE_CHOICE || id in get(heldTemplates)
 const getHiddenIds = () => getHeldIds().filter((id) => !isOnScreen(id))
 const isOnScreen = (id: string) => Object.keys(get(outputs)).some((outputId) => getShownIds(outputId).includes(id))
 
-/** The files and timers on this output that wait for "Update screen". */
+/** The files, timers and templates on this output that wait for "Update screen". */
 export function getHeldOn(outputId: string) {
     const heldIds = getHeldIds()
     if (!heldIds.length) return []
@@ -176,20 +218,35 @@ export function getHeldOn(outputId: string) {
     return heldIds.filter((id) => shownIds.includes(id))
 }
 
-/** All files and timers that an output shows. */
+/** All files and timers that an output shows, and the templates of scripture. */
 function getShownIds(outputId: string): string[] {
     const output = get(outputs)[outputId]
     if (!output || output.enabled === false || output.stageOutput) return []
 
     const { slide, background, overlays: overlayIds = [], scene } = output.out || {}
     const style = get(styles)[scene?.style || output.style || ""]
-    const template = getStyleTemplate(slide || null, style)
+    const template = getStyleTemplate(slide || null, style, undefined, get(shownTemplates))
 
     const files = [background?.path || background?.id, scene?.media?.path || scene?.media?.id, style?.backgroundImage, getTemplateOutBackground(template?.settings)?.path]
     // an item that was removed from the slide is on the screen until that is updated
     const items = [...getShownItems(outputId), ...getSlideItems(slide), ...getOverlayItems([...overlayIds, ...(scene?.overlays || [])]), ...(template?.items || [])]
 
-    return [...files.filter((path): path is string => !!path), ...getItemIds(items)]
+    return [...files.filter((path): path is string => !!path), ...getItemIds(items), ...getTemplateIds(slide, style, template)]
+}
+
+const isScripture = (slide: OutSlide | null | undefined) => slide?.id === "temp" || get(showsCache)[slide?.id || ""]?.reference?.type === "scripture"
+
+/** The templates that the look of scripture on an output comes from. */
+function getTemplateIds(slide: OutSlide | null | undefined, style: Styles | undefined, styleTemplate: Template): string[] {
+    if (!isScripture(slide)) return []
+
+    const all = get(shownTemplates)
+    // a show has its own look, unless the output has another one
+    if (slide!.id !== "temp") return Object.keys(all).filter((id) => all[id] === styleTemplate)
+
+    const chosenId = get(shownScripture) || "scripture"
+    const styleIds = SCRIPTURE_STYLE_KEYS.map((key) => style?.[key] || "").filter(Boolean)
+    return [SCRIPTURE_CHOICE, ...getUsedScriptureTemplates(all, chosenId, chosenId, styleIds)]
 }
 
 function getSlideItems(slide: OutSlide | null | undefined): Item[] {

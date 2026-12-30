@@ -2,7 +2,7 @@ import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ merge: vi.fn(), slide: vi.fn(), layouts: vi.fn(), slides: {} as any, added: [] as any[] }))
-vi.mock("../../stores", () => Object.fromEntries(["activeEdit", "activePopup", "activeProject", "activeShow", "alertMessage", "cachedShowsData", "categories", "deletedShows", "groups", "notFound", "projects", "refreshEditSlide", "renamedShows", "shows", "showsCache", "templates"].map((id) => [id, writable({})])))
+vi.mock("../../stores", () => Object.fromEntries(["activeEdit", "activePopup", "activeProject", "activeShow", "alertMessage", "cachedShowsData", "categories", "deletedShows", "groups", "notFound", "projects", "refreshEditSlide", "renamedShows", "scriptureSettings", "shows", "showsCache", "templates"].map((id) => [id, writable({})])))
 vi.mock("../../show/slides", () => ({ breakLongLines: vi.fn(), removeItemValues: (items: any[]) => items.map((item) => (item.lines ? { ...item, lines: [{ text: [{ style: item.lines[0].text[0].style, value: "" }] }] } : item)) }))
 vi.mock("../../utils/language", () => ({ translateText: (text: string) => text }))
 vi.mock("../../utils/save", () => ({ save: vi.fn() }))
@@ -10,11 +10,18 @@ vi.mock("../../values/empty", () => ({ EMPTY_SHOW_SLIDE: {} }))
 vi.mock("../actions/actions", () => ({ customActionActivation: vi.fn() }))
 vi.mock("../edit/scripts/textStyle", () => ({ getItemText: (item: any) => (item.lines || []).flatMap((line: any) => line.text.map((a: any) => a.value)).join("") }))
 vi.mock("../library/kinds", () => ({ getItemKind: () => "song" }))
+vi.mock("../present/heldEdits", async () => {
+    const { scriptureSettings, templates } = (await import("../../stores")) as any
+    return {
+        editScriptureChoice: (template: string) => scriptureSettings.set({ template }),
+        editTemplates: (ids: string[], change: any) => templates.update((a: any) => ({ ...a, ...Object.fromEntries(ids.map((id) => [id, change(a[id], id)])) }))
+    }
+})
 vi.mock("../present/presentScreen", () => ({ isEditingSlides: () => false }))
 vi.mock("./history", () => ({ history: vi.fn() }))
 vi.mock("./historyHelpers", () => ({ _updaters: {} }))
 vi.mock("./mover", () => ({ addToPos: vi.fn() }))
-vi.mock("./output", () => ({ getItemsCountByType: vi.fn(), isEmptyOrSpecial: vi.fn(), mergeWithTemplate: mocks.merge, updateActiveSceneOutputs: vi.fn(), updateLayoutsFromTemplate: mocks.layouts, updateSlideFromTemplate: mocks.slide }))
+vi.mock("./output", () => ({ getItemsCountByType: () => ({ text: 1 }), isEmptyOrSpecial: vi.fn(), mergeWithTemplate: mocks.merge, updateActiveSceneOutputs: vi.fn(), updateLayoutsFromTemplate: mocks.layouts, updateSlideFromTemplate: mocks.slide }))
 vi.mock("./setShow", () => ({ loadShows: vi.fn(), saveTextCache: vi.fn() }))
 vi.mock("./show", () => ({ getShowCacheId: () => "song" }))
 vi.mock("./showActions", () => ({ getItemWithMostLines: vi.fn() }))
@@ -30,7 +37,7 @@ vi.mock("./shows", () => ({
 import * as stores from "../../stores"
 import { historyActions } from "./historyActions"
 
-const { activeShow, showsCache, templates } = stores as any
+const { activeShow, scriptureSettings, showsCache, templates } = stores as any
 const ITEMS = [{ type: "text", lines: [{ text: [{ value: "Lamps along the river" }] }] }]
 
 beforeEach(() => {
@@ -96,5 +103,51 @@ describe("a new slide", () => {
 
     it("copies the slide before for another caller", () => {
         expect(addSlide([[text("Lamps"), { type: "timer" }]], {}).map((a: any) => a.type)).toEqual(["text", "timer"])
+    })
+})
+
+describe("the look of all scripture", () => {
+    const run = (obj: any, undo: boolean | null = null) => historyActions({ obj, undo }).BACKGROUNDS()
+    const turnBack = (obj: any) => ({ ...obj, newData: structuredClone(obj.oldData), oldData: structuredClone(obj.newData) })
+    const getState = () => {
+        const { settings, slides } = get<any, any>(showsCache).song
+        const { items, settings: look } = get<any, any>(templates).scripture
+        return structuredClone({ settings, slides, items, look, choice: get<any, any>(scriptureSettings).template })
+    }
+
+    beforeEach(() => {
+        templates.set({ scripture: { items: [{ style: "old" }], settings: { backgroundPath: "/a.png" } }, new: { items: [{ style: "new" }], settings: {} } })
+        scriptureSettings.set({ template: "scripture" })
+    })
+
+    it("puts templates, shows and the choice back with one undo", () => {
+        const before = getState()
+        const shows = { song: { slides: { a: { items: [] } }, settings: { template: null } } }
+        const obj = { id: "BACKGROUNDS", newData: { templates: { scripture: {} }, items: { scripture: [{ style: "newer" }] }, shows, scriptureTemplate: "new" } }
+        run(obj)
+        expect(getState()).toEqual({ settings: { activeLayout: "x", template: null }, slides: shows.song.slides, items: [{ style: "newer" }], look: {}, choice: "new" })
+
+        run(turnBack(obj), true)
+        expect(getState()).toEqual({ ...before, settings: { activeLayout: "x", template: null } })
+    })
+    it("gives a show the chosen template, and takes it away again", () => {
+        mocks.slides = { a: {} }
+        mocks.merge.mockReturnValue([{ style: "new" }])
+        const before = getState()
+        const obj = { id: "BACKGROUNDS", newData: { templates: {}, shows: {}, scriptureTemplate: "new", showIds: ["song"] } } as any
+        run(obj)
+        const after = getState()
+        expect(after.slides.a.items).toEqual([{ style: "new" }])
+        expect(obj.newData.shows.song.slides.a.items).toEqual([{ style: "new" }])
+
+        const undone = turnBack(obj)
+        run(undone, true)
+        expect(getState().slides).toEqual(before.slides)
+        run(turnBack(undone), false)
+        expect(getState().slides).toEqual(after.slides)
+    })
+    it("leaves the text alone in an older step", () => {
+        run({ id: "BACKGROUNDS", newData: { templates: { scripture: { backgroundColor: "#000000" } }, shows: {} } })
+        expect(getState()).toMatchObject({ items: [{ style: "old" }], look: { backgroundColor: "#000000" }, choice: "scripture" })
     })
 })

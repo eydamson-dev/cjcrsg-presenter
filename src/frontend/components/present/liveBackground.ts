@@ -4,13 +4,14 @@ import type { Shows } from "../../../types/Show"
 import type { Categories } from "../../../types/Tabs"
 import { categories, media, outLocked, outputs, showsCache, styles } from "../../stores"
 import { newToast } from "../../utils/common"
-import { getLiveVerses, showScreen } from "../bible/showVerses"
+import { getLiveVerses } from "../bible/showVerses"
 import { getMediaStyle } from "../helpers/media"
 import { getActiveOutputs, getAllActiveOutputs, refreshOut, setOutput } from "../helpers/output"
 import type { BackgroundSource } from "./backgroundSource"
 import { storeTypedWords } from "./backgroundTarget"
+import { getHeldOn, isHeldTemplate, releaseScripture } from "./heldEdits"
 import { getEditorKind } from "./itemKind"
-import { updateShownBackground } from "./liveState"
+import { showVersesAgain, updateShownBackground } from "./liveState"
 import { canChangeShow, setBackground } from "./setBackground"
 import { setScriptureBackground } from "./templateBackgrounds"
 
@@ -57,9 +58,14 @@ export async function applyLiveBackground(source: BackgroundSource | null) {
 
     if (target.type === "scripture" && !target.showId) {
         const live = getLiveVerses(get(outputs))
-        if (live) await showScreen(live.index)
+        if (live) await showVersesAgain(live.index)
+        else releaseScripture()
         return
     }
+
+    // these outputs have their own template for scripture, which is only read when they are drawn
+    const templateIds = target.type === "scripture" ? getAllActiveOutputs().flatMap(({ id }) => (getHeldOn(id).some(isHeldTemplate) ? id : [])) : []
+    if (target.type === "scripture") releaseScripture()
 
     // a locked scripture show keeps what it has, also when the template got the new one
     const show = get(showsCache)[target.showId]
@@ -67,7 +73,8 @@ export async function applyLiveBackground(source: BackgroundSource | null) {
 
     const outputIds = updateShownBackground(target.showId)
     // a color is part of the slide
-    if (source.type === "color" && outputIds.length) refreshOut(outputIds)
+    const refreshIds = [...new Set([...templateIds, ...(source.type === "color" ? outputIds : [])])]
+    if (refreshIds.length) refreshOut(refreshIds)
 }
 
 function save(target: Exclude<LiveTarget, { type: "screen" }>, source: BackgroundSource) {

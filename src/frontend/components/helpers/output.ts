@@ -1900,7 +1900,8 @@ export function getOutputTransitions(slideData: SlideData | null, styleTransitio
     return clone(transitions)
 }
 
-export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }) {
+/** The outputs give the templates they show, which can be older than the edited ones. */
+export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }, allTemplates = get(templates)) {
     if (!currentStyle) return {} as Template
 
     // scripture
@@ -1913,12 +1914,12 @@ export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles
     const translationKey = translations > 1 ? `_${translations}` : ""
 
     let templateId = isScripture ? currentStyle[`templateScripture${translationKey}`] || currentStyle.templateScripture : currentStyle.template
-    let template = get(templates)[templateId || ""] || {}
+    let template = allTemplates[templateId || ""] || {}
 
     // use custom first slide template on first slide
     if (template?.settings?.firstSlideTemplate && outSlide?.index === 0 && outSlide?.id !== "temp") {
         templateId = template?.settings?.firstSlideTemplate
-        if (get(templates)[templateId]) template = get(templates)[templateId]
+        if (allTemplates[templateId]) template = allTemplates[templateId]
     }
 
     return template
@@ -1939,7 +1940,7 @@ export function itemNeedsAutoSize(item: Item) {
     return itemHasAutoSize(item) && !item.autoFontSize
 }
 
-export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false) {
+export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles, items: Item[] | undefined, outputId: string, slideDynamicValues?: { [key: string]: any }, preview = false, allTemplates = get(templates)) {
     if (!Array.isArray(items)) return []
 
     const isDrawerScripture = outSlide?.id === "temp"
@@ -1947,7 +1948,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     const customDynamicValues = isDrawerScripture ? outSlide.customDynamicValues : slideDynamicValues
 
-    const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues)
+    const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues, allTemplates)
     const templateItems = template.items || []
     const mode = template?.settings?.mode
 
@@ -2061,7 +2062,7 @@ function getHighestOutputLinePos() {
 
 const defaultMetadataItemStyle = "top: 910px;left: 30px;width: 1860px;height: 150px;"
 const defaultMetadataTextStyle = "font-size: 30px;color: rgb(255 255 255 / 0.8);text-shadow: 2px 2px 4px rgb(0 0 0 / 80%);"
-export function getMetadata(show: Show | undefined, currentStyle: Styles, outSlide: OutSlide | null, _updater = get(templates)) {
+export function getMetadata(show: Show | undefined, currentStyle: Styles, outSlide: OutSlide | null, allTemplates = get(templates)) {
     if (!show || !outSlide) return null
 
     const showCategory = get(categories)[show.category || ""] || {}
@@ -2098,9 +2099,10 @@ export function getMetadata(show: Show | undefined, currentStyle: Styles, outSli
             if (outSlide?.index === lastActiveSlideIndex) templateId = metadataValues.template
         }
     }
-    if (!get(templates)[templateId]) templateId = "metadata"
+    if (!allTemplates[templateId]) templateId = "metadata"
 
     const template = new TemplateHelper(templateId)
+    if (allTemplates[templateId]) template.template = clone(allTemplates[templateId])
     const items = template.getItems()
 
     const hasDynamicValues = template.getPlainText().includes("{")

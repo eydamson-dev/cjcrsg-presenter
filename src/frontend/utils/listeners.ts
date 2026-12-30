@@ -5,7 +5,7 @@ import { midiInListen } from "../components/actions/midi"
 import { hidInListen } from "../components/actions/hid"
 import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
-import { shownMedia, shownTimers } from "../components/present/heldEdits"
+import { heldTemplates, shownMedia, shownTemplates, shownTimers } from "../components/present/heldEdits"
 import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
 import {
     $,
@@ -135,7 +135,6 @@ export function storeSubscriber() {
     templates.subscribe(async (data) => {
         if (await hasNewerUpdate("LISTENER_TEMPLATES", 50)) return
 
-        send(OUTPUT, ["TEMPLATES"], data)
         send(REMOTE, ["TEMPLATES"], data)
 
         // set all loaded shows to false, so show style can be updated from template again
@@ -151,6 +150,17 @@ export function storeSubscriber() {
         // Object.keys(get(cachedShowsData)).forEach(id => {
         //     if (get(showsCache)[id]?.settings?.template === id) // set false
         // });
+    })
+    // an edited template of scripture is not on the screen before it is updated
+    let sentHeld = get(heldTemplates)
+    shownTemplates.subscribe(async (data) => {
+        const isOlder = hasNewerUpdate("LISTENER_SHOWN_TEMPLATES", 50)
+        // the outputs need these before the slide that is shown with them
+        const isHeldChanged = sentHeld !== get(heldTemplates)
+        sentHeld = get(heldTemplates)
+        if (!isHeldChanged && (await isOlder)) return
+
+        send(OUTPUT, ["TEMPLATES"], data)
     })
     templateCategories.subscribe(async (data) => {
         if (await hasNewerUpdate("LISTENER_TEMPLATE_CATEGORIES", 50)) return
@@ -517,6 +527,7 @@ export function sendInitialOutputData() {
         if (storeKey.data) storeData = { data: get($[storeKey.data]) }
         else if (storeKey === "media") storeData = get(shownMedia)
         else if (storeKey === "timers") storeData = get(shownTimers)
+        else if (storeKey === "templates") storeData = get(shownTemplates)
         else storeData = get($[storeKey])
         if (storeData === undefined) storeData = {}
 

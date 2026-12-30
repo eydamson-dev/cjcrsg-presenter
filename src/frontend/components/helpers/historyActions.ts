@@ -3,12 +3,13 @@ import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { getKindInfo } from "../../../types/ShowKind"
 import { breakLongLines, removeItemValues } from "../../show/slides"
-import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, categories, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, shows, showsCache, templates } from "../../stores"
+import { activeEdit, activePopup, activeProject, activeShow, alertMessage, cachedShowsData, categories, deletedShows, groups, notFound, projects, refreshEditSlide, renamedShows, scriptureSettings, shows, showsCache, templates } from "../../stores"
 import { save } from "../../utils/save"
 import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
 import { getItemText } from "../edit/scripts/textStyle"
 import { getItemKind } from "../library/kinds"
+import { editScriptureChoice, editTemplates } from "../present/heldEdits"
 import { hasOwnBackground, keepOwnColor } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID } from "./array"
@@ -43,37 +44,60 @@ export const historyActions = ({ obj, undo = null }: any) => {
     return actions
 }
 
-/** The settings of several templates and the backgrounds of several shows, as one step. */
+/**
+ * The settings ("templates") and "items" of several templates, the parts of several "shows", and the "scriptureTemplate" that is
+ * chosen for all scripture, as one step. The shows in "showIds" get that template, like with a click on it.
+ */
 function handleBackgrounds(obj, data, initializing) {
     const newTemplates = data.templates || {}
+    const newItems = data.items || {}
     const newShows = data.shows || {}
+    const showIds: string[] = initializing ? data.showIds || [] : []
+
+    const getShowParts = (id: string) => {
+        const { layouts, media, slides, settings } = get(showsCache)[id] || {}
+        const hasTemplate = showIds.includes(id) || newShows[id]?.settings
+        return [id, { layouts, media, slides, ...(hasTemplate ? { settings: { template: settings?.template ?? null } } : {}) }]
+    }
 
     if (initializing) {
         const oldTemplates = Object.keys(newTemplates).map((id) => [id, get(templates)[id]?.settings || {}])
-        const oldShows = Object.keys(newShows).map((id) => {
-            const { layouts, media, slides } = get(showsCache)[id] || {}
-            return [id, { layouts, media, slides }]
+        const oldItems = Object.keys(newItems).map((id) => [id, get(templates)[id]?.items || []])
+        const oldShows = [...Object.keys(newShows), ...showIds].map(getShowParts)
+        obj.oldData = clone({
+            templates: Object.fromEntries(oldTemplates),
+            shows: Object.fromEntries(oldShows),
+            ...(data.items ? { items: Object.fromEntries(oldItems) } : {}),
+            ...(data.scriptureTemplate ? { scriptureTemplate: get(scriptureSettings).template || "scripture" } : {})
         })
-        obj.oldData = clone({ templates: Object.fromEntries(oldTemplates), shows: Object.fromEntries(oldShows) })
     }
 
     // new objects, so what is on the screen keeps the old ones
-    if (Object.keys(newTemplates).length) {
-        templates.update((a) => {
-            Object.entries<any>(newTemplates).forEach(([id, settings]) => {
-                if (a[id]) a[id] = { ...a[id], settings: clone(settings), modified: Date.now() }
-            })
-            return a
-        })
-    }
+    editTemplates([...new Set([...Object.keys(newTemplates), ...Object.keys(newItems)])], (template, id) => ({
+        ...template,
+        ...(newTemplates[id] ? { settings: clone(newTemplates[id]) } : {}),
+        ...(newItems[id] ? { items: clone(newItems[id]) } : {}),
+        modified: Date.now()
+    }))
+    if (data.scriptureTemplate) editScriptureChoice(data.scriptureTemplate)
     if (Object.keys(newShows).length) {
         showsCache.update((a) => {
             Object.entries<any>(newShows).forEach(([id, changes]) => {
-                if (a[id]) a[id] = { ...a[id], ...clone(changes), timestamps: { ...a[id].timestamps, modified: Date.now() } }
+                // only the template of the settings, because another arrangement can be opened meanwhile
+                if (a[id]) a[id] = { ...a[id], ...clone(changes), settings: { ...a[id].settings, ...changes.settings }, timestamps: { ...a[id].timestamps, modified: Date.now() } }
             })
             return a
         })
     }
+
+    if (!showIds.length) return
+    showIds.forEach((showId) => {
+        const layout = get(showsCache)[showId]?.settings?.activeLayout
+        handleTemplate({ id: "TEMPLATE", newData: { id: data.scriptureTemplate, data: { createItems: true }, remember: { showId, layout } } }, null, false)
+    })
+    // redo puts back what they became
+    const { showIds: _applied, ...stored } = data
+    obj.newData = clone({ ...stored, shows: { ...newShows, ...Object.fromEntries(showIds.map(getShowParts)) } })
 }
 
 function handleUpdate(obj, data, initializing) {

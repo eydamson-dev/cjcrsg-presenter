@@ -8,7 +8,7 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, showsCache, styles, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -17,7 +17,7 @@
     import { _show } from "../helpers/shows"
     import { getTemplateOutBackground } from "../helpers/templateBackground"
     import Image from "../media/Image.svelte"
-    import { shownMedia } from "../present/heldEdits"
+    import { shownMedia, shownTemplates } from "../present/heldEdits"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
@@ -219,7 +219,7 @@
         function formatSlide(currentSlide) {
             if (!currentSlide) return null
             let newSlide = clone(currentSlide)
-            newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues)
+            newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues, false, $shownTemplates)
             return newSlide
         }
     }
@@ -236,10 +236,10 @@
         if (styleId && currentSlide) setTemplateItems()
         getStyleTemplateData()
     }
-    const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues))
+    const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues, false, $shownTemplates))
     let styleTemplate: Template | null = null
     // a copy, so editing the template does not change what is on the screen
-    const getStyleTemplateData = () => (styleTemplate = clone(getStyleTemplate(slide!, currentStyle)))
+    const getStyleTemplateData = () => (styleTemplate = clone(getStyleTemplate(slide!, currentStyle, undefined, $shownTemplates)))
     // the same words might be shown again to get the new background
     $: if (slide && !slide.silentIndexUpdate) getStyleTemplateData()
     $: if (refreshVersion > 0) getStyleTemplateData()
@@ -262,7 +262,7 @@
     }
 
     // metadata
-    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide, $templates)
+    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide, $shownTemplates)
     let currentMetadataItems: Item[] = []
     let cachedMetadataStr = ""
     let isMetadataClearing = false

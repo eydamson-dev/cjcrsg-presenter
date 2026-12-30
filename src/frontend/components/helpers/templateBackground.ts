@@ -65,6 +65,9 @@ export function setTemplateBackgroundPath(settings: TemplateSettings | undefined
     return changed
 }
 
+/** Where an output style has its own template for scripture, by the number of Bibles. */
+export const SCRIPTURE_STYLE_KEYS = ["templateScripture", "templateScripture_2", "templateScripture_3", "templateScripture_4"] as const
+
 const DEFAULT_SCRIPTURE = /^scripture(_\d+)?$/
 
 /** All the templates scripture can use without the user choosing another one. The app switches between the default ones by the number of Bibles. */

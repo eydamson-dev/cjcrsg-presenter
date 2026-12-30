@@ -3,13 +3,14 @@ import type { Output } from "../../../types/Output"
 import type { Item, LayoutRef, Show } from "../../../types/Show"
 import { outLocked, outputs, overlays, showsCache } from "../../stores"
 import { slideHasAction } from "../actions/actions"
+import { getLiveVerses, showScreen } from "../bible/showVerses"
 import { getSlideText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
 import { getAllActiveOutputs, refreshOut } from "../helpers/output"
 import { updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { clearBackground } from "../output/clear"
-import { forgetHidden, getHeldOn, heldMedia, heldTimers, releaseHeld } from "./heldEdits"
+import { forgetHidden, getHeldOn, heldMedia, heldScripture, heldTemplates, heldTimers, isHeldTemplate, releaseHeld } from "./heldEdits"
 import { findMovedIndex, type LiveRow } from "./liveRows"
 
 // The screen keeps showing a slide the way it was when it was put there, even if it is edited afterwards.
@@ -30,7 +31,7 @@ const shown: { [outputId: string]: Shown } = {}
 // an output draws its overlays again when another one is added or removed, or when it's refreshed
 const shownOverlays: { [outputId: string]: { key: string; content: string } } = {}
 
-/** The outputs that show a slide, overlay, file or timer that has been edited since. */
+/** The outputs that show a slide, overlay, file, timer or template that has been edited since. */
 export const editedOutputs = writable<string[]>([])
 // the ones that have to be drawn again to show it
 let changedOutputs: string[] = []
@@ -46,6 +47,8 @@ export function startLiveState() {
     overlays.subscribe(scheduleUpdate)
     heldMedia.subscribe(scheduleUpdate)
     heldTimers.subscribe(scheduleUpdate)
+    heldTemplates.subscribe(scheduleUpdate)
+    heldScripture.subscribe(scheduleUpdate)
 }
 
 let scheduled = false
@@ -162,7 +165,7 @@ function getBackground(show: Show, ref: LayoutRef[], index: number) {
     return path && (media.style || media.loop === false) ? path + JSON.stringify([media.style, media.loop]) : path
 }
 
-/** Puts the edited version of the slide, overlays, files and timers on screen. */
+/** Puts the edited version of the slide, overlays, files, timers and templates on screen. */
 export function updateScreen() {
     if (get(outLocked)) return
 
@@ -170,10 +173,16 @@ export function updateScreen() {
     const outputIds = get(editedOutputs).filter((id) => active.includes(id))
     if (!outputIds.length) return
 
-    releaseHeld(outputIds.flatMap(getHeldOn))
+    const templateIds = outputIds.filter((id) => getHeldOn(id).some(isHeldTemplate))
+    const hasVerses = templateIds.some((id) => get(outputs)[id].out?.slide?.id === "temp")
+    const live = hasVerses ? getLiveVerses(get(outputs)) : null
+
+    // the look of verses is part of what is put on the screen. That also releases the templates, so they still wait if it fails
+    releaseHeld(outputIds.flatMap(getHeldOn).filter((id) => !live || !isHeldTemplate(id)))
+    if (live) void showVersesAgain(live.index)
 
     // a file or timer is changed where it is, so a video in the slide does not start again for it
-    const changedIds = outputIds.filter((id) => changedOutputs.includes(id))
+    const changedIds = outputIds.filter((id) => changedOutputs.includes(id) || (!live && templateIds.includes(id)))
     if (!changedIds.length) return
 
     changedIds.forEach((outputId) => {
@@ -183,6 +192,20 @@ export function updateScreen() {
     })
 
     refreshOut(changedIds)
+}
+
+/** Shows the verses from the Bible page the way they look now: the same verses, the same screen. */
+export async function showVersesAgain(index: number) {
+    const outputIds = getAllActiveOutputs().map(({ id }) => id)
+    const getSlides = () => outputIds.map((id) => JSON.stringify(get(outputs)[id]?.out?.slide))
+
+    const before = getSlides()
+    if (!(await showScreen(index))) return
+
+    // an output with its own template can get exactly the same, and only looks at its template when it's drawn again
+    const after = getSlides()
+    const unchanged = outputIds.filter((_, i) => after[i] && after[i] === before[i])
+    if (unchanged.length) refreshOut(unchanged)
 }
 
 /** For a background that was just chosen for this show. It is put on screen, and nothing else is. Returns the outputs that show the show. */

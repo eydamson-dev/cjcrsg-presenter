@@ -1,13 +1,14 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import type { Item, OutSlide, SlideData, TimelineAction } from "../../../../types/Show"
-    import { scriptureSettings, showsCache, slideTimelineSpeedMultiplier, templates } from "../../../stores"
+    import { showsCache, slideTimelineSpeedMultiplier } from "../../../stores"
     import { waitUntilValueIsDefined } from "../../../utils/common"
     import { shouldItemBeShown } from "../../edit/scripts/itemHelpers"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
     import { loadCustomFonts } from "../../helpers/fonts"
     import { getStyleTemplate, itemNeedsAutoSize, slideHasAutoSizeItem } from "../../helpers/output"
+    import { shownScripture, shownTemplates } from "../../present/heldEdits"
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
@@ -165,8 +166,15 @@
             currentSlide: clone(currentSlide),
             lines: clone(lines),
             currentStyle: clone(currentStyle),
-            currentStyleHash
+            currentStyleHash,
+            showTemplateId: getShowTemplateId()
         }
+    }
+
+    // a scripture can get another template while it is on the screen, and keeps the look of the one it was drawn with
+    function getShowTemplateId() {
+        const show = $showsCache[outSlide?.id]
+        return show?.reference?.type === "scripture" ? show.settings?.template || "" : undefined
     }
 
     // kick off hidden textbox renders that warm the autosize cache before we flip "show" on
@@ -217,8 +225,8 @@
     function slideNeedsAutoSize(slide: any, out: OutSlide, style: any) {
         if (slide?.items?.some(itemNeedsAutoSize)) return true
 
-        let customTemplate = getStyleTemplate(out, style)
-        if (!Object.keys(customTemplate).length && out?.id === "temp") customTemplate = $templates[$scriptureSettings.template] || {}
+        let customTemplate = getStyleTemplate(out, style, undefined, $shownTemplates)
+        if (!Object.keys(customTemplate).length && out?.id === "temp") customTemplate = $shownTemplates[$shownScripture] || {}
 
         return slideHasAutoSizeItem(customTemplate)
     }
@@ -494,7 +502,7 @@
                 transition={null}
                 {ratio}
                 {outputId}
-                ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin }}
+                ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin, showTemplateId: current.showTemplateId }}
                 linesStart={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesStart" : "start"]}
                 linesEnd={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesEnd" : "end"]}
                 clickRevealed={!!getLineState(current.lines, current.outSlide, currentLineId)?.clickRevealed}
@@ -535,7 +543,7 @@
                                 : null}
                             {ratio}
                             {outputId}
-                            ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin }}
+                            ref={{ type: "show", showId: current.outSlide?.id, slideId: current.currentSlide?.id, id: current.currentSlide?.id || "", layoutId: current.outSlide?.layout, origin, showTemplateId: current.showTemplateId }}
                             linesStart={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesStart" : "start"]}
                             linesEnd={getLineState(current.lines, current.outSlide, currentLineId)?.[item.lineReveal ? "linesEnd" : "end"]}
                             clickRevealed={!!getLineState(current.lines, current.outSlide, currentLineId)?.clickRevealed}

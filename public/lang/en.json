@@ -889,6 +889,7 @@
         "background_not_changed": "The background could not be changed. It may be locked.",
         "background_shared_template": "Songs use the same template as the Bible, so the background was not changed. Choose another template for one of them in Settings, Styles.",
         "background_only_service": "Songs use the same template as the Bible, so only the scripture in this service was changed.",
+        "text_shared_template": "Songs use the same template as the Bible, so the text was not changed. Choose another template for one of them in Settings, Styles.",
         "saving": "Saving...",
         "saved": "Saved",
         "autosize_disabled": "Auto size disabled",
