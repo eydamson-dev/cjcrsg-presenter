@@ -272,6 +272,8 @@
         overflow: hidden auto;
 
         display: grid;
+        /* a row is as high as its slides, not as high as the strip */
+        align-content: start;
         grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
         gap: 4px;
         padding: 0 11px 11px;
