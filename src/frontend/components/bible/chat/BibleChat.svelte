@@ -1,16 +1,20 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
     import type { AiFailReason, AIProviderId } from "../../../../types/ai/Ai"
-    import { activePopup, ai, contextActive, dictionary, projects, projectTemplates } from "../../../stores"
+    import { activePopup, ai, categories, contextActive, dictionary, projects, projectTemplates, shows } from "../../../stores"
+    import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import Loader from "../../main/Loader.svelte"
-    import { bibleChats, type BibleChats, chatFieldWanted, getChatName, isChatOpen, openChatId, retry, sendQuestion, waitingChats } from "./bibleChats"
+    import { openService } from "../../service/openService"
+    import { bibleChats, type BibleChats, chatDraft, chatFieldWanted, getChatName, isChatOpen, openChatId, retry, sendQuestion, waitingChats } from "./bibleChats"
     import ChatAnswer from "./ChatAnswer.svelte"
     import ChatList from "./ChatList.svelte"
     import { connectedAi, failText } from "./connectAi"
+    import NotesField from "./NotesField.svelte"
+    import { getSongTitles } from "./serviceSongs"
 
     const EXAMPLES = ["bible.example_story", "bible.example_situation", "bible.example_person"]
     // trying again does not help before the connection is changed
@@ -45,6 +49,49 @@
         field?.focus()
     }
 
+    // words from the search that could not be sent
+    $: if ($chatDraft) takeDraft()
+    function takeDraft() {
+        text = $chatDraft
+        notes = null
+        chatDraft.set("")
+    }
+
+    // SERMON NOTES AND SONGS
+
+    /** Null while the field for the notes is closed. */
+    let notes: string | null = null
+
+    async function pasteNotes() {
+        let pasted = ""
+        try {
+            pasted = await navigator.clipboard.readText()
+        } catch (err) {
+            console.error("Could not read the clipboard:", err)
+        }
+        notes = pasted.trim()
+    }
+
+    function findVerses() {
+        if (notes !== null && sendQuestion(notes, "notes")) closeNotes()
+    }
+
+    function closeNotes() {
+        notes = null
+        chatFieldWanted.set(true)
+    }
+
+    function askForSongs() {
+        const service = $openService
+        const items = service ? (service.isTemplate ? $projectTemplates : $projects)[service.id]?.shows || [] : []
+        const titles = getSongTitles(items, $shows, $categories)
+        if (!titles.length) return newToast("bible.no_songs")
+
+        sendQuestion(translateText("bible.songs_question", null, [titles.join(", ")]), "songs")
+    }
+
+    let shownNotes: { [id: string]: boolean } = {}
+
     function keydown(e: KeyboardEvent) {
         if (e.isComposing || $activePopup || $contextActive) return
 
@@ -66,6 +113,9 @@
         field?.focus()
     }
     onDestroy(() => chatFieldWanted.set(false))
+
+    // asked from the search while the other chats are listed
+    $: if ($chatFieldWanted) isListOpen = false
 
     function closeList() {
         isListOpen = false
@@ -104,7 +154,13 @@
                     {#if message.role === "assistant"}
                         <ChatAnswer {message} />
                     {:else}
-                        <p class="question" dir="auto">{message.text}</p>
+                        {#if message.kind === "notes"}
+                            <button class="question notes" dir="auto" on:click={() => (shownNotes[message.id] = !shownNotes[message.id])}>
+                                <span class="notesText" class:isShort={!shownNotes[message.id]}>{message.text}</span>
+                            </button>
+                        {:else}
+                            <p class="question" dir="auto">{message.text}</p>
+                        {/if}
 
                         {#if message.error}
                             <div class="failed">
@@ -143,7 +199,18 @@
         </div>
 
         <div class="bottom">
-            {#if isConnected}
+            {#if isConnected && notes !== null}
+                <NotesField bind:text={notes} {isWaiting} on:find={findVerses} on:cancel={closeNotes} />
+            {:else if isConnected}
+                <div class="chips">
+                    <MaterialButton variant="outlined" icon="music" style="border-radius: 20px;padding: 4px 12px;font-size: 0.85em;font-weight: normal;" disabled={isWaiting} on:click={askForSongs}>
+                        <T id="bible.verses_for_songs" />
+                    </MaterialButton>
+                    <MaterialButton variant="outlined" icon="paste" style="border-radius: 20px;padding: 4px 12px;font-size: 0.85em;font-weight: normal;" on:click={pasteNotes}>
+                        <T id="bible.paste_notes" />
+                    </MaterialButton>
+                </div>
+
                 <div class="field">
                     <!-- "edit": the keys typed here do not move the verses on the screen -->
                     <textarea class="input edit" rows="1" placeholder={translateText("bible.ask_placeholder", $dictionary)} bind:this={field} bind:value={text} on:keydown={keydown} />
@@ -222,6 +289,24 @@
         overflow-wrap: anywhere;
     }
 
+    .question.notes {
+        flex-shrink: 0;
+        font-family: inherit;
+        text-align: start;
+        border: none;
+        cursor: pointer;
+    }
+    .notesText {
+        display: block;
+    }
+    .notesText.isShort {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 6;
+        line-clamp: 6;
+        overflow: hidden;
+    }
+
     .failed {
         display: flex;
         flex-direction: column;
@@ -275,6 +360,13 @@
         flex-shrink: 0;
         padding: 4px 14px 12px;
     }
+    .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
     .field {
         display: flex;
         align-items: flex-end;

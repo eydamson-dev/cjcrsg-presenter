@@ -9,7 +9,7 @@
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
     import { highlightText } from "../quicksearch/searchHighlight"
-    import { isChatOpen, openChat } from "./chat/bibleChats"
+    import { chatDraft, isChatOpen, openChat, sendQuestion } from "./chat/bibleChats"
     import { type Found, type SearchAnswer, searchBible } from "./bibleSearch"
     import { bibleSide, toggleHistory } from "./liveVerses"
     import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
@@ -107,6 +107,21 @@
     // a search online shows nothing of the old text
     $: isLoading = isPending && (isOnline || (!answer && !error))
 
+    // the AI is offered for all that is not a place that was found
+    const hasPlace = (value: SearchAnswer | null) => !!value?.groups.some((a) => a.type !== "words")
+    $: canAskAi = !isLoading && !hasPlace(answer)
+
+    function askAi() {
+        const words = $searchText.trim()
+        if (!words) return
+
+        close()
+        field?.blur()
+        openChat()
+        // no AI yet, or the chat still waits
+        if (!sendQuestion(words)) chatDraft.set(words)
+    }
+
     const headings = { verses: "bible.search_verses", books: "bible.search_books", words: "bible.search_words" }
 
     function choose(found: Found, show = false) {
@@ -140,10 +155,12 @@
 
         const found = answer?.groups.flatMap((a) => a.results)[active]
         if (found) choose(found, show)
+        else if (!show && !hasPlace(answer)) askAi()
     }
 
     async function move(step: number) {
-        active = Math.max(0, Math.min(results.length - 1, active + step))
+        // the line of the AI comes after the results
+        active = Math.max(0, Math.min(results.length - (canAskAi ? 0 : 1), active + step))
         await tick()
         listElem?.querySelector(".isActive")?.scrollIntoView({ block: "nearest" })
     }
@@ -289,6 +306,13 @@
                     </div>
                 {/if}
             </div>
+
+            {#if canAskAi}
+                <button class="result askAi" class:isActive={active === results.length} on:mousedown|preventDefault on:mousemove={() => (active = results.length)} on:click={askAi}>
+                    <Icon id="ai" />
+                    <span class="askText">{translateText("bible.ask_ai_about", $dictionary, [$searchText.trim()])}</span>
+                </button>
+            {/if}
 
             {#if results.length && !isLoading}
                 <div class="keys">
@@ -452,6 +476,17 @@
         flex-shrink: 0;
         font-size: 0.9em;
         opacity: 0.6;
+    }
+
+    .askAi {
+        flex-shrink: 0;
+        border-top: 1px solid var(--primary-lighter);
+    }
+    .askText {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .keys {

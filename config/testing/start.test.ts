@@ -51,6 +51,10 @@ test("Launch electron app", async () => {
     }
     if (!window) window = await electronApp.firstWindow()
 
+    // never a real AI
+    const { startPretendAi } = await import("./pretendAi.mjs")
+    const pretendAi: any = await startPretendAi(0)
+
     // Direct Electron console to Node terminal.
     window.on("console", console.log)
     try {
@@ -214,7 +218,9 @@ test("Launch electron app", async () => {
         await expect(drawer.locator("button#scripture")).toHaveCount(0)
         const biblePath = join(tmpDataFolder.name, "Test Bible.xml")
         const verses = ["For God so loved the world", "For God sent not his Son to condemn the world"].map((text, i) => `<VERS vnumber="${16 + i}">${text}</VERS>`)
-        writeFileSync(biblePath, `<?xml version="1.0"?><XMLBIBLE biblename="Test Bible"><BIBLEBOOK bnumber="43" bname="John"><CHAPTER cnumber="3">${verses.join("")}</CHAPTER></BIBLEBOOK></XMLBIBLE>`)
+        const story = Array.from({ length: 10 }, (_, i) => `<VERS vnumber="${i + 1}">Zacchaeus verse ${i + 1}</VERS>`)
+        const book = (number: number, name: string, chapter: number, list: string[]) => `<BIBLEBOOK bnumber="${number}" bname="${name}"><CHAPTER cnumber="${chapter}">${list.join("")}</CHAPTER></BIBLEBOOK>`
+        writeFileSync(biblePath, `<?xml version="1.0"?><XMLBIBLE biblename="Test Bible">${book(42, "Luke", 19, story)}${book(43, "John", 3, verses)}</XMLBIBLE>`)
         await electronApp.evaluate(async ({ dialog }, filePath) => {
             dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths: [filePath] })
         }, biblePath)
@@ -225,7 +231,7 @@ test("Launch electron app", async () => {
         await window.locator(".popup").getByText("Local", { exact: true }).click({ timeout: timeoutMs })
         await window.locator(".popup").getByText("Import local file", { exact: true }).click({ timeout: timeoutMs })
         const biblePage = window.locator(".page.scripture")
-        await expect(biblePage.getByText("For God so loved the world")).toBeVisible({ timeout: 5 * timeoutMs })
+        await expect(biblePage.getByText(/For God so loved the world|Zacchaeus verse 1$/).first()).toBeVisible({ timeout: 5 * timeoutMs })
         if ((await window.locator(".popup").count()) > 0) await window.keyboard.press("Escape")
         await expect(window.locator(".popup")).toHaveCount(0, { timeout: timeoutMs })
 
@@ -245,6 +251,31 @@ test("Launch electron app", async () => {
         await expect(biblePage).toHaveCount(0, { timeout: timeoutMs })
         await serviceScripture.click({ timeout: timeoutMs })
         await expect(biblePage.locator(".reference")).toHaveText("John 3:16", { timeout: 5 * timeoutMs })
+
+        // The search offers to ask an AI, which is connected first
+        await bibleSearch.fill("the short man who climbed a tree", { timeout: timeoutMs })
+        await biblePage.locator(".askAi").click({ timeout: 5 * timeoutMs })
+        const connect = window.locator(".popup")
+        await connect.locator(".aiChoice").filter({ hasText: "Another AI" }).click({ timeout: timeoutMs })
+        await connect.getByLabel("Address").fill(`http://127.0.0.1:${pretendAi.address().port}/v1`, { timeout: timeoutMs })
+        await connect.getByLabel("API key").fill("test-key", { timeout: timeoutMs })
+        await expect(connect.locator(".model .dropdown-trigger")).toContainText("pretend", { timeout: 5 * timeoutMs })
+        await connect.locator(".testSave").click({ timeout: timeoutMs })
+        await expect(connect).toHaveCount(0, { timeout: 10 * timeoutMs })
+
+        // The question waits in the field of the chat
+        const chat = biblePage.locator(".bibleChat")
+        const chatField = chat.locator("textarea")
+        await expect(chatField).toHaveValue("the short man who climbed a tree", { timeout: timeoutMs })
+        await chatField.press("Enter")
+        const card = chat.locator(".card").filter({ hasText: "Luke 19:1-10" })
+        await card.locator(".open").click({ timeout: 10 * timeoutMs })
+        await expect(card).toHaveClass(/isSelected/, { timeout: 5 * timeoutMs })
+        await card.locator(".add button").click({ timeout: timeoutMs })
+        await expect(window.locator("#projectArea").getByText(/^Luke 19/)).toHaveCount(1, { timeout: 5 * timeoutMs })
+        await expect(liveVerse).toContainText("For God so loved the world", { timeout: timeoutMs })
+        await biblePage.getByRole("button", { name: "Ask AI", exact: true }).click({ timeout: timeoutMs })
+        await expect(chat).toHaveCount(0, { timeout: timeoutMs })
 
         // The search at the bottom leads to the page too, with the same words
         await serviceItems.first().click({ timeout: timeoutMs })
@@ -318,6 +349,9 @@ test("Launch electron app", async () => {
         console.log("Taking screenshot")
         await window.screenshot({ path: "test-output/screenshots/failed.png" })
         throw ex
+    } finally {
+        pretendAi.closeAllConnections()
+        pretendAi.close()
     }
 
     // Close after finishing

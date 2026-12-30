@@ -5,7 +5,8 @@
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import Loader from "../../main/Loader.svelte"
-    import { openBibleId } from "../openBible"
+    import { canAddToService } from "../../service/openService"
+    import { addPlacesToService, openBibleId } from "../openBible"
     import type { ChatMessage } from "./bibleChats"
     import PlaceCard from "./PlaceCard.svelte"
     import { getSentence, type PlaceCards, readCards } from "./placeCards"
@@ -40,7 +41,19 @@
     }
     onDestroy(() => {
         latest++
+        if (addedTimeout) clearTimeout(addedTimeout)
     })
+
+    // long enough to see it, and to not add them again with a double click
+    const ADDED_TIME = 1000
+    let isAdded = false
+    let addedTimeout: NodeJS.Timeout | null = null
+    async function addAll() {
+        const list = cards?.found.map((a) => a.refs) || []
+        if (isAdded || (await addPlacesToService(list)) < list.length) return
+        isAdded = true
+        addedTimeout = setTimeout(() => (isAdded = false), ADDED_TIME)
+    }
 
     function getText({ found, error }: PlaceCards, _updater: any) {
         const sentence = error ? null : getSentence(message, found.length)
@@ -60,6 +73,15 @@
         {#each cards.found as found}
             <PlaceCard {found} />
         {/each}
+
+        {#if cards.found.length > 1}
+            <!-- a button that is off has no title -->
+            <span data-title={$canAddToService ? "" : translateText("bible.no_service", $dictionary)}>
+                <MaterialButton variant="contained" icon={isAdded ? "check" : "add"} style="width: 100%;white-space: normal;" disabled={!$canAddToService} on:click={addAll}>
+                    {translateText("bible.add_all", $dictionary, [String(cards.found.length)])}
+                </MaterialButton>
+            </span>
+        {/if}
 
         {#if cards.error}
             <p class="error"><T id={cards.error === "missing" ? "error.bible" : $scriptures[$openBibleId]?.api ? "error.bible_api" : "error.load"} /></p>

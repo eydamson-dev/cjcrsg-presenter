@@ -36,6 +36,9 @@ export const isChatOpen = writable(false)
 /** Set when the field of the chat should get the cursor. */
 export const chatFieldWanted = writable(false)
 
+/** Words to put in the field of the chat. */
+export const chatDraft = writable("")
+
 /** Opens the chat beside the Bible, and "Connect your AI" over it when there is none. */
 export function openChat() {
     isChatOpen.set(true)
