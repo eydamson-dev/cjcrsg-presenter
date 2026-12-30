@@ -1,11 +1,13 @@
 // node --test .claude/skills/start-build/start-build.test.mjs
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, parsePlan, parseReport, planProblems, readCode, reportProblems } from "./plan.mjs"
+import { fileURLToPath } from "node:url"
+import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -101,6 +103,50 @@ test("each gap in a plan is named", () => {
     assert.match(gaps(/## Owner[\s\S]*?## Rules/, "## Rules"), /## Owner is empty/)
 })
 
+/** Runs the real script in a small repository, with a program that only plays `claude`. */
+test("a step that deleted its own code goes on, after a question and after a stop", { timeout: 60000 }, () => {
+    const home = mkdtempSync(join(tmpdir(), "start-build-home-"))
+    const [repo, folder, bin] = ["repo", "plan", "bin"].map((name) => join(home, name))
+    const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" }
+    const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { env, encoding: "utf8" })
+    for (const path of [repo, folder, bin, join(repo, "node_modules")]) mkdirSync(path, { recursive: true })
+    writeFileSync(join(repo, "a.ts"), CODE)
+    for (const [name, text] of Object.entries({ "AGENTS.md": "# Guide", "package-lock.json": "{}", ".gitignore": "node_modules\n.claude/worktrees\n" })) writeFileSync(join(repo, name), text)
+    git("init", "-q", "-b", "main")
+    git("add", ".")
+    git("commit", "-qm", "first")
+    writeFileSync(join(folder, "1.png"), "")
+    writeFileSync(join(folder, "plan.md"), PLAN)
+
+    const run = (reply, ...args) => {
+        writeFileSync(join(bin, "claude"), `#!/bin/bash\nrm -f a.ts\nprintf '%s\\n' "$2" >> "${home}/asked"\n${reply}\n`, { mode: 0o755 })
+        return spawnSync("node", [fileURLToPath(new URL("./build.mjs", import.meta.url)), folder, "--repo", repo, "--no-push", ...args], { env, encoding: "utf8" })
+    }
+    const says = (result) => `echo '${JSON.stringify({ session_id: "s1", subtype: "success", total_cost_usd: 0, result })}'`
+
+    const stopped = run("exit 1") // deleted the file, and ended before it said anything
+    assert.equal(stopped.status, 4, stopped.stdout + stopped.stderr)
+    const prompt = readFileSync(join(folder, "build/step-1.md"), "utf8")
+    assert.match(prompt, /export function second/)
+
+    const asked = run(says("QUESTION\nBlue or red?"))
+    assert.equal(asked.status, 2, asked.stdout + asked.stderr)
+    const answered = run(says("QUESTION\nAnd how big?"), "--answer", "Blue")
+    assert.equal(answered.status, 2, answered.stdout + answered.stderr)
+    assert.match(answered.stdout, /And how big/)
+    assert.match(readFileSync(join(home, "asked"), "utf8"), /stopped halfway[\s\S]*The owner's answer: Blue/)
+    assert.equal(readFileSync(join(folder, "build/step-1.md"), "utf8"), prompt)
+    rmSync(home, { recursive: true, force: true })
+})
+
+test("the code of a step that has begun is not looked up again", () => {
+    const folder = makeRepo()
+    const plan = parsePlan(PLAN)
+    rmSync(join(folder, "a.ts"))
+    assert.match(planProblems(plan, folder, folder).join(), /there is no a\.ts/)
+    assert.deepEqual(planProblems(plan, folder, folder, ["1"]), [])
+})
+
 test("the template is read as a plan", () => {
     const plan = parsePlan(readFileSync(new URL("./plan-template.md", import.meta.url), "utf8"))
     assert.equal(plan.steps.length, 1)
@@ -132,8 +178,6 @@ test("a session gets its step, its rows and its code, and the rules without thos
     const text = builderText(plan, plan.steps[0], { folder, repo: folder, rules: "RULES", agents })
     for (const part of ["RULES", "Service", "make it simple", "Make the window", "**A1**", "export function second", "Keep the old one"]) assert.ok(text.includes(part), part)
     assert.ok(!text.includes("long"))
-    const check = checkerText(plan, plan.rows, { folder, out: "/out", repo: folder, rules: "node {app} {out}", agents, app: "/app.mjs", diff: "+new" })
-    assert.ok(check.includes("node /app.mjs /out") && check.includes("+new") && !check.includes("Make the window"))
 })
 
 test("a report counts only with every row and its picture", () => {
@@ -200,4 +244,36 @@ test("a step that was built in another way needs only its rows and its commit", 
     assert.deepEqual(planProblems(plan, folder, folder), [])
     assert.match(builderText(plan, plan.steps[1], { folder, repo: folder, rules: "", agents: "" }), /The base \(built before, in 2b77a9c0\)/)
     assert.match(planProblems(parsePlan(text.replace("covers: A1\n", "covers: A7\n")), folder, folder).join(), /A7 is not in/)
+})
+
+test("only the session that reads the change gets it, and every place is filled in", () => {
+    const plan = parsePlan(PLAN)
+    const rules = readFileSync(new URL("./checker.md", import.meta.url), "utf8")
+    const places = { folder: "/plan", out: "/out", repo: "/repo", rules, agents: "", app: "/app.mjs", report: "/out/report-1.md", review: "/out/review-1.md" }
+    const look = checkerText("Look", plan, plan.rows, places)
+    const again = checkerText("Look again", plan, plan.rows.slice(1), { ...places, mistakes: "- A2: X does nothing" })
+    const read = checkerText("Read the change", plan, [], { ...places, diff: "+new" })
+
+    for (const text of [look, again, read]) assert.doesNotMatch(text, /\{(app|out|repo|report|review|mistakes)\}|undefined/)
+    assert.ok(look.includes("node /app.mjs run") && look.includes("**A1**") && look.includes("| Row | Result |") && !look.includes("## Look again"))
+    assert.ok(again.includes("- A2: X does nothing") && !again.includes("**A1**") && !again.includes("## Look\n"))
+    assert.ok(read.includes("+new") && !read.includes("node /app.mjs"))
+})
+
+test("a second plan on the same branch adds its part to the pull request", () => {
+    const first = putPart("", "The page", "one")
+    const both = putPart(first, "The chat", "two")
+    const changed = putPart(both, "The page", "one, better")
+    assert.ok(changed.indexOf("one, better") < changed.indexOf("two") && changed.match(/one/g).length === 1)
+    assert.ok(putPart("Written by hand", "The page", "one").startsWith("Written by hand\n\n"))
+})
+
+test("the pull request names no rows and no pictures", () => {
+    const report = "| A1 | fixed | a1.png | |\n\n- fixed: A1, A2: it was gray (a1.png). Now it is red.\n- open: A3: it stays\n- differs: lower than the sketch"
+    assert.deepEqual(forReader(report), ["- fixed: it was gray. Now it is red.", "- open: it stays", "- differs: lower than the sketch"])
+})
+
+test("a word that is in no language file is found, in new lines only", () => {
+    const diff = ['+    <T id={mode ? "actions.options" : "actions.close"} />', "+    translateText('actions.close', $dictionary)", '-    <T id="actions.gone" />', '+    { label: "context.star" }', '+    load("media.png")'].join("\n")
+    assert.deepEqual(missingWords(diff, { actions: { close: "Close" }, context: {}, media: {} }), ["actions.options is not in public/lang/en.json", "context.star is not in public/lang/en.json"])
 })

@@ -64,6 +64,16 @@ export const readPrettier = (output) =>
         .filter((line) => /^(src|scripts)\//.test(line))
         .map((path) => ({ key: path, text: `${path} is not formatted` }))
 
+/** Words that new code asks for and that are not in the English file: the app shows them as "[group.name]". */
+export function missingWords(diff, words) {
+    const found = diff
+        .split("\n")
+        .filter((line) => /^\+(?!\+\+ )/.test(line) && /translateText\(|\b(id|label|title|name|text|placeholder|tooltip)(=|: )/.test(line))
+        .flatMap((line) => [...line.matchAll(/["'`]([a-z_]+)\.([a-z0-9_]+)["'`:]/gi)])
+        .filter(([, group, name]) => typeof words[group] === "object" && !(name in words[group]))
+    return [...new Set(found.map(([, group, name]) => `${group}.${name} is not in public/lang/en.json`))]
+}
+
 const short = (text = "", length = 900) => (text.length > length ? text.slice(0, length) + " ..." : text)
 
 function run(repo, command, args, env = {}) {
@@ -112,7 +122,7 @@ async function checkAll(repo) {
     return { tests, svelte, library, frontend, electron, server, format }
 }
 
-const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim()
+const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 1e8 }).trim()
 
 /** The result of the base commit, made once in a folder of its own. */
 async function getBase(repo, commit) {
@@ -175,6 +185,15 @@ export async function check(repo, base, { withApp = false, fix = false } = {}) {
         } catch (err) {
             found.push(`public/lang/${lang}.json: ${err.message}`)
         }
+    }
+
+    if (!found.some((text) => text.startsWith("public/lang/en.json"))) {
+        const untracked = git(repo, "ls-files", "--others", "--exclude-standard", "--", "src")
+            .split("\n")
+            .filter((path) => path && !path.includes(".test."))
+        const added = untracked.flatMap((path) => readFileSync(join(repo, path), "utf8").split("\n").map((line) => `+${line}`)) // prettier-ignore
+        const diff = [git(repo, "diff", commit, "--", "src", ":!*.test.ts"), ...added].join("\n")
+        found.push(...missingWords(diff, JSON.parse(readFileSync(join(repo, "public/lang/en.json"), "utf8"))))
     }
 
     const app = await appTest
