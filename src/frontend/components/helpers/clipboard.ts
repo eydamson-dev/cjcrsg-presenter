@@ -6,6 +6,7 @@ import type { Clipboard } from "../../../types/Main"
 import type { Folder, Project } from "../../../types/Projects"
 import type { Item } from "../../../types/Show"
 import { removeOutputAudioChannel } from "../../audio/routing/audioRoutingInit"
+import { readSelection } from "../edit/scripts/readText"
 import { getProjectsInFolder } from "../../converters/project"
 import { sendMain } from "../../IPC/main"
 import {
@@ -93,7 +94,7 @@ export function copy(clip: Clipboard | null = null, getData = true, shouldDuplic
     }
 
     if (!shouldDuplicate && window.getSelection()?.toString()) {
-        navigator.clipboard.writeText(window.getSelection()!.toString())
+        navigator.clipboard.writeText(readSelection(window.getSelection()))
         return
     }
 
@@ -184,9 +185,10 @@ export function cut(clip: Clipboard | null = null) {
     // Handle text directly
     if (window.getSelection()?.toString()) {
         const selection = window.getSelection()!
-        navigator.clipboard.writeText(selection.toString())
+        const text = readSelection(selection)
+        navigator.clipboard.writeText(text)
         selection.deleteFromDocument()
-        console.info("CUTTED TEXT", selection.toString())
+        console.info("CUTTED TEXT", text)
         return
     }
 

@@ -13,6 +13,8 @@
     export let placeholder = ""
     export let disabled = false
     export let autofocus = false
+    /** the letter case the song is shown in: "uppercase", "lowercase", or "" for as typed */
+    export let letters = ""
 
     const dispatch = createEventDispatcher<{ edit: null; pasted: null; find: null; save: null }>()
 
@@ -20,6 +22,13 @@
     onMount(() => {
         if (autofocus) textareaElem?.focus({ preventScroll: true })
     })
+
+    // the cursor is placed by the letters of the field, so a part name is drawn with the same letters while the cursor is in it
+    let cursorLine = -1
+    function findCursorLine() {
+        const inField = !!textareaElem && document.activeElement === textareaElem
+        cursorLine = inField ? textareaElem!.value.slice(0, textareaElem!.selectionStart).split("\n").length - 1 : -1
+    }
 
     function paste() {
         // the textarea has the new text after this
@@ -82,18 +91,20 @@
     $: timesText = translateText("present.sung_times", $dictionary)
 </script>
 
-<div class="page" class:disabled style="font-size: {$textEditZoom / 10}em;" on:wheel={wheel}>
+<svelte:document on:selectionchange={findCursorLine} />
+
+<div class="page" class:disabled style="font-size: {$textEditZoom / 10}em; --letters: {letters || 'none'};" on:wheel={wheel}>
     <div class="scroll">
         <div class="text" aria-hidden="true">
-            {#each lines as { text, isName, color, times, faded }}
-                <div class:isName class:faded style={color ? `--color: ${color};` : ""}>
+            {#each lines as { text, isName, color, times, faded }, i}
+                <div class:isName class:faded class:cursor={i === cursorLine} style={color ? `--color: ${color};` : ""}>
                     {text || "\u200b"}{#if times > 1}<span class="times">{timesText.replace("{}", String(times))}</span>{/if}
                 </div>
             {/each}
         </div>
 
         <!-- as high as the text behind it, so they always scroll together -->
-        <textarea bind:this={textareaElem} class="edit context #editbox_text" {placeholder} aria-label={translateText("present.lyrics", $dictionary)} spellcheck="false" bind:value on:input={() => dispatch("edit")} on:paste={paste} on:keydown={keydown} on:focus on:blur {disabled} />
+        <textarea bind:this={textareaElem} class="edit context #editbox_text" {placeholder} aria-label={translateText("present.lyrics", $dictionary)} spellcheck="false" bind:value on:input={() => dispatch("edit")} on:paste={paste} on:keydown={keydown} on:focus on:focus={findCursorLine} on:blur on:blur={findCursorLine} {disabled} />
     </div>
 </div>
 
@@ -131,6 +142,7 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         border: none;
+        text-transform: var(--letters);
     }
 
     .text {
@@ -151,6 +163,7 @@
         user-select: text;
     }
     textarea::placeholder {
+        text-transform: none;
         color: var(--text);
         opacity: 0.35;
     }
@@ -159,6 +172,10 @@
         color: color-mix(in srgb, var(--color, var(--secondary)) 60%, var(--text));
         /* bold letters are wider, and would not be in the same place as the typed text */
         -webkit-text-stroke: 0.45px currentcolor;
+    }
+    .isName:not(.cursor),
+    .times {
+        text-transform: none;
     }
     .faded {
         opacity: 0.4;

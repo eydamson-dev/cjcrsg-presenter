@@ -1,5 +1,6 @@
 import type { Item, Line, Slide } from "../../../../types/Show"
 import { replaceVirtualBreaks } from "../../../show/slides"
+import { readText } from "./readText"
 
 // add new style to text by selection
 export function addStyle(selection: { start: number; end: number }[], item: Item, style: string | any[]): Item {
@@ -148,10 +149,7 @@ export function getSelectionRange(): { start: number; end: number }[] {
     if (!lines.length) return sel
     lines.forEach((_line, i) => (sel[i] = {}))
 
-    const lineLength = (lineNode: Node) => {
-        const text = (lineNode as HTMLElement).innerText ?? lineNode.textContent ?? ""
-        return text.replaceAll("\n", "").length
-    }
+    const lineLength = (lineNode: Node) => readText(lineNode).replaceAll("\n", "").length
 
     const getBoundary = (node: Node, offset: number) => {
         let lineIndex = lines.findIndex((line) => line === node || line.contains(node))
@@ -376,7 +374,7 @@ export function setCaret(element: any, { line = 0, pos = 0 }, toEnd = false) {
     if (!lineElem) return
 
     // count like getSelectionRange: include plain text nodes, don't count line breaks
-    const nodeTextLength = (node: any) => (((node?.innerText ?? node?.textContent) || "") as string).replaceAll("\n", "").length
+    const nodeTextLength = (node: any) => readText(node).replaceAll("\n", "").length
 
     // get child elem
     let childElem = -1

@@ -348,7 +348,7 @@
             {#if orderOpened && currentShow}
                 <SongOrder {showId} show={currentShow} disabled={isLocked} />
             {:else if original}
-                <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
+                <LyricsPage bind:value={pageText} original={original.song} letters={textStyles.letters} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
             {/if}
         </DropArea>
     </div>
