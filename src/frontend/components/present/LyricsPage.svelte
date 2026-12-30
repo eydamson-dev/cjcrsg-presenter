@@ -21,6 +21,9 @@
     let textareaElem: HTMLTextAreaElement | undefined
     onMount(() => {
         if (autofocus) textareaElem?.focus({ preventScroll: true })
+
+        document.addEventListener("selectionchange", findCursorLine)
+        return () => document.removeEventListener("selectionchange", findCursorLine)
     })
 
     // the cursor is placed by the letters of the field, so a part name is drawn with the same letters while the cursor is in it
@@ -90,8 +93,6 @@
 
     $: timesText = translateText("present.sung_times", $dictionary)
 </script>
-
-<svelte:document on:selectionchange={findCursorLine} />
 
 <div class="page" class:disabled style="font-size: {$textEditZoom / 10}em; --letters: {letters || 'none'};" on:wheel={wheel}>
     <div class="scroll">
