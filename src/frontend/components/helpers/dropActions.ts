@@ -512,12 +512,12 @@ export const dropActions = {
     background_live: ({ drag }: Data) => {
         applyLiveBackground(getBackgroundSource(drag))
     },
-    item: ({ drag, drop }: Data, h: History) => {
-        if (drag.id !== "template") return dropActions.background({ drag, drop }, h)
+    item: ({ drag, drop }: Data) => {
+        if (drag.id !== "template") return dropActions.background({ drag, drop })
         applyTemplate(drag.data[0], get(activePage) === "bible" ? { type: "scripture" } : { type: "song", showId: get(activeShow)?.id || "" })
     },
-    verses_live: ({ drag, drop }: Data, h: History) => {
-        if (drag.id !== "template") return dropActions.background_live({ drag, drop }, h)
+    verses_live: ({ drag, drop }: Data) => {
+        if (drag.id !== "template") return dropActions.background_live({ drag, drop })
         applyTemplate(drag.data[0], { type: "scripture" })
     },
     live_song: ({ drag }: Data) => {
