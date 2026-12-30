@@ -2,7 +2,7 @@
 
 import { randomUUID } from "crypto"
 import { app } from "electron"
-import type { LLMCompletionOptions, OpenCodePlan } from "../../../../types/ai/Ai"
+import type { LLMCompletionOptions, ModelEffort, OpenCodePlan } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
 import { APIModel, buildMessages, LLM_COMPLETE_TIMEOUT, LLMError, type Connection, type ModelOption } from "./APIProvider"
 
@@ -42,6 +42,29 @@ function readableName(id: string) {
         .join(" ")
 }
 
+/** "low, high, max" is fast with "low" and long with "high" */
+function readEffort(levels: any): ModelEffort | undefined {
+    if (!Array.isArray(levels) || !levels.length) return undefined
+    const fast = levels[0]
+    const long = fast === "high" ? "max" : "high"
+    return levels.includes(long) ? { fast, long } : { fast }
+}
+
+/** a model in the list of OpenCode */
+function readModel(m: any): ModelOption {
+    const price = m.cost?.text
+    const free = [price?.input?.price, price?.output?.price].every((a) => Number(a ?? NaN) === 0)
+    const effort = readEffort(m.capabilities?.reasoning?.effort)
+
+    let name: string = m.name || readableName(m.id)
+    // "DeepSeek V4.1 Flash 1214 Fast" has the month and day in it
+    name = name.replace(/ (0[1-9]|1[0-2])([0-2]\d|3[01])(?= |$)/, "")
+    // the list has its own part for these
+    if (free) name = name.replace(/ free$/i, "")
+
+    return { id: m.id, name, ...(free && { free }), ...(m.go?.training && { training: true }), ...(m.go?.featured && { suggested: true }), ...(effort && { effort }) }
+}
+
 /** the answer alone: some models put their thinking or a code block around it */
 function cleanAnswer(content: string, json: boolean) {
     const text = content.replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim()
@@ -54,7 +77,7 @@ class OpenAICompatibleProvider extends APIModel {
 
     constructor(readonly id: "opencode" | "custom") {
         super()
-        this.fallbackModel = id === "opencode" ? "deepseek-v4.1-flash" : ""
+        this.fallbackModel = id === "opencode" ? "deepseek-v4.1-flash-fast" : ""
     }
 
     private getHeaders(apiKey: string, sessionId?: string) {
@@ -72,17 +95,33 @@ class OpenAICompatibleProvider extends APIModel {
 
     async fetchModels(apiKey: string, connection?: Connection): Promise<ModelOption[]> {
         try {
-            const { data } = await fetchRequest(this.getUrls(connection).models, { headers: this.getHeaders(apiKey), timeout: this.REQUEST_TIMEOUT })
-            const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
-            const models: ModelOption[] = list.filter((m: any) => m?.id).map((m: any) => ({ id: m.id, name: m.name || (this.id === "opencode" ? readableName(m.id) : m.id) }))
+            if (this.id === "custom") return (await this.readList(apiKey, connection)).map((m) => ({ id: m.id, name: m.name || m.id }))
+
+            const plan = connection?.plan || "go"
+            // the free models of Zen work with a Go key too, but the list of Go is enough
+            const [list, zenList] = await Promise.all([this.readList(apiKey, { plan }), plan === "go" ? this.readList(apiKey, { plan: "zen" }).catch(() => []) : []])
+
+            const canChat = (m: any) => !m.type || m.type === "chat"
+            const models = list.filter(canChat).map(readModel)
+            const freeZen = zenList
+                .filter((m) => canChat(m) && !list.some((a) => a.id === m.id))
+                .map(readModel)
+                .filter((m) => m.free)
+                .map((m) => ({ ...m, plan: "zen" as const }))
 
             // the start model first
             const start = models.find((m) => m.id === this.fallbackModel)
-            if (!start) return models
-            return [{ ...start, recommended: true }, ...models.filter((m) => m !== start)]
+            const others = [...models.filter((m) => m !== start), ...freeZen]
+            return start ? [{ ...start, recommended: true, suggested: true }, ...others] : others
         } catch {
             return []
         }
+    }
+
+    private async readList(apiKey: string, connection?: Connection): Promise<any[]> {
+        const { data } = await fetchRequest(this.getUrls(connection).models, { headers: this.getHeaders(apiKey), timeout: this.REQUEST_TIMEOUT })
+        const list: any[] = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
+        return list.filter((m) => m?.id)
     }
 
     async testConnection(apiKey: string, _model: string) {
@@ -104,10 +143,18 @@ class OpenAICompatibleProvider extends APIModel {
         const body: any = { model: model || this.fallbackModel, max_tokens: Math.max(8192, options.maxTokens ?? 0), messages }
         if (options.temperature !== undefined) body.temperature = options.temperature
         if (options.jsonSchema && this.id === "opencode") body.response_format = { type: "json_object" }
+        const effort = this.id === "opencode" ? connection?.effort : undefined
 
         try {
             const url = `${this.getUrls(connection).chat}/chat/completions`
-            const { data } = await fetchRequest(url, { method: "POST", body, headers: this.getHeaders(apiKey, options.sessionId), timeout: LLM_COMPLETE_TIMEOUT, signal: options.signal })
+            const headers = this.getHeaders(apiKey, options.sessionId)
+            const send = (content: any) => fetchRequest(url, { method: "POST", body: content, headers, timeout: LLM_COMPLETE_TIMEOUT, signal: options.signal })
+
+            const { data } = await send(effort ? { ...body, reasoning_effort: effort } : body).catch((err) => {
+                // a server can refuse the effort that its own list has
+                if (effort && err?.response?.status === 400) return send(body)
+                throw err
+            })
             const choice = data?.choices?.[0]
             if (!choice && this.id === "custom") throw new LLMError("This address does not answer like an AI", { kind: "address" })
 

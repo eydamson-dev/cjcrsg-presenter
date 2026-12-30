@@ -88,7 +88,7 @@ describe("OpenCode", () => {
         expect(calls[0].url).toBe("https://opencode.ai/inference/go/openai/v1/chat/completions")
         expect(calls[0].headers).toMatchObject({ Authorization: `Bearer ${KEY}`, "user-agent": "CJCRSG-Presenter/1.2.3" })
         expect(calls[0].headers["x-opencode-session"]).toBeTruthy()
-        expect(calls[0].body).toMatchObject({ model: "deepseek-v4.1-flash", max_tokens: 8192, response_format: { type: "json_object" } })
+        expect(calls[0].body).toMatchObject({ model: "deepseek-v4.1-flash-fast", max_tokens: 8192, response_format: { type: "json_object" } })
         expect(calls[0].body.messages[0].content).toContain("Answer only with JSON like this:")
     })
 
@@ -120,12 +120,134 @@ describe("OpenCode", () => {
     })
 
     it("has readable names, the start model first", async () => {
-        pretendFetch(reply(200, { data: [{ id: "kimi-k3" }, { id: "deepseek-v4.1-flash" }] }))
+        pretendFetch(reply(200, { data: [{ id: "kimi-k3" }, { id: "deepseek-v4.1-flash-fast" }] }))
         expect(await getModels({ providerId: "opencode", key: KEY })).toEqual([
-            { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", recommended: true },
+            { id: "deepseek-v4.1-flash-fast", name: "DeepSeek V4.1 Flash Fast", recommended: true, suggested: true },
             { id: "kimi-k3", name: "Kimi K3" }
         ])
         expect(calls[0].url).toBe("https://opencode.ai/inference/go/v1/models")
+    })
+})
+
+describe("the models of OpenCode", () => {
+    const GO = "https://opencode.ai/inference/go/v1/models"
+    const ZEN = "https://opencode.ai/inference/v1/models"
+    const model = (id: string, name: string, effort?: string[], price = 1, extra: any = {}) => ({ id, name, type: "chat", capabilities: { reasoning: { supported: true, effort } }, cost: { text: { input: { price }, output: { price } } }, ...extra })
+
+    const goList = [
+        model("two-ways", "Two Ways", ["none", "high"], 1, { go: { featured: true, training: false } }),
+        model("only-max", "Only Max", ["max"]),
+        model("high-first", "High First", ["high", "max"]),
+        model("no-high", "No High 4000", ["low", "xhigh"]),
+        model("deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", ["low", "high", "max"], 1, { go: { featured: false } }),
+        model("free-go", "Learner Free", undefined, 0, { go: { training: true } }),
+        model("judge", "Judge", undefined, 1, { type: "decision" }),
+        { id: "no-type" }
+    ]
+    const zenList = [model("free-zen", "Gift 0102 Free", ["low", "high"], 0), model("free-go", "Learner Free", undefined, 0), model("paid-zen", "Paid"), model("free-judge", "Judge Free", undefined, 0, { type: "decision" }), { id: "no-price", type: "chat" }]
+    const lists = (zen: Response) => (url: string) => (url === GO ? reply(200, { data: goList }) : zen)
+
+    it("are the ones that can chat, with what the list says about them", async () => {
+        pretendFetch(lists(reply(200, { data: zenList })))
+        expect(await getModels({ providerId: "opencode", key: KEY })).toEqual([
+            { id: "deepseek-v4.1-flash-fast", name: "DeepSeek V4.1 Flash Fast", recommended: true, suggested: true, effort: { fast: "low", long: "high" } },
+            { id: "two-ways", name: "Two Ways", suggested: true, effort: { fast: "none", long: "high" } },
+            { id: "only-max", name: "Only Max", effort: { fast: "max" } },
+            { id: "high-first", name: "High First", effort: { fast: "high", long: "max" } },
+            { id: "no-high", name: "No High 4000", effort: { fast: "low" } },
+            { id: "free-go", name: "Learner", free: true, training: true },
+            { id: "no-type", name: "No Type" },
+            { id: "free-zen", name: "Gift", free: true, effort: { fast: "low", long: "high" }, plan: "zen" }
+        ])
+        expect(calls.map((a) => a.url)).toEqual([GO, ZEN])
+    })
+
+    it("are still there when the list of Zen can not be read", async () => {
+        pretendFetch(lists(failure(500)))
+        expect(await getModels({ providerId: "opencode", key: KEY, plan: "go" })).toHaveLength(7)
+    })
+
+    it("are only the ones of Zen for a key of Zen", async () => {
+        pretendFetch(lists(reply(200, { data: zenList })))
+        const models = await getModels({ providerId: "opencode", key: KEY, plan: "zen" })
+        expect(models.map((a) => a.id)).toEqual(["free-zen", "free-go", "paid-zen", "no-price"])
+        expect(models.some((a) => a.plan)).toBe(false)
+        expect(calls.map((a) => a.url)).toEqual([ZEN])
+    })
+})
+
+describe("how much OpenCode thinks", () => {
+    const ask = (data: any = {}) => completeLLM({ providerId: "opencode", model: "a", plan: "go", options: { prompt: "a" }, ...data })
+    beforeEach(() => (h.secrets = { aiProviders: { opencode: KEY, openai: KEY } }))
+
+    it("is sent when it is known", async () => {
+        pretendFetch(answer("b"))
+        await ask({ effort: "low" })
+        await ask()
+        expect(calls[0].body.reasoning_effort).toBe("low")
+        expect("reasoning_effort" in calls[1].body).toBe(false)
+    })
+
+    it("is left out in a second try when the server refuses it", async () => {
+        pretendFetch(failure(400, "reasoning_effort is not supported"), answer("b"))
+        expect(await ask({ effort: "none" })).toEqual({ text: "b" })
+        expect(calls.map((a) => a.body.reasoning_effort)).toEqual(["none", undefined])
+
+        pretendFetch(failure(400, "Wrong"))
+        expect((await ask({ effort: "none" })).code).toBe("other")
+        expect(calls).toHaveLength(2)
+
+        pretendFetch(failure(429))
+        expect((await ask({ effort: "none" })).code).toBe("busy")
+        expect((await ask()).code).toBe("busy")
+        expect(calls).toHaveLength(2)
+    })
+
+    it("is never sent to another AI", async () => {
+        pretendFetch(answer("b"))
+        for (const providerId of ["openai", "ollama", "custom"]) await ask({ providerId, address: "https://api.example.com/v1", effort: "low" })
+        expect(calls).toHaveLength(3)
+        expect(calls.some((a) => "reasoning_effort" in a.body)).toBe(false)
+    })
+})
+
+describe("a free model of Zen", () => {
+    const GO = "https://opencode.ai/inference/go/openai/v1/chat/completions"
+    const ZEN = "https://opencode.ai/inference/openai/v1/chat/completions"
+    const connect = () => connectAi({ providerId: "opencode", key: KEY, model: "free-zen", modelPlan: "zen", effort: "low" })
+
+    it("is asked at Zen, and the key keeps its Go plan", async () => {
+        pretendFetch(answer('{"ok": true}'))
+        expect(await connect()).toEqual({ ok: true, plan: "go" })
+        expect(calls.map((a) => [a.url, a.body.model, a.body.reasoning_effort])).toEqual([
+            [GO, "deepseek-v4.1-flash-fast", undefined],
+            [ZEN, "free-zen", "low"]
+        ])
+
+        await completeLLM({ providerId: "opencode", model: "free-zen", plan: "zen", options: { prompt: "a" } })
+        expect(calls[2].url).toBe(ZEN)
+    })
+
+    it("works with a key of Zen", async () => {
+        pretendFetch(failure(403, "", "EntitlementError"), answer('{"ok": true}'))
+        expect(await connect()).toEqual({ ok: true, plan: "zen" })
+        expect(calls.map((a) => a.url)).toEqual([GO, ZEN])
+    })
+
+    it("is not asked with a wrong key", async () => {
+        pretendFetch(failure(401))
+        expect(await connect()).toEqual({ ok: false, reason: "key" })
+        expect(calls).toHaveLength(1)
+    })
+
+    it("says when it reached its limit, or does not work", async () => {
+        pretendFetch(answer('{"ok": true}'), failure(429, "", "FreeUsageLimitError"))
+        expect(await connect()).toEqual({ ok: false, reason: "limit" })
+        pretendFetch(answer('{"ok": true}'), failure(401))
+        expect(await connect()).toEqual({ ok: false, reason: "model" })
+        // the limit of Go is not the one of Zen
+        pretendFetch(failure(429, "", "GoUsageLimitError"), answer('{"ok": true}'))
+        expect(await connect()).toEqual({ ok: true, plan: "go" })
     })
 })
 
@@ -138,7 +260,13 @@ describe("why it did not work", () => {
         ["model", "anthropic", failure(400, "model: nothing-here is not supported")],
         ["model", "ollama", failure(404, 'model "nothing-here" not found')],
         ["model", "custom", failure(404, "The model does not exist")],
+        ["limit", "opencode", failure(429, "Free usage exceeded", "FreeUsageLimitError")],
+        ["limit", "opencode", failure(401, "", "FreeUsageLimitError")],
+        ["limit", "opencode", failure(403, "", "GoUsageLimitError")],
+        ["model", "opencode", failure(401, "", "ModelError")],
+        ["busy", "opencode", failure(429, "", "RateLimitError")],
         ["busy", "openai", failure(429)],
+        ["busy", "anthropic", failure(529)],
         ["address", "custom", reply(404, "404 page not found")],
         ["address", "custom", reply(200, "<html></html>")],
         ["address", "custom", offline("ECONNREFUSED")],

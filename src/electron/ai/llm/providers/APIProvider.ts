@@ -1,13 +1,16 @@
-import type { AiFailReason, AIProviderId, LLMCompletionOptions, OpenCodePlan } from "../../../../types/ai/Ai"
+import type { AiFailReason, AIProviderId, LLMCompletionOptions, ModelOption, OpenCodePlan } from "../../../../types/ai/Ai"
 import { fetchRequest } from "../../../utils/requests"
+
+export type { ModelOption }
 
 export const LLM_API_TIMEOUT = 12000
 export const LLM_COMPLETE_TIMEOUT = 60000
 
-/** what a provider needs besides the key: the address of "another AI", and the OpenCode plan */
+/** what a provider needs besides the key: the address of "another AI", and the plan and effort of OpenCode */
 export interface Connection {
     address?: string
     plan?: OpenCodePlan
+    effort?: string
 }
 
 interface LLMErrorDetails {
@@ -39,6 +42,8 @@ export function failReason(err: unknown, providerId: AIProviderId, model: string
 
     const namesModel = /\bmodel\b/i.test(detail) || (!!model && detail.includes(model))
     if (type === "ModelError") return "model"
+    // like "FreeUsageLimitError", it can come with the status of a wrong key or a busy server
+    if (type && /UsageLimitError$/.test(type)) return "limit"
     if (providerId === "opencode" && (type === "EntitlementError" || type === "CreditsError")) return "plan"
     // Google answers a wrong key with 400
     if (status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(detail))) return "key"
@@ -47,12 +52,6 @@ export function failReason(err: unknown, providerId: AIProviderId, model: string
     if (status === 405 && local) return "address"
     if (status === 429 || status === 503 || status === 529) return "busy"
     return "other"
-}
-
-export interface ModelOption {
-    id: string
-    name: string
-    recommended?: boolean
 }
 
 /** the questions and answers to send, starting with a question, without the "system" ones the window can add */

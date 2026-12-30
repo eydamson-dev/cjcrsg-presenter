@@ -1,3 +1,5 @@
+import type { ModelEffort } from "./Ai"
+
 export interface AiSettings {
     enabled?: boolean
     stt?: SttSettings
@@ -34,7 +36,11 @@ interface LlmSettings {
     provider?: string
     model?: string
     address?: string // custom
-    plan?: "go" | "zen" // opencode
+    plan?: "go" | "zen" // opencode, of the key
+    modelPlan?: "zen" // opencode, when the model needs another plan than the key has
+    effort?: ModelEffort // opencode, of the chosen model
+    thinkLonger?: boolean
+    times?: { [key: string]: number[] } // seconds of the last answers, see aiModels.ts
 }
 
 export type ConfidenceLevels = "ask" | "highest" | "high" | "medium"

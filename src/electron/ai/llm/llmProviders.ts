@@ -25,14 +25,14 @@ export function isKeyOptional(providerId: AIProviderId) {
     return providerId === "ollama" || providerId === "custom"
 }
 
-export async function completeLLM(data: { providerId: AIProviderId; model: string; address?: string; plan?: OpenCodePlan; options: LLMCompletionOptions }): Promise<{ text: string; error?: string; code?: string; retryAfter?: number }> {
+export async function completeLLM(data: { providerId: AIProviderId; model: string; address?: string; plan?: OpenCodePlan; effort?: string; options: LLMCompletionOptions }): Promise<{ text: string; error?: string; code?: string; retryAfter?: number }> {
     let key = ""
     try {
         const address = data.providerId === "custom" ? normalizeAddress(data.address) : undefined
         key = getAiKey(data.providerId, address)
         if (!key && !isKeyOptional(data.providerId)) return { text: "", error: "Missing API key", code: "key" }
 
-        const text = await llmProviders[data.providerId].complete(key, data.model, data.options, { address, plan: data.plan })
+        const text = await llmProviders[data.providerId].complete(key, data.model, data.options, { address, plan: data.plan, effort: data.effort })
         return { text }
     } catch (err: any) {
         return { text: "", error: hideKey(err?.message, key), code: failReason(err, data.providerId, data.model), retryAfter: err?.retryAfter }

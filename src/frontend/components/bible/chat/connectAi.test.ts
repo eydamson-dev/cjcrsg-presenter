@@ -33,7 +33,7 @@ describe("the start model", () => {
         expect(startModel("google", list("gemini-2.5-flash", "gemini-3.1-pro", "gemini-3.1-flash-lite", "gemini-3.1-flash", "gemini-3.1-flash-image", "gemini-flash-latest"))).toBe("gemini-3.1-flash")
     })
     it("is DeepSeek for OpenCode, and the first without it", () => {
-        expect(startModel("opencode", list("kimi-k3", "deepseek-v4.1-flash"))).toBe("deepseek-v4.1-flash")
+        expect(startModel("opencode", list("deepseek-v4.1-flash", "deepseek-v4.1-flash-fast"))).toBe("deepseek-v4.1-flash-fast")
         expect(startModel("opencode", list("kimi-k3"))).toBe("kimi-k3")
     })
     it("is the first for Ollama and another AI", () => {
@@ -42,7 +42,7 @@ describe("the start model", () => {
     })
     it("is known without a list", () => {
         expect(startModel("anthropic", [])).toBe("claude-haiku-5-5")
-        expect(startModel("opencode", [])).toBe("deepseek-v4.1-flash")
+        expect(startModel("opencode", [])).toBe("deepseek-v4.1-flash-fast")
         expect(startModel("custom", [])).toBe("")
     })
 })

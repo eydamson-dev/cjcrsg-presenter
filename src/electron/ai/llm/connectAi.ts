@@ -9,8 +9,8 @@ const TEST_PROMPT = 'Answer with the JSON {"ok": true}'
 const TEST_SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false }
 
 /** asks the AI something small, and saves the key only when it answers */
-export async function connectAi(data: { providerId: AIProviderId; key?: string; address?: string; model?: string }): Promise<AiConnectResult> {
-    const { providerId, model = "" } = data
+export async function connectAi(data: { providerId: AIProviderId; key?: string; address?: string; model?: string; modelPlan?: "zen"; effort?: string }): Promise<AiConnectResult> {
+    const { providerId, model = "", effort } = data
     const provider = getLLMProvider(providerId)
     if (!provider) return { ok: false, reason: "other" }
 
@@ -28,22 +28,28 @@ export async function connectAi(data: { providerId: AIProviderId; key?: string; 
     // a key with other characters can not be sent at all
     if (/[^\x21-\x7e]/.test(key)) return { ok: false, reason: "key" }
 
-    const ask = async (connection: Connection): Promise<AiFailReason | null> => {
+    const ask = async (connection: Connection, askedModel = model): Promise<AiFailReason | null> => {
         try {
-            const answer = await provider.complete(key, model, { prompt: TEST_PROMPT, jsonSchema: TEST_SCHEMA }, connection)
+            const answer = await provider.complete(key, askedModel, { prompt: TEST_PROMPT, jsonSchema: TEST_SCHEMA }, connection)
             return answer ? null : "other"
         } catch (err) {
-            return failReason(err, providerId, model || provider.fallbackModel)
+            return failReason(err, providerId, askedModel || provider.fallbackModel)
         }
     }
 
     let plan: OpenCodePlan | undefined = providerId === "opencode" ? "go" : undefined
-    let reason = await ask({ address, plan })
+    // Go does not have this model, so there the start model tells which plan the key has
+    const isZenModel = providerId === "opencode" && data.modelPlan === "zen"
+    let reason = isZenModel ? await ask({ plan }, "") : await ask({ address, plan, effort })
     if (providerId === "opencode" && reason === "plan") {
         plan = "zen"
-        reason = await ask({ address, plan })
+        reason = await ask({ address, plan, effort })
         // Go knew the key, so a refusal here means it has neither plan
         if (reason === "key") reason = "plan"
+    } else if (isZenModel && (!reason || reason === "limit")) {
+        reason = await ask({ plan: "zen", effort })
+        // the key is right, Go just took it
+        if (reason === "key") reason = "model"
     }
     if (reason) return { ok: false, reason }
 

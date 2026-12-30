@@ -1,9 +1,10 @@
 import { get } from "svelte/store"
 import type { AiFailReason, AIProviderId } from "../../../../types/ai/Ai"
 import { Main } from "../../../../types/IPC/Main"
-import { requestMain } from "../../../IPC/main"
-import { ai } from "../../../stores"
+import { requestMain, sendMain } from "../../../IPC/main"
+import { ai, saved } from "../../../stores"
 import { parsePlace } from "../bibleSearch"
+import { addTime } from "./aiModels"
 
 export type QuestionKind = "notes" | "songs"
 
@@ -98,18 +99,33 @@ export const ANSWER_SCHEMA = {
 
 /** Asks the connected AI. Throws an AskError with the reason when there is no answer that can be read. */
 export async function askBible(messages: AskMessage[], { sessionId, bibleName, kind }: AskOptions): Promise<BibleAnswer> {
-    const { provider = "none", model = "", address, plan } = get(ai).llm || {}
+    const { provider = "none", model = "", address, plan, modelPlan, effort, thinkLonger } = get(ai).llm || {}
     if (provider === "none") throw new AskError("key")
 
     const options = { systemPrompt: getSystemPrompt(bibleName, kind), prompt: messages[messages.length - 1]?.content || "", messages, jsonSchema: ANSWER_SCHEMA, maxTokens: MAX_TOKENS, sessionId }
-    const response = await requestMain(Main.AI_LLM_COMPLETE, { providerId: provider as AIProviderId, model, address, plan, options }, undefined, TIMEOUT)
+    const providerId = provider as AIProviderId
+    const long = !!thinkLonger && !!effort?.long
+    const start = performance.now()
+    const response = await requestMain(Main.AI_LLM_COMPLETE, { providerId, model, address, plan: modelPlan || plan, effort: long ? effort?.long : effort?.fast, options }, undefined, TIMEOUT)
+    const seconds = (performance.now() - start) / 1000
 
     if (!response) throw new AskError("time")
     if (response.error || response.code) throw new AskError((response.code as AiFailReason) || "other")
 
     const answer = readAnswer(response.text, kind)
     if (!answer) throw new AskError("other")
+
+    // notes are much longer than a question
+    if (kind !== "notes") saveTime(providerId, model, long, seconds)
     return answer
+}
+
+function saveTime(providerId: AIProviderId, model: string, long: boolean, seconds: number) {
+    const wasSaved = get(saved)
+    ai.update((a) => (a.llm ? { ...a, llm: { ...a.llm, times: addTime(a.llm.times, providerId, model, long, seconds) } } : a))
+    sendMain(Main.SET_STORE_VALUE, { file: "SETTINGS", key: "ai", value: get(ai) })
+    // it is stored now, and a question should not ask the user to save
+    if (wasSaved) saved.set(true)
 }
 
 // ANSWER

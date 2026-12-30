@@ -68,9 +68,10 @@ export class LLMManager {
         }
 
         try {
-            const { address, plan } = get(ai).llm || {}
+            const { address, plan, modelPlan, effort } = get(ai).llm || {}
+            // always the fast way, as the live listening can not wait
             // Electron leaves out the messages with the role "system"
-            const data = { providerId: this.providerId, model: this.model, address, plan, options: options as LLMCompletionOptions }
+            const data = { providerId: this.providerId, model: this.model, address, plan: modelPlan || plan, effort: effort?.fast, options: options as LLMCompletionOptions }
             const response = await requestMain(Main.AI_LLM_COMPLETE, data, undefined, 65000)
 
             if (response?.error || !response?.text) {

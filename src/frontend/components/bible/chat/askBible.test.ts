@@ -1,11 +1,11 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ request: vi.fn() }))
-vi.mock("../../../stores", () => ({ ai: writable({}) }))
-vi.mock("../../../IPC/main", () => ({ requestMain: mocks.request }))
+const mocks = vi.hoisted(() => ({ request: vi.fn(), send: vi.fn() }))
+vi.mock("../../../stores", () => ({ ai: writable({}), saved: writable(true) }))
+vi.mock("../../../IPC/main", () => ({ requestMain: mocks.request, sendMain: mocks.send }))
 
-import { ai } from "../../../stores"
+import { ai, saved } from "../../../stores"
 import { ANSWER_SCHEMA, askBible, getSystemPrompt, readAnswer } from "./askBible"
 
 const luke = { book: "Luke", chapter: 19, from: 1, to: 10, key: 4, note: "The whole story", source: "", part: 0 }
@@ -61,7 +61,7 @@ describe("reading the answer", () => {
 
 describe("asking", () => {
     const messages = [{ role: "user" as const, content: "the short man" }]
-    const ask = () => askBible(messages, { sessionId: "s1", bibleName: "KJV" })
+    const ask = (kind?: "notes" | "songs") => askBible(messages, { sessionId: "s1", bibleName: "KJV", kind })
 
     beforeEach(() => {
         mocks.request.mockReset().mockResolvedValue({ text: JSON.stringify(answer) })
@@ -76,6 +76,53 @@ describe("asking", () => {
         expect(data.options.systemPrompt).toContain("KJV")
         expect(timeout).toBeGreaterThan(60000)
         expect(get(ai).enabled).toBeUndefined()
+    })
+
+    it("sends the plan of the model and how much to think", async () => {
+        const llm = { provider: "opencode", model: "a", plan: "go" as const }
+        const cases: [any, any][] = [
+            [{}, { plan: "go", effort: undefined }],
+            [
+                { effort: { fast: "low", long: "high" }, modelPlan: "zen" },
+                { plan: "zen", effort: "low" }
+            ],
+            [
+                { effort: { fast: "low", long: "high" }, thinkLonger: true },
+                { plan: "go", effort: "high" }
+            ],
+            [
+                { effort: { fast: "max" }, thinkLonger: true },
+                { plan: "go", effort: "max" }
+            ]
+        ]
+        for (const [extra, sent] of cases) {
+            ai.set({ llm: { ...llm, ...extra } })
+            await ask()
+            expect(mocks.request.mock.lastCall?.[1]).toMatchObject(sent)
+        }
+        expect(Object.keys(get(ai).llm?.times || {})).toEqual(["opencode/a/fast"])
+    })
+
+    it("keeps how long an answer took, but not for notes or without an answer", async () => {
+        // as the real one does when the settings change
+        const stop = ai.subscribe(() => saved.set(false))
+        saved.set(true)
+        mocks.send.mockClear()
+        ai.update((a) => ({ ...a, llm: { ...a.llm, effort: { fast: "low", long: "high" }, thinkLonger: true } }))
+        saved.set(true)
+
+        await ask("notes")
+        mocks.request.mockResolvedValueOnce({ text: "", code: "limit" })
+        await expect(ask()).rejects.toMatchObject({ reason: "limit" })
+        expect(get(ai).llm?.times).toBeUndefined()
+        expect(mocks.send).not.toHaveBeenCalled()
+
+        await ask()
+        await ask("songs")
+        expect(get(ai).llm?.times?.["opencode/deepseek-v4.1-flash/long"]).toHaveLength(2)
+        expect(mocks.send).toHaveBeenLastCalledWith("SET_STORE_VALUE", { file: "SETTINGS", key: "ai", value: get(ai) })
+        expect(get(saved)).toBe(true)
+        stop()
     })
 
     it("tells why there is no answer", async () => {
