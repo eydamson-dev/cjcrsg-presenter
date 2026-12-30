@@ -11,7 +11,7 @@ accepted.
 | Before | Now |
 | --- | --- |
 | Show (the screen) | Present |
-| Shows (the tab at the bottom) | Library |
+| Shows (the tab at the bottom) | Library (now "Songs" and "Presentations", see below) |
 | Project | Service |
 | A show | A song or a presentation |
 
@@ -45,7 +45,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 - The picture gets smaller in a low window, so some words always fit. When there is no room at all, the panel has the earlier small layout.
 - Songs: no column for "Verse 1" and "Chorus". The first line of each part has a short tag at its end (V1, C1, PC), and pointing at it shows the full name.
 - Only what is on the screen is marked, in red. The next line or slide has no box and no "Next" word.
-- A second layout: the words or slides have their own column, and the outputs are on the far right with Back, Next and Clear under them. "Layout" in the bar above the outputs switches between the two, and the choice is remembered. Pictures and videos keep the first layout, as they only have one button. The outputs stay pictures, and the service list never folds away.
+- A second layout: the words or slides have their own column, and the outputs are on the far right with Back, Next and Clear under them. "Layout" in the bar above the outputs switches between the two, and the choice is remembered. (Now a switch with two icons, see "The fix list of the demo".) Pictures and videos keep the first layout, as they only have one button. The outputs stay pictures, and the service list never folds away.
 - Skipped by the owner: names on the top buttons, opening the first item with the service, and song buttons for a clock overlay.
 
 ## Edit tools in the center editor (accepted by the owner 2026-12-27)
@@ -57,6 +57,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   owner did not like them apart from the editor.
 - One row of buttons under the text controls: Auto size, Spacing, Lines, List, Outline, Shadow and "More…" (Chords,
   Scrolling, Special, CSS). Each opens a small window below it.
+  (Auto size is now three buttons after Style, see "The fix list of the demo".)
 - Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have the tabs "Words" and
   "Background" (see "The Background tab"). Under "Words" are only text tools, and a change is for the whole song.
   (The tabs Text, Item, Slide and Filters and the name "Words" are replaced by "New tools".)

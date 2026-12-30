@@ -13,7 +13,7 @@ Add a line here when a change people can see is merged.
 - "Add to service" is one button for songs, presentations, files from the computer (many at once) and pasted YouTube, Vimeo
   or website links. ([#4], [#8])
 - "New song" and "New presentation" open the editor at once, with no window to fill in. ([#8])
-- Songs, presentations, media, audio and overlays have a plus button that adds them to the service. Scripture has "Add to
+- Songs, presentations, media, audio and overlays have a plus button that adds them to the service. The Bible page has "Add to
   service". ([#3], [#4])
 
 ![Start screen](features/start.png)
@@ -91,6 +91,8 @@ Add a line here when a change people can see is merged.
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- Press "/" or "Books" to find a book by a few letters of its name. ([#19])
+- The tools at the top have the tabs Verses, Text and Background. ([#19])
 - Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
 - Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
 - Next and Back go on to the verse after or before, also into the next chapter. ([#20])
@@ -100,6 +102,7 @@ Add a line here when a change people can see is merged.
 - Ask an AI in your own words, like "the short man who climbed a tree". The verses come from your own Bible. ([#21])
 - Paste sermon notes and get all their verses at once, or ask for verses that fit the songs of the service. ([#21])
 - Connect your own AI: Claude, ChatGPT, Gemini, OpenCode, Ollama or another one. The key stays on this computer. ([#21])
+- Change the AI model in the chat. With OpenCode, choose a fast answer or one that thinks longer. ([#19])
 
 ![The AI chat beside the Bible](features/bible-ai.png)
 
