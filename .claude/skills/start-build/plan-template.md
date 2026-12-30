@@ -1,10 +1,17 @@
 ---
 title: Search lyrics online
 branch: feat/lyrics-search
+description: "Build plan (2026-12-27): search lyrics online."
+tags: [project, ui]
 ---
 
-<!-- Copy this to plan.md, next to the accepted sketches. Write it right after the owner accepted, while you still know the code and every
-decision: each session of the build sees only this file, its sketches and the code named here. `build.mjs --check <folder>` finds gaps. -->
+<!-- Copy this to plan.md, next to the accepted sketches, in the vault: `Projects/CJCRSG-Presenter/plans/<name>/`. Write it right after the
+owner accepted, while you still know the code and every decision: each session of the build sees only this file, its sketches and the code
+named here. `build.mjs --check <folder>` finds gaps. The vault needs the description and the tags. -->
+
+## Pictures
+
+The accepted sketches, for the owner to look at: `![What it shows](sketch.png)`, each with the steps it belongs to. The build does not read this part.
 
 ## Owner
 
