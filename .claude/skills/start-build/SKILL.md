@@ -10,8 +10,11 @@ disable-model-invocation: true
 The owner decides first (questions, sketches, a yes) and then runs this. Running it is the go-ahead to build.
 Item named by the owner, if any: $ARGUMENTS
 
-A script does the build, not you: one small session per step, all checks after each step, then a session with fresh eyes that goes
-through the real app next to the sketches. Do not read code, do not start subagents, do not watch it. That is what made it expensive.
+A script does the build, not you: one small session per step, unit tests, types and lint after each step, then one session
+that reads the change once and one that repairs what it found. Do not read code, do not start subagents, do not watch it.
+
+**No long tests in the app.** The owner said: "i dont want this. just a few unit tests is ok. and we jus demo it to confirm". The demo is the
+test. `--look` adds the old test in the real app (about 40 minutes for 45 rows): only when the owner asks for it.
 
 **One build is one branch and one pull request**, however big it is and whatever happens on the way:
 
@@ -64,12 +67,10 @@ Sort what the owner says, and tell them in one line what you did with it:
 
 ## 4. Show the result
 
-- Read `<folder>/build/report.md` and look at its pictures next to the sketches. A report is not proof: if a picture and its sketch differ and
-  the report does not say so, that is a new step. Ask the owner what is under `choose`; the answer is a new step.
+- Read `<folder>/build/report.md`. Ask the owner what is under `choose`; the answer is a new step.
 - A pull request with more than one plan: give it a title that says all of it.
-- Send the owner the pictures. Say in plain words what works, what was not checked, what differs from the sketch, the pull request, and
-  the models and the cost that the script printed.
-- The owner tests it before the merge: offer to open the app from the branch, with a copy of the data, next to their own app. What they
+- Say in plain words what was built, that nobody has looked at it in the app yet, the pull request, and the models and the cost that the script printed.
+- Then the demo: open the app from the branch, with a copy of the data, next to their own app, and go through it with the owner. What they
   find is a new step in the same plan and pull request. Merge only when they have tested it and say "merge". "Update my app" is not a
   yes to merge: ask.
 - Add the accepted sketches to `docs/sketches/` in the same pull request, and mark the item **Waiting for the owner**, with the link.

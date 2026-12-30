@@ -72,7 +72,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
   `plan.md` with its sketches, from `.claude/skills/start-build/plan-template.md`. Then mark it **Ready to build**.
 - A plan and its sketches are always in the owner's Engineering vault, `Projects/CJCRSG-Presenter/plans/<name>/`, never only on this computer. The plan
   shows the sketches. This repository is public: a picture with song words or people of the church stays in the vault.
-- The owner starts the build with `/start-build`. A script builds the plan in small sessions, and a separate one checks the real app.
+- The owner starts the build with `/start-build`. A script builds the plan in small sessions with unit tests. No long tests
+  in the app: the owner confirms the work in a demo.
   One build is one branch and one pull request, however big it is.
   Only a clear bug or a wrong word is fixed right away.
 - Always set the model and effort of subagents and new sessions yourself: the cheapest that does the task correctly.
@@ -105,7 +106,7 @@ When the owner is away and asked to finish the job:
 
 ```bash
 node .claude/skills/start-build/check.mjs         # tests, types, lint, format: prints only what is new since main
-node .claude/skills/start-build/check.mjs --app   # also the real build and the app test, before a pull request
+node .claude/skills/start-build/check.mjs --app   # also the real build and the app test, only when the owner asks
 node .claude/skills/start-build/app.mjs start     # a hidden copy of the app with test data, to look at your work
 ```
 
