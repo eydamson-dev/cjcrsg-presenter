@@ -375,7 +375,8 @@ async function main() {
     }
     if (value("--only")) return
 
-    for (let rows; (rows = plan.rows.filter((row) => !state.checked.includes(row.id))).length;) await look(plan, rows.slice(0, Math.ceil(rows.length / Math.ceil(rows.length / ROWS))))
+    const rows = plan.rows.filter((row) => !state.checked.includes(row.id))
+    if (rows.length) await look(plan, rows)
 
     if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
         const repairer = getRepairer(plan)
