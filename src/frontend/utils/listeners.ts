@@ -71,6 +71,15 @@ import { convertBackgrounds, getFilteredAudioChannels } from "./remoteTalk"
 import { send } from "./request"
 import { arrayToObject, eachConnection, filterObjectArray, sendData, timedout } from "./sendData"
 
+// an output reads these when it is told that something on it was edited, so it has to get them first
+const waitingForOutputs = new Map<string, any>()
+function sendWaiting(channel: string) {
+    if (!waitingForOutputs.has(channel)) return
+    const data = waitingForOutputs.get(channel)
+    waitingForOutputs.delete(channel)
+    send(OUTPUT, [channel], data)
+}
+
 export function storeSubscriber() {
     shows.subscribe(async (data) => {
         if (await hasNewerUpdate("LISTENER_SHOWS", 800)) return
@@ -85,13 +94,14 @@ export function storeSubscriber() {
     })
 
     showsCache.subscribe(async (data) => {
+        waitingForOutputs.set("SHOWS", data)
         if (await hasNewerUpdate("LISTENER_SHOWSCACHE")) return // TIMELINE style updates everytime unless set to 20ms
 
         // update "shows" with new "showsCache" data
         syncCachedShows(data)
 
         // needs to be sent before output data
-        send(OUTPUT, ["SHOWS"], data)
+        sendWaiting("SHOWS")
 
         if (await hasNewerUpdate("LISTENER_SHOWSCACHE_LONGER", 50)) return
 
@@ -154,13 +164,14 @@ export function storeSubscriber() {
     // an edited template of scripture is not on the screen before it is updated
     let sentHeld = get(heldTemplates)
     shownTemplates.subscribe(async (data) => {
+        waitingForOutputs.set("TEMPLATES", data)
         const isOlder = hasNewerUpdate("LISTENER_SHOWN_TEMPLATES", 50)
         // the outputs need these before the slide that is shown with them
         const isHeldChanged = sentHeld !== get(heldTemplates)
         sentHeld = get(heldTemplates)
         if (!isHeldChanged && (await isOlder)) return
 
-        send(OUTPUT, ["TEMPLATES"], data)
+        sendWaiting("TEMPLATES")
     })
     templateCategories.subscribe(async (data) => {
         if (await hasNewerUpdate("LISTENER_TEMPLATE_CATEGORIES", 50)) return
@@ -168,9 +179,10 @@ export function storeSubscriber() {
         send(REMOTE, ["TEMPLATE_CATEGORIES"], data)
     })
     overlays.subscribe(async (data) => {
+        waitingForOutputs.set("OVERLAYS", data)
         if (await hasNewerUpdate("LISTENER_OVERLAYS", 50)) return
 
-        send(OUTPUT, ["OVERLAYS"], data)
+        sendWaiting("OVERLAYS")
         send(REMOTE, ["OVERLAYS"], data)
     })
     overlayCategories.subscribe(async (data) => {
@@ -206,6 +218,7 @@ export function storeSubscriber() {
         // having more is probably better, but breaks some things including slide timeline updates
         // if (await hasNewerUpdate("LISTENER_OUTPUTS", 15)) return
 
+        ;[...waitingForOutputs.keys()].forEach(sendWaiting)
         send(OUTPUT, ["OUTPUTS"], data)
         // used for stage mirror data
         send(OUTPUT, ["ALL_OUTPUTS"], data)

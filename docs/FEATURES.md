@@ -21,7 +21,7 @@ Add a line here when a change people can see is merged.
 ## Edit and present on one screen
 
 - The middle is for editing and the right side is for showing. ([#3])
-- Editing never changes what the church sees. A changed slide waits until you press "Update screen". ([#3], [#4])
+- A change shows on the screen at once when what you edit is on it. Opening or selecting something never changes the screen. ([#3], [#4])
 - "On screen now" shows a live picture of each output, with Back, Next and Clear always in view. ([#4])
 - When more than one thing is on the screen, each is listed by name and can be taken off alone. ([#4])
 - Pictures, videos, websites, overlays and cameras have one clear "Show on screen" button. ([#4])

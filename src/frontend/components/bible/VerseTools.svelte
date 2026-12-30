@@ -8,7 +8,7 @@
     import { type BibleVerse, openBibleId, openedBible } from "./openBible"
     import { getVerseButtons, getVerseChange, hasJesusWords, isJesusText, type VerseButton, VERSES_PER_SLIDE } from "./verseTools"
 
-    // How verses are put on slides, from the next time they are shown or added.
+    // How verses are put on slides. The ones on the screen follow at once, the ones in the service when they are added again.
 
     $: buttons = getVerseButtons($scriptureSettings)
 

@@ -19,7 +19,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import LiveButtons from "../../present/LiveButtons.svelte"
     import { liveDropSubtitle } from "../../present/liveBackground"
-    import { editedOutputs, startLiveState, updateScreen } from "../../present/liveState"
+    import { startLiveState } from "../../present/liveState"
     import OnScreenBar from "../../present/OnScreenBar.svelte"
     import OnScreenItems from "../../present/OnScreenItems.svelte"
     import { presentScreen } from "../../present/presentScreen"
@@ -281,7 +281,6 @@
     $: pictureHeight = $activePage === "bible" ? Math.max(SMALL_PICTURE, getMaxPictureHeight(panelHeight)) : getMaxPictureHeight(panelHeight)
     $: mainHeight = isPresenting ? (isColumn ? panelHeight : pictureHeight) : 0
     $: isLarge = mainHeight > 0
-    $: isEdited = allActiveOutputs.some((id) => $editedOutputs.includes(id))
 
     let showMore = false
     $: showClearButtons = isPresentPage && (!isPresenting || showMore)
@@ -327,15 +326,6 @@
             </div>
         {/if}
     </div>
-
-    {#if isPresenting && isEdited}
-        <div class="update">
-            <p><T id="present.screen_is_older" /></p>
-            <MaterialButton variant="contained" style="padding: 6px 12px;flex-shrink: 0;" title="present.update_screen_tip [Ctrl+R]" disabled={$outLocked} on:click={updateScreen}>
-                <T id="present.update_screen" />
-            </MaterialButton>
-        </div>
-    {/if}
 
     {#if enablePreview && (!isPresenting || showMore)}
         <div class="section" style="margin-bottom: 2px;" class:float={!isSplitted && !isPresentPage && $activePage !== "settings"} class:light class:isOptimized>
@@ -454,19 +444,6 @@
         bottom: 0;
         z-index: 11;
         background-color: var(--primary-darker);
-    }
-
-    .update {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-
-        padding: 0 10px 10px;
-        font-size: 0.9em;
-    }
-    .update p {
-        white-space: normal;
     }
 
     .top {

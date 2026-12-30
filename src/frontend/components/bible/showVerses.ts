@@ -30,6 +30,14 @@ export function showScreen(index: number) {
     }, true)
 }
 
+/** Shows the verses that are on the screen the way they look now, without a transition. It does not replace a choice or step of the user. */
+export function showVersesInPlace(hasNewBackground = false) {
+    return run(async (isStale) => {
+        const live = getLiveVerses(get(outputs))
+        return live ? showLive(live, isStale, hasNewBackground ? "background" : "look") : false
+    })
+}
+
 let hasStepped = false
 
 /** Next or Back: another screen, or else the verse after or before all of them. Next shows the selected verses if there are none on the screen. */
@@ -104,12 +112,12 @@ async function showSelection(refs: VerseRef[], isStale: () => boolean) {
     return showLive({ bible, screens, index: 0 }, isStale)
 }
 
-async function showLive(scripture: LiveVerses, isStale: () => boolean) {
+async function showLive(scripture: LiveVerses, isStale: () => boolean, again?: "look" | "background") {
     const { bible, screens, index } = scripture
     const [reference, previous, next] = await Promise.all([getReference(bible, screens[index]), getStageReferences(scripture, false), getStageReferences(scripture, true), loadFonts()])
     if (!reference || isStale()) return false
 
-    return playScripture({ reference, scripture, previous, next, prepare: shrinkLetters, isStale })
+    return playScripture({ reference, scripture, previous, next, prepare: shrinkLetters, isStale, ...(again && { again }) })
 }
 
 // FIT

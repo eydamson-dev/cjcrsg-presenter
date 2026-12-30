@@ -134,11 +134,10 @@ test("Launch electron app", async () => {
         await window.locator("#switchLayout").click({ timeout: timeoutMs })
         await expect.poll(async () => ((await liveRows.first().boundingBox())?.x || 0) >= (await outputsLeft()), { timeout: timeoutMs }).toBe(true)
 
-        // Editing does not change the screen until it's updated
+        // What is edited changes on the screen by itself
         await lyricsBox.fill((await lyricsBox.inputValue()).replace("test line 3", "changed line 3"), { timeout: timeoutMs })
-        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
-        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: timeoutMs })
-        await expect(window.getByText("Update screen", { exact: true })).toHaveCount(0, { timeout: timeoutMs })
+        await expect(liveRows.nth(1)).toContainText("changed line 3", { timeout: 5 * timeoutMs })
+        await expect(window.locator("#previewArea").getByText("changed line 3").first()).toBeAttached({ timeout: 5 * timeoutMs })
 
         // A tool opens in a small window, and changes the text on every slide of the song
         await window.locator(".songTools .toolButtons").getByText("Outline", { exact: true }).click({ timeout: timeoutMs })
@@ -147,9 +146,8 @@ test("Launch electron app", async () => {
         await widthInput.press("Enter")
         await widthInput.press("Escape")
         await expect(window.locator(".songTools .toolWindow")).toBeHidden({ timeout: timeoutMs })
-        await window.getByText("Update screen", { exact: true }).click({ timeout: 5 * timeoutMs })
         const outlinedText = window.locator("#previewArea [style*='text-stroke-width:7px']")
-        await expect(outlinedText.filter({ hasText: "changed line 3" }).first()).toBeAttached({ timeout: timeoutMs })
+        await expect(outlinedText.filter({ hasText: "changed line 3" }).first()).toBeAttached({ timeout: 5 * timeoutMs })
         await liveRows.first().click({ timeout: timeoutMs })
         await expect(outlinedText.filter({ hasText: "test line 1" }).first()).toBeAttached({ timeout: timeoutMs })
 

@@ -23,7 +23,7 @@ import { getItemText } from "../../edit/scripts/textStyle"
 import { clone, removeDuplicates } from "../../helpers/array"
 import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
-import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+import { changeShownBackground, getAllActiveOutputs, getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
 import { getTemplateBackground, getTemplateOutBackground } from "../../helpers/templateBackground"
 import { isSameStyle } from "../../present/backgroundStyle"
@@ -316,6 +316,7 @@ type VersesToPlay = {
     next: ScriptureReference[]
     prepare: (slide: OutSlide) => void // last changes before it is shown
     isStale: () => boolean // something else was chosen while this was loading
+    again?: "look" | "background" // they are on the screen already, and only their look is new, or a background was just chosen for them
 }
 
 /** Shows the selected verses, or the given ones. Returns if they were shown. */
@@ -345,6 +346,8 @@ export async function playScripture(verses: VersesToPlay | null = null) {
 
     // scripture usage history
     scriptureHistory.update((a) => {
+        if (verses?.again) return a
+
         const tabId = bibleId
         const tabData = get(scriptures)[tabId]
         const version = tabData?.customName || tabData?.name || biblesContent[0].version || ""
@@ -387,9 +390,23 @@ export async function playScripture(verses: VersesToPlay | null = null) {
 
     const tempItems: Item[] = slides[0] || []
 
-    const outSlide = { id: "temp", categoryId: bibleId, tempItems, previousSlides, nextSlides, attributionString, translations: biblesContent.length, settings, customDynamicValues: slideDynamicValues[0], ...(verses && { scripture: verses.scripture }) }
+    const outSlide = { id: "temp", categoryId: bibleId, tempItems, previousSlides, nextSlides, attributionString, translations: biblesContent.length, settings, customDynamicValues: slideDynamicValues[0], ...(verses && { scripture: verses.scripture }), ...(verses?.again && { silentLookUpdate: true }) }
     verses?.prepare(outSlide)
+    const oldSettings = verses?.again ? getFirstActiveOutput()?.out?.slide?.settings : null
     setOutput("slide", outSlide)
+
+    // the background they have already goes on, so a video does not start again. One that was cleared stays away
+    if (oldSettings && oldSettings.backgroundPath === settings.backgroundPath && (templateBackground || oldSettings.backgroundColor === settings.backgroundColor)) {
+        const activeOutputs = getAllActiveOutputs()
+        const withBackground = activeOutputs.filter(({ out }) => templateBackground && out?.background?.path === templateBackground.path)
+        if (verses?.again === "look" || (withBackground.length && withBackground.length === activeOutputs.length)) {
+            withBackground.forEach((output) => {
+                const mediaStyle = getMediaStyle(get(media)[templateBackground!.path || ""], get(styles)[output.style || ""])
+                changeShownBackground(output.id, { ...mediaStyle, style: templateBackground!.style, loop: true })
+            })
+            return true
+        }
+    }
 
     // play template background
     if (!templateBackground) {

@@ -34,6 +34,8 @@
     export let key = false
     export let transition: Transition | null = null
     export let textTransition: any = null
+    /** It is edited while it is on the screen, so it never hides to be measured. */
+    export let isEditing = false
     export let smallFontSize = false
     export let animationStyle: any = {}
     export let dynamicValues = true
@@ -315,13 +317,13 @@
     let lastRenderedItemKey = ""
     $: stateSignature = `${item?.id || itemIndex}_${resolvedTemplateId}_${item?.style || ""}_${item?.textFit || ""}_${linesStart ?? ""}_${linesEnd ?? ""}_${JSON.stringify(item?.lines || "")}_${JSON.stringify(item?.tracker || "")}`
     $: if (stateSignature !== lastRenderedSignature && (!textTransition || textTransition.show)) {
-        const itemKey = `${ref?.id || ""}_${item?.id || itemIndex}_${resolvedTemplateId}`
+        const itemKey = `${ref?.id || ""}_${item?.id || itemIndex}`
         const isSameItem = itemKey === lastRenderedItemKey && fontSize > 0
         lastRenderedItemKey = itemKey
         lastRenderedSignature = stateSignature
         autoSizeReady = false
         if (hasAutoSize) {
-            const willHide = !isSameItem && shouldHideUntilAutoSizeCompletes()
+            const willHide = !isEditing && !isSameItem && shouldHideUntilAutoSizeCompletes()
 
             if (isStage) {
                 // Keep existing fontSize on stage to prevent flicker during drag
@@ -640,7 +642,9 @@
             }
         }
 
-        const text = getItemText(isStage ? stageItem : item).replace(/\s+/g, " ").trim()
+        const text = getItemText(isStage ? stageItem : item)
+            .replace(/\s+/g, " ")
+            .trim()
 
         return JSON.stringify({
             text,
@@ -863,7 +867,7 @@
             <div class="textTransitionContainer">
                 {#key `${textTransition.show}-${textTransition.renderVersion}-${itemIndex}`}
                     {#if textTransition.show}
-                        <SlideItemTransition {preview} transitionEnabled={textTransition.transitionEnabled} transitioningBetween={textTransition.transitioningBetween} isClearing={textTransition.isClearing} incomingNeedsAutoSize={textTransition.incomingNeedsAutoSize} globalTransition={textTransition.globalTransition} item={{ ...item, autoFontSize: hasAutoSize ? fontSize || item?.autoFontSize : 0 }} lines={textTransition.lines} let:customItem let:customLines>
+                        <SlideItemTransition {preview} transitionEnabled={textTransition.transitionEnabled} transitioningBetween={textTransition.transitioningBetween} isClearing={textTransition.isClearing} {isEditing} incomingNeedsAutoSize={textTransition.incomingNeedsAutoSize} globalTransition={textTransition.globalTransition} item={{ ...item, autoFontSize: hasAutoSize ? fontSize || item?.autoFontSize : 0 }} lines={textTransition.lines} let:customItem let:customLines>
                             <TextboxLines
                                 item={customItem}
                                 {slideIndex}

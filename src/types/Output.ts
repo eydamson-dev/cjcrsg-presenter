@@ -77,6 +77,7 @@ export interface StreamStats {
 
 export interface OutData {
     refresh?: number
+    edited?: number // what is on the output was edited, and is changed where it is
     background?: null | OutBackground
     slide?: null | OutSlide
     effects?: string[]

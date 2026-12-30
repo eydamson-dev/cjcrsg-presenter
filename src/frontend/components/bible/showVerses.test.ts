@@ -20,7 +20,7 @@ vi.mock("../drawer/bible/scripture", () => ({
 vi.mock("./fitVerses", () => ({ SMALLEST_LETTERS: 0.75, SIZE_STEP: 6, loadFonts: async () => {}, isTextBox: () => true, fitsOnScreen: (items: any[], ratio: number) => (ratio === 1 ? mocks.fits : items.every((a) => a.verses <= mocks.perScreen)) }))
 
 import * as stores from "../../stores"
-import { getLiveVerses, showScreen, showVerses, stepVerses } from "./showVerses"
+import { getLiveVerses, showScreen, showVerses, showVersesInPlace, stepVerses } from "./showVerses"
 
 const { activeScripture, drawerTabsData, outLocked, outputs } = stores as any
 const john = (...verses: number[]) => verses.map((verse) => ({ book: 43, chapter: 3, verse }))
@@ -111,6 +111,20 @@ describe("verses on the screen", () => {
         await showScreen(1)
         expect(onScreen()).toBe("3:18")
         expect(await showScreen(5)).toBe(false)
+    })
+    it("shows the same verses in place, and a step of the user goes on", async () => {
+        await showVerses(john(1, 2, 3))
+        mocks.play.mockClear()
+        const again = showVersesInPlace()
+        const step = stepVerses(true)
+        expect(await Promise.all([again, step])).toEqual([true, true])
+        expect(mocks.play.mock.calls.map(([verses]: any) => verses.again)).toEqual(["look", undefined])
+        expect(onScreen()).toBe("3:3")
+
+        await showVersesInPlace(true)
+        expect(mocks.play.mock.calls[2][0]).toMatchObject({ again: "background", scripture: { index: 1 } })
+        outputs.set({ a: {}, b: {} })
+        expect(await showVersesInPlace()).toBe(false)
     })
     it("does nothing when the output is locked, also while it is loading", async () => {
         outLocked.set(true)

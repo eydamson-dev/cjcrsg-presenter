@@ -13,7 +13,7 @@ import { canChangeTemplate, changeScripture, getOpenShowIds, startChoice } from 
 import { changeTextItem, isTextItem, type TextChange } from "./textStyles"
 import { changeItemWithTool, type ToolChange } from "./textTools"
 
-// The look of all scripture: its templates, and the scripture in the open service. What is on the screen waits for "Update screen".
+// The look of all scripture: its templates, and the scripture in the open service. The verses on the screen follow at once.
 
 export type ScripturePart = "verse" | "reference"
 

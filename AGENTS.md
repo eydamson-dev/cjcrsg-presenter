@@ -26,7 +26,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | Which panels a page has, left, middle and right | `MainLayout.svelte` |
 | Present page: song and slide editors, list of words on the right | `components/present/` |
 | Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts`; the tools of each item and of a file: `SlideItemTools.svelte`, `PictureTools.svelte`, `TimerTools.svelte`, `CommonTools.svelte`, `FileEditor.svelte` |
-| What waits for "Update screen" | `components/present/heldEdits.ts` |
+| What waits while the outputs are locked | `components/present/heldEdits.ts` |
 | Tools at the top of the Bible page | `components/bible/BibleTools.svelte` |
 | "On screen now" bar, "Layout" button | `components/present/OnScreenBar.svelte`, `presentLayout.ts` |
 | Pictures of the outputs | `components/output/preview/` |
@@ -58,7 +58,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 
 ## Rules from the owner
 
-- Editing never changes what is on the screen. Only the right side, or "Update screen", does.
+- A change shows on the screen at once when what is edited is on it, typed words too. A click that opens or selects something
+  never changes the screen, and editing puts nothing new on it, except a background dropped on the Bible page.
 - Keep the integrations with other programs and equipment. The church uses OBS, NDI and more.
 - The service list never folds away. Outputs are shown as pictures.
 - The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before

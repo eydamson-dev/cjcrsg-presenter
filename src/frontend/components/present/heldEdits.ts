@@ -14,7 +14,8 @@ import type { ServiceSettings } from "./fileTools"
 import { getShownItems } from "./liveState"
 
 // A file and a timer are shared: everything that shows them reads the same settings. So when one is edited while it is on the
-// screen, its old settings are kept here, and the outputs use these until the screen is updated. This is never saved.
+// screen, its old settings are kept here, and the outputs use these until the screen is updated: at once, or after unlocking
+// them. This is never saved.
 // The same goes for the templates of scripture, and which of them is chosen, while scripture is on the screen.
 
 type List<T> = { [id: string]: T }
@@ -268,7 +269,7 @@ export const isHeldTemplate = (id: string) => id === SCRIPTURE_CHOICE || id in g
 const getHiddenIds = () => getHeldIds().filter((id) => !isOnScreen(id))
 const isOnScreen = (id: string) => Object.keys(get(outputs)).some((outputId) => getShownIds(outputId).includes(id))
 
-/** The files, timers and templates on this output that wait for "Update screen". */
+/** The files, timers and templates on this output that were edited, and are not shown yet. */
 export function getHeldOn(outputId: string) {
     const heldIds = getHeldIds()
     if (!heldIds.length) return []
@@ -291,6 +292,16 @@ function getShownIds(outputId: string): string[] {
     const items = [...getShownItems(outputId), ...getSlideItems(slide), ...getOverlayItems([...overlayIds, ...(scene?.overlays || [])]), ...(template?.items || [])]
 
     return [...files.filter((path): path is string => !!path), ...getItemIds(items), ...getTemplateIds(slide, style, template)]
+}
+
+/** The templates that the verses from the Bible page have their look from on this output. */
+export function getVerseTemplates(outputId: string) {
+    const output = get(outputs)[outputId]
+    const slide = output?.out?.slide
+    if (slide?.id !== "temp") return []
+
+    const style = get(styles)[output.out?.scene?.style || output.style || ""]
+    return getTemplateIds(slide, style, {} as Template).filter((id) => id !== SCRIPTURE_CHOICE)
 }
 
 const isScripture = (slide: OutSlide | null | undefined) => slide?.id === "temp" || get(showsCache)[slide?.id || ""]?.reference?.type === "scripture"

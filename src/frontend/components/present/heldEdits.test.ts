@@ -2,17 +2,17 @@ import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const player = vi.hoisted(() => ({ updateProperties: vi.fn(), changePlaying: vi.fn(), getPlaying: vi.fn(), setMuted: vi.fn() }))
-const refreshOut = vi.hoisted(() => vi.fn())
-const verses = vi.hoisted(() => ({ live: null as any, showScreen: vi.fn() }))
+const editOut = vi.hoisted(() => vi.fn())
+const verses = vi.hoisted(() => ({ live: null as any, showVersesInPlace: vi.fn() }))
 vi.mock("../../stores", () => ({ ...Object.fromEntries(["media", "outLocked", "outputs", "overlays", "scriptureSettings", "showsCache", "styles", "templates", "timers"].map((id) => [id, writable({})])), activeTimers: writable([]), transitionData: writable({ text: {}, media: {} }) }))
 vi.mock("../actions/actions", () => ({ slideHasAction: () => false }))
-vi.mock("../bible/showVerses", () => ({ getLiveVerses: () => verses.live, showScreen: verses.showScreen }))
+vi.mock("../bible/showVerses", () => ({ getLiveVerses: () => verses.live, showVersesInPlace: verses.showVersesInPlace }))
 vi.mock("../edit/scripts/textStyle", () => ({ getSlideText: () => "" }))
 vi.mock("../helpers/array", () => ({ clone: (a: any) => (a === undefined ? a : structuredClone(a)) }))
 vi.mock("../helpers/media", () => ({ getMediaStyle: () => ({ filter: "", flipped: false, speed: "1", style: "" }) }))
 vi.mock("../helpers/output", async () => {
     const { outputs } = (await import("../../stores")) as any
-    return { getAllActiveOutputs: () => Object.keys(get(outputs) as any).map((id) => ({ id })), getStyleTemplate: (_slide: any, style: any, _values: any, all: any) => style?.testTemplate || all?.[style?.templateScripture] || {}, refreshOut }
+    return { getAllActiveOutputs: () => Object.keys(get(outputs) as any).map((id) => ({ id })), getStyleTemplate: (_slide: any, style: any, _values: any, all: any) => style?.testTemplate || all?.[style?.templateScripture] || {}, editOut }
 })
 vi.mock("../helpers/showActions", () => ({ updateOut: vi.fn() }))
 vi.mock("../helpers/shows", async () => {
@@ -24,11 +24,13 @@ vi.mock("../output/clear", () => ({ clearBackground: vi.fn() }))
 
 import * as stores from "../../stores"
 import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
-import { editedOutputs, startLiveState, updateScreen } from "./liveState"
+import { editedOutputs, startLiveState } from "./liveState"
 
 const { activeTimers, media, outLocked, outputs, overlays, scriptureSettings, showsCache, styles, templates, timers } = stores as any
 const FILE = "/sea.mp4"
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+// longer than the time between two updates
+const update = () => new Promise((resolve) => setTimeout(resolve, 130))
 const showFile = (background = {}) => outputs.set({ main: { enabled: true, out: { background: { path: FILE, filter: "old", flipped: true, ...background } } } })
 const showSlide = (index = 0) => outputs.set({ main: { enabled: true, out: { slide: { id: "talk", layout: "all", index } } } })
 const setFilter = (filter: string) => editMedia(FILE, (file) => void (file.filter = filter))
@@ -64,7 +66,7 @@ beforeEach(async () => {
     })
     media.set({ [FILE]: { filter: "old", flipped: true } })
     timers.set({ t: { name: "Start", type: "counter", start: 300, end: 0 } })
-    await tick()
+    await update()
     vi.clearAllMocks()
 })
 
@@ -127,18 +129,19 @@ describe("a file that is edited", () => {
 })
 
 describe("Repeat and Sound of a video in the service", () => {
-    it("wait for Update screen, which changes the playing video", async () => {
+    it("change the playing video, and wait while the outputs are locked", async () => {
         showFile({ muted: true, loop: false })
         player.getPlaying.mockReturnValue({ speed: 1 })
+        outLocked.set(true)
         await tick()
         editPlaying(FILE, { muted: false })
         editPlaying(FILE, { loop: true })
-        await tick()
+        await update()
         expect(get(editedOutputs)).toEqual(["main"])
         expect(player.setMuted).not.toHaveBeenCalled()
 
-        updateScreen()
-        await tick()
+        outLocked.set(false)
+        await update()
         expect((get(outputs) as any).main.out.background).toMatchObject({ muted: false, loop: true })
         expect(player.setMuted).toHaveBeenCalledWith(FILE, "main", false)
         expect(player.changePlaying).toHaveBeenCalledWith(FILE, "main", true, 1)
@@ -198,41 +201,51 @@ describe("a timer that is edited", () => {
     })
 })
 
-describe("Update screen", () => {
-    it("is on for an output with only a file, and does not draw it again", async () => {
+describe("the screen", () => {
+    it("shows an edited file by itself, and does not read the slide again for it", async () => {
         showFile()
         await tick()
-        expect(get(editedOutputs)).toEqual([])
-
         setFilter("new")
-        await tick()
-        expect(get(editedOutputs)).toEqual(["main"])
-
-        updateScreen()
-        await tick()
+        await update()
         expect(get(editedOutputs)).toEqual([])
         expect((get(outputs) as any).main.out.background.filter).toBe("new")
-        expect(refreshOut).not.toHaveBeenCalled()
+        expect(editOut).not.toHaveBeenCalled()
     })
-    it("still waits for a timer that was removed from the slide on the screen", async () => {
+    it("shows an edited timer by itself, and a running one goes on", async () => {
         showSlide()
+        activeTimers.set([{ id: "t", type: "counter", start: 300, end: 0, currentTime: 120 }])
         await tick()
         setStart(600)
-        showsCache.update((a: any) => ({ ...a, talk: { ...a.talk, slides: { ...a.talk.slides, a: { items: [] } } } }))
-        await tick()
-        setStart(900)
-        expect(get(shownTimers).t.start).toBe(300)
-
-        updateScreen()
-        expect(refreshOut).toHaveBeenCalledWith(["main"])
+        await update()
+        expect(get(shownTimers).t.start).toBe(600)
+        expect(get(activeTimers)).toEqual([{ id: "t", type: "counter", start: 300, end: 0, currentTime: 120 }])
+        expect(get(editedOutputs)).toEqual([])
     })
-    it("does nothing while the outputs are locked", async () => {
-        showFile()
-        setFilter("new")
+    it("still has the old timer when that was removed from the slide while the outputs are locked", async () => {
+        showSlide()
         await tick()
         outLocked.set(true)
-        updateScreen()
+        setStart(600)
+        showsCache.update((a: any) => ({ ...a, talk: { ...a.talk, slides: { ...a.talk.slides, a: { items: [] } } } }))
+        await update()
+        setStart(900)
+        expect(get(shownTimers).t.start).toBe(300)
+        expect(editOut).not.toHaveBeenCalled()
+
+        outLocked.set(false)
+        await update()
+        expect(editOut).toHaveBeenCalledWith(["main"])
+    })
+    it("stays while the outputs are locked, and shows the change after that", async () => {
+        showFile()
+        outLocked.set(true)
+        setFilter("new")
+        await update()
         expect(get(shownMedia)[FILE].filter).toBe("old")
+
+        outLocked.set(false)
+        await update()
+        expect(get(shownMedia)[FILE].filter).toBe("new")
     })
 })
 
@@ -249,8 +262,9 @@ describe("the look of scripture", () => {
         scriptureSettings.set({ template: "scripture" })
         styles.set({ own: { templateScripture: "own" } })
         showsCache.update((a: any) => ({ ...a, john }))
+        editOut.mockImplementation((ids: string[]) => outputs.update((a: any) => ids.reduce((all, id) => ({ ...all, [id]: { ...all[id], out: { ...all[id].out, edited: (all[id].out.edited || 0) + 1 } } }), a)))
         // like "setOutput"
-        verses.showScreen.mockImplementation(async () => {
+        verses.showVersesInPlace.mockImplementation(async () => {
             releaseShownAgain("slide", VERSES, ["out0"])
             return true
         })
@@ -288,47 +302,49 @@ describe("the look of scripture", () => {
         editScriptureChoice("scripture")
         expect(get(heldScripture)).toBe(null)
     })
-    it("shows the same verses again on all outputs, and draws them where nothing else changed", async () => {
+    it("is shown at once on all outputs, also where nothing else changed", async () => {
         verses.live = { index: 2 }
         show([VERSES], [VERSES, "own"])
-        setColor("new", ["scripture", "own"])
         await tick()
-        expect(get(editedOutputs)).toEqual(["out0", "out1"])
-
-        verses.showScreen.mockImplementationOnce(async () => {
+        verses.showVersesInPlace.mockImplementationOnce(async () => {
             releaseShownAgain("slide", VERSES, ["out0", "out1"])
             outputs.update((a: any) => ({ ...a, out0: { ...a.out0, out: { slide: { ...VERSES, tempItems: [] } } } }))
             return true
         })
-        updateScreen()
-        await tick()
-        expect(verses.showScreen).toHaveBeenCalledWith(2)
-        expect(refreshOut.mock.calls).toEqual([[["out1"]]])
+        setColor("new", ["scripture", "own"])
+        await update()
+        expect(verses.showVersesInPlace).toHaveBeenCalledTimes(1)
+        expect(editOut.mock.calls).toEqual([[["out1"]]])
         expect([getColors(), getColors("own")]).toEqual([
             ["new", "new"],
             ["new", "new"]
         ])
         expect(get(editedOutputs)).toEqual([])
     })
-    it("still waits when the verses could not be shown", async () => {
+    it("is tried once when the Bible can not be read, and again after the next change", async () => {
         verses.live = { index: 0 }
         show([VERSES])
+        await tick()
+        verses.showVersesInPlace.mockResolvedValue(false)
         setColor("new")
-        await tick()
-        verses.showScreen.mockResolvedValueOnce(false)
-        updateScreen()
-        await tick()
+        await update()
+        outputs.update((a: any) => ({ ...a }))
+        await update()
+        expect(verses.showVersesInPlace).toHaveBeenCalledTimes(1)
         expect(getColors()).toEqual(["old", "new"])
         expect(get(editedOutputs)).toEqual(["out0"])
+
+        setColor("newer")
+        await update()
+        expect(verses.showVersesInPlace).toHaveBeenCalledTimes(2)
     })
-    it("draws a scripture of the service again", async () => {
+    it("is shown at once in a scripture of the service", async () => {
         show([{ id: "john", layout: "all", index: 0 }, "own"])
         await tick()
         setColor("new", ["own"])
-        await tick()
-        updateScreen()
+        await update()
         expect(getColors("own")).toEqual(["new", "new"])
-        expect(refreshOut).toHaveBeenCalledWith(["out0"])
-        expect(verses.showScreen).not.toHaveBeenCalled()
+        expect(editOut).toHaveBeenCalledWith(["out0"])
+        expect(verses.showVersesInPlace).not.toHaveBeenCalled()
     })
 })

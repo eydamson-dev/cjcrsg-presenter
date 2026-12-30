@@ -10,6 +10,8 @@
     export let transition: Transition
     export let currentStyle: Styles | null = null
     export let slideFilter = ""
+    /** The filter changes without fading. */
+    export let isAtOnce = false
 
     export let ratio = 1
 
@@ -18,7 +20,7 @@
 
     $: duration = transition.type === "none" ? 0 : (transition.duration ?? 800)
     $: noTransition = !duration
-    $: style = `height: 100%;zoom: ${1 / ratio};transition: filter ${duration}ms, backdrop-filter ${duration}ms;${slideFilter}`
+    $: style = `height: 100%;zoom: ${1 / ratio};transition: filter ${isAtOnce ? 0 : duration}ms, backdrop-filter ${isAtOnce ? 0 : duration}ms;${slideFilter}`
 
     let firstActive = true
     let background1: any = null

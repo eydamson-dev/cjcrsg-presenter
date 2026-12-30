@@ -1,13 +1,13 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ setOutput: vi.fn(), refreshOut: vi.fn(), updateOut: vi.fn(), clear: vi.fn(), showScreen: vi.fn(), verses: null as any, scripture: vi.fn(), toast: vi.fn(), store: vi.fn() }))
-vi.mock("../../stores", () => Object.fromEntries(["categories", "media", "outLocked", "outputs", "overlays", "showsCache", "styles"].map((id) => [id, writable({})])))
+const mocks = vi.hoisted(() => ({ setOutput: vi.fn(), editOut: vi.fn(), updateOut: vi.fn(), clear: vi.fn(), showVersesInPlace: vi.fn(), verses: null as any, scripture: vi.fn(), toast: vi.fn(), store: vi.fn() }))
+vi.mock("../../stores", () => Object.fromEntries(["categories", "media", "outLocked", "outputs", "overlays", "scriptureSettings", "showsCache", "styles", "templates"].map((id) => [id, writable({})])))
 vi.mock("../../utils/common", () => ({ newToast: mocks.toast }))
 vi.mock("../../utils/profile", () => ({ getAccess: () => ({}) }))
-vi.mock("../bible/showVerses", () => ({ getLiveVerses: () => mocks.verses, showScreen: mocks.showScreen }))
+vi.mock("../bible/showVerses", () => ({ getLiveVerses: () => mocks.verses, showVersesInPlace: mocks.showVersesInPlace }))
 vi.mock("../helpers/media", () => ({ getMediaStyle: () => ({}) }))
-vi.mock("../helpers/output", () => ({ getActiveOutputs: (all: any) => Object.keys(all), getAllActiveOutputs: () => [{ id: "a" }, { id: "b" }], refreshOut: mocks.refreshOut, setOutput: mocks.setOutput }))
+vi.mock("../helpers/output", () => ({ getActiveOutputs: (all: any) => Object.keys(all), getAllActiveOutputs: () => [{ id: "a" }, { id: "b" }], editOut: mocks.editOut, getStyleTemplate: () => ({}), setOutput: mocks.setOutput }))
 vi.mock("../helpers/showActions", () => ({ updateOut: mocks.updateOut }))
 vi.mock("../helpers/shows", async () => {
     const { showsCache } = (await import("../../stores")) as any
@@ -27,12 +27,12 @@ vi.mock("../actions/actions", () => ({ slideHasAction: () => false }))
 vi.mock("../edit/scripts/textStyle", () => ({ getSlideText: (slide: any) => slide?.items?.[0]?.text || "" }))
 vi.mock("../output/clear", () => ({ clearBackground: mocks.clear }))
 vi.mock("./backgroundTarget", () => ({ storeTypedWords: vi.fn() }))
-vi.mock("./heldEdits", () => ({ heldMedia: writable({}), heldTimers: writable({}), heldPlaying: writable({}), heldTemplates: writable({}), heldScripture: writable(null), isHeldTemplate: () => false, releaseScripture: () => {}, forgetHidden: () => {}, getHeldOn: () => [], releaseHeld: () => {} }))
+vi.mock("./heldEdits", () => ({ heldMedia: writable({}), heldTimers: writable({}), heldPlaying: writable({}), heldTemplates: writable({}), heldScripture: writable(null), isHeldTemplate: () => false, releaseScripture: () => {}, forgetHidden: () => {}, getHeldOn: () => [], getVerseTemplates: () => [], shownTemplates: writable({}), releaseHeld: () => {} }))
 vi.mock("./itemKind", () => ({ getEditorKind: (show: any) => show.category }))
 vi.mock("./templateBackgrounds", () => ({ setScriptureBackground: mocks.scripture }))
 
 import * as stores from "../../stores"
-import { applyLiveBackground, getLiveTarget } from "./liveBackground"
+import { applyLiveBackground, applyScriptureBackground, getLiveTarget } from "./liveBackground"
 import { editedOutputs, startLiveState } from "./liveState"
 import { getShownBackgrounds } from "./slideBackgrounds"
 
@@ -57,6 +57,7 @@ startLiveState()
 
 beforeEach(async () => {
     await onScreen(null)
+    await new Promise((resolve) => setTimeout(resolve, 110))
     vi.clearAllMocks()
     mocks.verses = null
     mocks.scripture.mockResolvedValue(true)
@@ -98,21 +99,19 @@ describe("a background dropped on the screen", () => {
         await applyLiveBackground(PICTURE)
         expect(saved("talk", "live")).toEqual(["/new.png", ""])
     })
-    it("leaves edited words off the screen, and does not ask to update it for the background", async () => {
+    it("puts only the background on the screen, and words that were edited follow by themselves", async () => {
         await onScreen({ id: "hymn", layout: "live", index: 0 })
         showsCache.update((a: any) => ({ ...a, hymn: { ...a.hymn, slides: { ...a.hymn.slides, one: { settings: {}, items: [{ text: "candle" }] } } } }))
-        await tick()
         await applyLiveBackground(PICTURE)
-        await tick()
 
         expect(mocks.setOutput).not.toHaveBeenCalled()
-        expect(mocks.refreshOut).not.toHaveBeenCalled()
         // only the background
         expect(mocks.updateOut.mock.calls[0][6]).toBe(true)
         expect(mocks.updateOut.mock.calls[0][2][0].data).toEqual({ id: "one", background: expect.any(String) })
-        expect(get(editedOutputs)).toEqual(["a"])
+        await tick()
+        expect(mocks.editOut).toHaveBeenCalledWith(["a"])
     })
-    it("does not ask to update the screen when only the background changed", async () => {
+    it("is not an edit that still has to be shown", async () => {
         await onScreen({ id: "hymn", layout: "live", index: 0 })
         await applyLiveBackground(PICTURE)
         await tick()
@@ -121,7 +120,7 @@ describe("a background dropped on the screen", () => {
     it("draws the slide again for a color", async () => {
         await onScreen({ id: "hymn", layout: "live", index: 0 })
         await applyLiveBackground({ type: "color", color: "#102030" })
-        expect(mocks.refreshOut).toHaveBeenCalledWith(["a"])
+        expect(mocks.editOut).toHaveBeenCalledWith(["a"])
     })
     it("is saved, and the screen stays, with locked outputs", async () => {
         await onScreen({ id: "hymn", layout: "live", index: 0 })
@@ -137,7 +136,7 @@ describe("a background dropped on the screen", () => {
         await applyLiveBackground(PICTURE)
 
         expect(mocks.scripture).toHaveBeenCalledWith(PICTURE, undefined)
-        expect(mocks.showScreen).toHaveBeenCalledWith(2)
+        expect(mocks.showVersesInPlace).toHaveBeenCalledWith(true)
     })
     it("gives a scripture show on the screen along to all scripture", async () => {
         await onScreen({ id: "john", layout: "live", index: 0 })
@@ -166,5 +165,65 @@ describe("a background dropped on the screen", () => {
         await applyLiveBackground({ type: "color", color: "#102030" })
         expect(mocks.toast).toHaveBeenCalledWith("toast.background_not_changed")
         expect(mocks.setOutput).not.toHaveBeenCalled()
+    })
+})
+
+describe("a background dropped on the middle of the Bible page", () => {
+    const COLOR = { type: "color", color: "#102030" } as const
+    const getShown = () => mocks.setOutput.mock.calls.map((call) => [call[0], call[1].path, call[3]])
+    const ON_BOTH = [
+        ["background", "/new.png", "a"],
+        ["background", "/new.png", "b"]
+    ]
+
+    it("is saved, and the verses on the screen get it", async () => {
+        await onScreen({ id: "temp", scripture: {} })
+        mocks.verses = { index: 2 }
+        await applyScriptureBackground(PICTURE)
+        expect(mocks.scripture).toHaveBeenCalledWith(PICTURE, undefined)
+        expect(mocks.showVersesInPlace).toHaveBeenCalledWith(true)
+        expect(getShown()).toEqual([])
+    })
+    it("is saved and shown with nothing on the screen", async () => {
+        await applyScriptureBackground(PICTURE)
+        expect(mocks.scripture).toHaveBeenCalledWith(PICTURE, undefined)
+        expect(getShown()).toEqual(ON_BOTH)
+    })
+    it("is shown behind a song, which is not edited", async () => {
+        await onScreen({ id: "hymn", layout: "live", index: 0 })
+        await applyScriptureBackground(PICTURE)
+        await tick()
+        expect(getShown()).toEqual(ON_BOTH)
+        expect(mocks.store).not.toHaveBeenCalled()
+        expect(mocks.editOut).not.toHaveBeenCalled()
+        expect(saved("hymn", "live")).toEqual(["", ""])
+    })
+    it("is only saved for a color without verses, and does not say that nothing changed", async () => {
+        await applyScriptureBackground(COLOR)
+        expect(mocks.scripture).toHaveBeenCalledWith(COLOR, undefined)
+        expect(getShown()).toEqual([])
+        expect(mocks.toast).not.toHaveBeenCalled()
+    })
+    it("is only saved with locked outputs", async () => {
+        outLocked.set(true)
+        await applyScriptureBackground(PICTURE)
+        expect(mocks.scripture).toHaveBeenCalledTimes(1)
+        expect(getShown()).toEqual([])
+        expect(mocks.toast).not.toHaveBeenCalled()
+    })
+    it("says so when it can not be saved, and is not shown", async () => {
+        mocks.scripture.mockResolvedValue(false)
+        await applyScriptureBackground(PICTURE)
+        expect(mocks.toast).toHaveBeenCalledWith("toast.background_not_changed")
+        expect(getShown()).toEqual([])
+    })
+    it("goes to the verses that were put on the screen while it was saved", async () => {
+        mocks.scripture.mockImplementationOnce(async () => {
+            mocks.verses = { index: 0 }
+            return true
+        })
+        await applyScriptureBackground(PICTURE)
+        expect(mocks.showVersesInPlace).toHaveBeenCalledWith(true)
+        expect(getShown()).toEqual([])
     })
 })

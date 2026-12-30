@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, onMount } from "svelte"
+    import { onDestroy, onMount, tick } from "svelte"
     import type { Item, OutSlide, SlideData, TimelineAction } from "../../../../types/Show"
     import { showsCache, slideTimelineSpeedMultiplier } from "../../../stores"
     import { waitUntilValueIsDefined } from "../../../utils/common"
@@ -12,6 +12,7 @@
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
+    import { isSameSlide } from "./sameSlide"
 
     export let outputId: string
     export let outSlide: OutSlide
@@ -32,6 +33,8 @@
     export let transitionEnabled = false
     export let styleIdOverride = ""
     export let refreshCounter = 0
+    /** Goes up when the slide was edited while it is shown. */
+    export let editCounter = 0
 
     let origin = ""
     $: if (outSlide.id) updateShow()
@@ -148,18 +151,29 @@
         }
     }
 
-    $: if (currentSlideItems !== undefined || currentOutSlide || currentLines || currentStyleHash || refreshCounter) updateItems()
+    $: if (currentSlideItems !== undefined || currentOutSlide || currentLines || currentStyleHash || refreshCounter || editCounter) updateItems()
     let timeout: NodeJS.Timeout | null = null
     let updateGeneration = 0
     let handledRefreshCounter = 0
+    let handledEditCounter = editCounter
+    let isEditing = false
 
     // if anything is outputted & changing to something that's outputted
     let transitioningBetween = false
 
     let onPrecomputeDone: (() => void) | null = null
 
+    // a box is made again when it gets a new number. An edited one keeps it, so a video in it plays on
+    let boxNumbers: number[] = []
+    let lastBoxNumber = 0
+
     function setCurrentState() {
-        currentItems = clone(currentSlide.items || [])
+        const newItems: Item[] = clone(currentSlide.items || [])
+        boxNumbers = newItems.map((item, i) => {
+            const isSameBox = isEditing ? !!currentItems[i] && (currentItems[i].type || "text") === (item?.type || "text") : itemBoxesAreEqual(currentItems[i], item)
+            return isSameBox ? boxNumbers[i] : ++lastBoxNumber
+        })
+        currentItems = newItems
         current = {
             outSlide: clone(outSlide),
             slideData: clone(slideData),
@@ -169,6 +183,26 @@
             currentStyleHash,
             showTemplateId: getShowTemplateId()
         }
+    }
+
+    async function editInPlace() {
+        if (timeout) clearTimeout(timeout)
+        timeout = null
+        const gen = ++updateGeneration
+        scheduleAutoSizePrecompute([])
+
+        // the items have to know this before they change
+        isEditing = true
+        await tick()
+        if (gen !== updateGeneration) return
+        setCurrentState()
+        timelineItems.delete(`${outSlide?.id}-${outSlide?.layout}-${outSlide?.index}`)
+        if (timelineActions.length) styleTimeline?.()
+        show = true
+        transitioningBetween = false
+
+        await tick()
+        if (gen === updateGeneration) isEditing = false
     }
 
     // a scripture can get another template while it is on the screen, and keeps the look of the one it was drawn with
@@ -233,6 +267,16 @@
 
     let isClearingToEmpty = false
     async function updateItems() {
+        const isEdited = editCounter !== handledEditCounter || !!outSlide?.silentLookUpdate
+        handledEditCounter = editCounter
+        if (outSlide?.silentLookUpdate) delete outSlide.silentLookUpdate
+        if (isEdited && currentSlide && refreshCounter === handledRefreshCounter && isSameSlide(current.outSlide, outSlide)) {
+            if (outSlide.silentIndexUpdate) delete outSlide.silentIndexUpdate
+            editInPlace()
+            return
+        }
+        isEditing = false
+
         let betweenClearingTransition = transition.between || transition
         if (betweenClearingTransition?.type === "none") betweenClearingTransition.duration = 0
 
@@ -404,11 +448,16 @@
     let timelineItems = new Map<string, Item[]>()
     let timelineActions: TimelineAction[] = []
     let isReady = false
+    let styleTimeline: (() => void) | null = null
+    let timelineEdit = editCounter
     $: if (outSlide) isReady = false
     $: if (currentSlide) setupTimeline()
     function setupTimeline() {
         if (isReady) return
-        timelinePos = 0
+        // it goes on where it is when the slide is only edited
+        const isEdited = editCounter !== timelineEdit && isSameSlide(current.outSlide, outSlide)
+        timelineEdit = editCounter
+        if (!isEdited) timelinePos = 0
         timelineActions = currentSlide?.timeline?.actions || []
         // timelineItems = new Set<Item[]>() // WIP reset eventually?
         setTimeout(() => (isReady = true))
@@ -427,6 +476,7 @@
             }
         }, 15)
 
+        styleTimeline = () => styleActions(timelineActions)
         function styleActions(actions: TimelineAction[]) {
             const itemStyleActions = actions.filter((a) => a.type === "style")
             // group by style key & indexes
@@ -514,14 +564,15 @@
                 autoSizeKey={createAutoSizeKey(item, index)}
                 itemIndex={index}
                 updateDynamicValues={!isClearing}
+                {isEditing}
             />
         {:else}
             <!-- Keep outer item/box mounted across slides when its base properties match; transition inner text content if only lines changed -->
             {@const itemBox = getItemBase(item) || item}
-            {@const boxChanged = !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
-            {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${JSON.stringify(itemBox)}`}
+            {@const boxChanged = !isEditing && !itemBoxesAreEqual(currentItems[index], currentSlide?.items?.[index])}
+            {#key `${boxChanged ? show : true}-${renderVersion}-${index}-${boxNumbers[index]}`}
                 {#if !boxChanged || show}
-                    <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
+                    <SlideItemTransition {preview} {transitionEnabled} {transitioningBetween} {isClearing} {isEditing} {incomingNeedsAutoSize} globalTransition={transition} item={itemBox} let:transition={boxTransition}>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
                             chords={item.chords?.enabled}
@@ -555,6 +606,7 @@
                             autoSizeKey={createAutoSizeKey(item, index)}
                             itemIndex={index}
                             updateDynamicValues={!isClearing}
+                            {isEditing}
                         />
                     </SlideItemTransition>
                 {/if}

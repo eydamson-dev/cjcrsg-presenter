@@ -687,6 +687,7 @@ export interface OutSlide {
     attributionString?: string // scripture custom attributionString
     customDynamicValues?: { [key: string]: string | [string, string][] } // used for scripture slides
     silentIndexUpdate?: boolean // when the original slide index of the outputted slide changes
+    silentLookUpdate?: boolean // the same verses with a new look
 }
 
 export interface OutTransition {

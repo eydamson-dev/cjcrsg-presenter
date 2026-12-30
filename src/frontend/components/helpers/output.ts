@@ -762,6 +762,16 @@ export function allOutputsHasStyleTemplate(isScripture: boolean = false, _update
     })
 }
 
+/** What these outputs show was edited. They change it where it is, so there is no transition and a video plays on. */
+export function editOut(outputIds: string[]) {
+    outputs.update((a) => {
+        outputIds.forEach((id) => {
+            if (a[id]) a[id].out = { ...a[id].out, edited: (a[id].out?.edited || 0) + 1 }
+        })
+        return a
+    })
+}
+
 export function refreshOut(outputIds: string[] = []) {
     const targetIds = outputIds.length ? outputIds : getAllActiveOutputs().map((a) => a.id)
     outputs.update((a) => {
@@ -785,7 +795,7 @@ export function isOutCleared(key: string | null = null, updater: Outputs = get(o
         const keys: string[] = key ? [key] : Object.keys(output.out || {})
         cleared = !keys.some((type: string) => {
             if (!output.out?.[type]) return
-            if (key === null && (type === "scene" || type === "refresh")) return false
+            if (key === null && ["scene", "refresh", "edited"].includes(type)) return false
 
             if (type === "overlays") {
                 if (!Array.isArray(output.out.overlays)) return false

@@ -6,7 +6,7 @@ import { categories, media, outLocked, outputs, showsCache, styles } from "../..
 import { newToast } from "../../utils/common"
 import { getLiveVerses } from "../bible/showVerses"
 import { getMediaStyle } from "../helpers/media"
-import { getActiveOutputs, getAllActiveOutputs, refreshOut, setOutput } from "../helpers/output"
+import { editOut, getActiveOutputs, getAllActiveOutputs, setOutput } from "../helpers/output"
 import type { BackgroundSource } from "./backgroundSource"
 import { storeTypedWords } from "./backgroundTarget"
 import { getHeldOn, isHeldTemplate, releaseScripture } from "./heldEdits"
@@ -57,8 +57,7 @@ export async function applyLiveBackground(source: BackgroundSource | null) {
     if (get(outLocked)) return
 
     if (target.type === "scripture" && !target.showId) {
-        const live = getLiveVerses(get(outputs))
-        if (live) await showVersesAgain(live.index)
+        if (getLiveVerses(get(outputs))) await showVersesAgain(true)
         else releaseScripture()
         return
     }
@@ -73,22 +72,38 @@ export async function applyLiveBackground(source: BackgroundSource | null) {
 
     const outputIds = updateShownBackground(target.showId)
     // a color is part of the slide
-    const refreshIds = [...new Set([...templateIds, ...(source.type === "color" ? outputIds : [])])]
-    if (refreshIds.length) refreshOut(refreshIds)
+    const editedIds = [...new Set([...templateIds, ...(source.type === "color" ? outputIds : [])])]
+    if (editedIds.length) editOut(editedIds)
+}
+
+/** For the verses in the middle of the Bible page: saves the background for all scripture, and shows it at once, also without verses on the screen. */
+export async function applyScriptureBackground(source: BackgroundSource | null) {
+    if (!source) return
+    if (getLiveTarget().type === "scripture") return applyLiveBackground(source)
+
+    if (!(await saveForScripture(source))) return newToast("toast.background_not_changed")
+    if (get(outLocked)) return
+
+    // verses can be shown while it is saved
+    if (getLiveVerses(get(outputs))) await showVersesAgain(true)
+    // a color is only seen behind words
+    else if (source.type === "media") showOnScreen(source)
+}
+
+function saveForScripture(source: BackgroundSource, onScreen?: { showId: string; layoutId: string }) {
+    // saving it first can take a while
+    if (source.type === "media" && source.media.path?.startsWith("http")) newToast("toast.background_preparing")
+    return setScriptureBackground(source, onScreen)
 }
 
 function save(target: Exclude<LiveTarget, { type: "screen" }>, source: BackgroundSource) {
-    if (target.type === "scripture") {
-        // saving it first can take a while
-        if (source.type === "media" && source.media.path?.startsWith("http")) newToast("toast.background_preparing")
-        return setScriptureBackground(source, target.showId ? target : undefined)
-    }
+    if (target.type === "scripture") return saveForScripture(source, target.showId ? target : undefined)
 
     storeTypedWords(target.showId)
     return setBackground(target.showId, target.type === "presentation" ? [target.index] : "all", source, target.layoutId)
 }
 
-/** With nothing on the screen it is only shown, the way the play button of the Media tab does it. */
+/** It is only shown, behind what is on the screen, the way the play button of the Media tab does it. */
 function showOnScreen(source: BackgroundSource) {
     if (source.type !== "media" || get(outLocked)) return newToast("toast.background_not_changed")
 

@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ setOutput: vi.fn(), items: [] as any[] }))
+const mocks = vi.hoisted(() => ({ setOutput: vi.fn(), changeShownBackground: vi.fn(), output: null as any, background: null as any, items: [] as any[] }))
 vi.mock("../../../stores", () => {
     const ids = ["activeProject", "activeScripture", "activeShow", "drawerTabsData", "editingProjectTemplate", "media", "notFound", "outLocked", "overlays", "scriptureHistory", "scriptures", "scripturesCache", "scriptureSettings", "styles", "templates"]
     return Object.fromEntries(ids.map((id) => [id, writable({})]))
@@ -26,10 +26,10 @@ vi.mock("../../../values/keys", () => ({}))
 vi.mock("../../actions/actions", () => ({ customActionActivation: () => {} }))
 vi.mock("../../edit/scripts/textStyle", () => ({ getItemText: (item: any) => JSON.stringify(item.lines) }))
 vi.mock("../../helpers/history", () => ({}))
-vi.mock("../../helpers/media", () => ({}))
-vi.mock("../../helpers/output", () => ({ getAllNormalOutputs: () => [], getFirstActiveOutput: () => null, setOutput: mocks.setOutput }))
+vi.mock("../../helpers/media", () => ({ getMediaStyle: () => ({ filter: "" }) }))
+vi.mock("../../helpers/output", () => ({ getAllNormalOutputs: () => [], getFirstActiveOutput: () => mocks.output, getAllActiveOutputs: () => [mocks.output], changeShownBackground: mocks.changeShownBackground, setOutput: mocks.setOutput }))
 vi.mock("../../helpers/show", () => ({}))
-vi.mock("../../helpers/templateBackground", () => ({ getTemplateOutBackground: () => null }))
+vi.mock("../../helpers/templateBackground", () => ({ getTemplateOutBackground: () => mocks.background }))
 vi.mock("../../service/openService", () => ({}))
 
 import * as stores from "../../../stores"
@@ -121,6 +121,34 @@ describe("playScripture", () => {
         expect(slide.nextSlides).toHaveLength(3)
         expect(slide).not.toHaveProperty("scripture")
         expect(get<any>(activeScripture).reference.verses).toEqual([[2, 1]])
+    })
+    it("shows the same verses with a new look, and their video goes on", async () => {
+        mocks.background = { path: "/sea.mp4", style: { blur: 5 } }
+        const put = (background: any, backgroundPath = "/sea.mp4") => (mocks.output = { id: "main", out: { slide: { id: "temp", settings: { backgroundPath } }, background } })
+        const getSet = () => mocks.setOutput.mock.calls.map(([type]) => type)
+        const play = async (again: "look" | "background") => {
+            vi.clearAllMocks()
+            await playScripture(toPlay({ again }))
+        }
+
+        put({ path: "/sea.mp4" })
+        await play("look")
+        expect(mocks.setOutput.mock.calls[0][1]).toMatchObject({ silentLookUpdate: true })
+        expect(getSet()).toEqual(["slide"])
+        expect(mocks.changeShownBackground).toHaveBeenCalledWith("main", { filter: "", style: { blur: 5 }, loop: true })
+        expect(get(scriptureHistory)).toEqual([])
+
+        // one that was cleared only comes back when it was just chosen
+        put(null)
+        await play("look")
+        expect(getSet()).toEqual(["slide"])
+        await play("background")
+        expect(getSet()).toEqual(["slide", "background"])
+
+        put({ path: "/old.mp4" }, "/old.mp4")
+        await play("look")
+        expect(getSet()).toEqual(["slide", "background"])
+        mocks.output = mocks.background = null
     })
     it("shows nothing when it is too late or locked", async () => {
         expect(await playScripture(toPlay({ isStale: () => true }))).toBe(false)
