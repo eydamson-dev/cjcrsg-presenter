@@ -22,7 +22,10 @@
     import { setScriptureBackgroundStyle } from "./templateBackgrounds"
 
     // The background of a song, of some slides, or of all scripture: two rows of controls and the looks.
-    // The slot is between them.
+    // The slot is between them, or after them when the looks are at the side.
+
+    /** "page" is the Bible page */
+    export let layout: "page" | "song" | "slides" = "page"
 
     /** empty for scripture that is not a show */
     export let showId = ""
@@ -176,56 +179,67 @@
         <MaterialButton variant="contained" icon="image" style="padding: 9px 18px;" {disabled} on:click={openMedia}><T id="present.open_media" /></MaterialButton>
     </div>
 {:else}
-    <!-- "editTools" keeps the slides that are selected -->
-    <div class="rows editTools" class:disabled inert={disabled || undefined}>
-        <div class="row">
-            <div class="control">
-                <span class="label"><T id="drawer.picture" /></span>
-                <div class="file">
-                    {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
-                    <div class="fileText">
-                        <span class="name" data-title={name}>{name}</span>
-                        <span class="fileLinks">
-                            <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
-                            <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
-                        </span>
+    <!-- without the looks at the side, these two boxes are not there for the layout -->
+    <div class="bar" class:side={layout === "song"} class:editTools={layout === "song"}>
+        <div class="fit">
+            <!-- "editTools" keeps the slides that are selected -->
+            <div class="rows editTools" class:disabled inert={disabled || undefined}>
+                <div class="row">
+                    <div class="control">
+                        <span class="label"><T id="drawer.picture" /></span>
+                        <div class="file">
+                            {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
+                            <div class="fileText">
+                                <span class="name" data-title={name}>{name}</span>
+                                <span class="fileLinks">
+                                    <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
+                                    <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
+                                </span>
+                            </div>
+                        </div>
                     </div>
+
+                    {#if controls.includes("size")}
+                        <SegmentedButtons label="present.size" options={sizes} active={[style.size || "auto"]} {disabled} on:select={(e) => selectSize(e.detail)} />
+                        <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[style.x ?? 50]} {disabled} on:select={(e) => change({ x: Number(e.detail) })} />
+                        <SegmentedButtons label="present.up_down" options={VERTICAL} active={[style.y ?? 50]} {disabled} on:select={(e) => change({ y: Number(e.detail) })} />
+                    {/if}
+                    <SegmentedButtons label="media.flip" options={FLIP} active={FLIP.filter(({ value }) => (value === "flipX" ? style.flipX : style.flipY)).map(({ value }) => value)} {disabled} on:select={(e) => change(e.detail === "flipX" ? { flipX: !style.flipX } : { flipY: !style.flipY })} />
+                </div>
+
+                <div class="row">
+                    {#each sliders as { key, name: label, unit, min, max, step } (key)}
+                        {@const value = style[key] ?? STYLE_LIMITS[key][2]}
+                        <label class="slider">
+                            <span class="label">
+                                <span class="sliderName" data-title={translateText(label, $dictionary)}><T id={label} /></span>
+                                <b>
+                                    {#if key === "blur" && !value}<T id="present.blur_off" />{:else}{value}{unit}{/if}
+                                </b>
+                            </span>
+                            <input type="range" min={min ?? STYLE_LIMITS[key][0]} max={max ?? STYLE_LIMITS[key][1]} step={step ?? 1} {value} {disabled} on:input={(e) => slid(key, e)} on:keydown={sliderKeydown} />
+                        </label>
+                    {/each}
+
+                    {#if controls.includes("loop")}
+                        <SegmentedButtons label="media._loop" options={[{ value: "loop", icon: "loop", title: "media._loop" }]} active={media.loop === false ? [] : ["loop"]} {disabled} on:select={() => change({ loop: media?.loop === false })} />
+                    {/if}
+
+                    <button type="button" class="link reset" disabled={disabled || !canReset(media, controls)} on:click={() => change(getResetChange(controls))}><T id="actions.reset" /></button>
                 </div>
             </div>
 
-            {#if controls.includes("size")}
-                <SegmentedButtons label="present.size" options={sizes} active={[style.size || "auto"]} {disabled} on:select={(e) => selectSize(e.detail)} />
-                <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[style.x ?? 50]} {disabled} on:select={(e) => change({ x: Number(e.detail) })} />
-                <SegmentedButtons label="present.up_down" options={VERTICAL} active={[style.y ?? 50]} {disabled} on:select={(e) => change({ y: Number(e.detail) })} />
+            {#if layout === "song"}
+                <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
             {/if}
-            <SegmentedButtons label="media.flip" options={FLIP} active={FLIP.filter(({ value }) => (value === "flipX" ? style.flipX : style.flipY)).map(({ value }) => value)} {disabled} on:select={(e) => change(e.detail === "flipX" ? { flipX: !style.flipX } : { flipY: !style.flipY })} />
-        </div>
-
-        <div class="row">
-            {#each sliders as { key, name: label, unit, min, max, step } (key)}
-                {@const value = style[key] ?? STYLE_LIMITS[key][2]}
-                <label class="slider">
-                    <span class="label">
-                        <span class="sliderName" data-title={translateText(label, $dictionary)}><T id={label} /></span>
-                        <b>
-                            {#if key === "blur" && !value}<T id="present.blur_off" />{:else}{value}{unit}{/if}
-                        </b>
-                    </span>
-                    <input type="range" min={min ?? STYLE_LIMITS[key][0]} max={max ?? STYLE_LIMITS[key][1]} step={step ?? 1} {value} {disabled} on:input={(e) => slid(key, e)} on:keydown={sliderKeydown} />
-                </label>
-            {/each}
-
-            {#if controls.includes("loop")}
-                <SegmentedButtons label="media._loop" options={[{ value: "loop", icon: "loop", title: "media._loop" }]} active={media.loop === false ? [] : ["loop"]} {disabled} on:select={() => change({ loop: media?.loop === false })} />
-            {/if}
-
-            <button type="button" class="link reset" disabled={disabled || !canReset(media, controls)} on:click={() => change(getResetChange(controls))}><T id="actions.reset" /></button>
         </div>
     </div>
 
     <slot {index} />
 
-    <BackgroundLooks {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+    {#if layout !== "song"}
+        <BackgroundLooks {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+    {/if}
 {/if}
 
 <style>
@@ -242,6 +256,38 @@
     .empty p {
         white-space: normal;
         opacity: 0.8;
+    }
+
+    .bar,
+    .fit {
+        display: contents;
+    }
+    /* it scrolls when the slide under it would get too small */
+    .bar.side {
+        container-type: inline-size;
+        display: block;
+        flex: 0 1 auto;
+        min-height: 64px;
+        overflow: hidden auto;
+        background-color: var(--primary);
+        border-bottom: 1px solid var(--primary-lighter);
+    }
+    .side .fit {
+        display: flex;
+    }
+    .side .rows {
+        flex: 1;
+        min-width: 0;
+        border-bottom: none;
+    }
+    @container (max-width: 1080px) {
+        .side .fit {
+            flex-direction: column;
+        }
+        .side .rows {
+            flex: none;
+            padding-bottom: 0;
+        }
     }
 
     .rows {

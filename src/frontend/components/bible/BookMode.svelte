@@ -115,7 +115,7 @@
 
 <div class="field" role="presentation" on:mousedown={mousedown}>
     <span class="chip">
-        <Icon id="scripture" style="fill: currentColor;" />
+        <Icon id="scripture" white />
         <span class="chipText"><T id="bible.search_books" /></span>
     </span>
     <input class="input" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.book_placeholder", $dictionary)} bind:this={input} bind:value on:input={typed} on:keydown={keydown} on:blur={blur} />

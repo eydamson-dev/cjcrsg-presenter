@@ -189,7 +189,7 @@
     let tab = "words"
     // a song without words has no slide to put a background on
     $: if (isEmpty) tab = "words"
-    $: tabs = { words: { name: "info.words", icon: "text" }, background: { name: "preview.background", icon: "image", disabled: isEmpty } }
+    $: tabs = { words: { name: "edit.text", icon: "text" }, background: { name: "preview.background", icon: "image", disabled: isEmpty } }
 
     function openTab(id: string) {
         if (id === tab) return
@@ -230,13 +230,13 @@
     <div class="background">
         <!-- above the tools, so it says why they are off also without a picture -->
         {#if isLocked}
-            <div class="hint line">
+            <div class="hint line locked">
                 <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
                 {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
             </div>
         {/if}
 
-        <BackgroundTools {showId} disabled={isLocked} let:index>
+        <BackgroundTools {showId} layout="song" disabled={isLocked} let:index>
             <div class="hint line">
                 <span><T id="present.for_song" /></span>
             </div>
@@ -328,9 +328,13 @@
         margin: 0;
         padding: 9px 14px 7px;
     }
+    /* joins the open tab */
+    .background .locked {
+        background-color: var(--primary);
+    }
     .big {
         position: relative;
-        flex: 1 0 90px;
+        flex: 1 0 120px;
         margin: 0 14px;
     }
     .big :global(.droparea),
