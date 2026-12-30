@@ -77,6 +77,7 @@
 </script>
 
 <div class="controls">
+    <slot />
     <FontPicker value={styles.font} {showFonts} {floating} disabled={styleDisabled} on:change={(e) => change("font-family", e.detail)} />
 
     <div class="control">
@@ -257,6 +258,9 @@
         /* the font, size and color stay on one line */
         .controls :global(.control) {
             min-width: 0;
+        }
+        .controls :global(.fontControl) {
+            min-width: var(--font-min-width, 0);
         }
     }
 </style>

@@ -1,15 +1,16 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { Item, Show } from "../../../types/Show"
-    import { activePopup, activeShow, popupData, templates } from "../../stores"
-    import { clone } from "../helpers/array"
+    import { templates } from "../../stores"
     import { history } from "../helpers/history"
-    import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
     import T from "../helpers/T.svelte"
+    import { editTemplate, openTemplateWindow, setSlideTemplate } from "./chooseTemplate"
     import { getColorTool, readColor, setColor, type ColorKey } from "./colorTools"
     import ColorTools from "./ColorTools.svelte"
     import ItemButtons from "./ItemButtons.svelte"
+    import TemplateButton from "./TemplateButton.svelte"
+    import { canChangeTemplate } from "./templateBackgrounds"
     import ToolRow from "./ToolRow.svelte"
 
     // the Slide tab of a presentation
@@ -28,17 +29,12 @@
 
     // TEMPLATE
 
-    $: settings = show.slides[slideId]?.settings || {}
-    $: template = settings.template || ""
-
-    function setTemplate(value: string) {
-        if (disabled || template === (value || "")) return
-        history({ id: "slideStyle", oldData: { style: clone(settings) }, newData: { style: { ...clone(settings), template: value } }, location: { page: "edit", show: $activeShow!, slide: slideId } })
-    }
+    $: templateId = show.slides[slideId]?.settings?.template || ""
 
     function chooseTemplate() {
-        popupData.set({ active: template, allowEmpty: true, trigger: setTemplate })
-        activePopup.set("select_template")
+        // the slide that is open now, also if another one is opened meanwhile
+        const id = slideId
+        openTemplateWindow("presentation", templateId, (value) => !disabled && setSlideTemplate(showId, id, value))
     }
 
     // COLORS
@@ -67,15 +63,7 @@
 </script>
 
 <ToolRow name="formats.template">
-    <button type="button" class="template" {disabled} on:mousedown|preventDefault on:click={chooseTemplate}>
-        <span class="templateName">
-            {#if template}{$templates[template]?.name || "—"}{:else}<T id="main.none" />{/if}
-        </span>
-        <Icon id="dropdown" size={0.8} white />
-    </button>
-    {#if template}
-        <button type="button" class="link" {disabled} on:mousedown|preventDefault on:click={() => setTemplate("")}><T id="actions.remove" /></button>
-    {/if}
+    <TemplateButton {templateId} {disabled} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
 </ToolRow>
 
 <ToolRow name="present.items">
@@ -96,33 +84,6 @@
 </ColorTools>
 
 <style>
-    .template {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        width: 190px;
-        height: 32px;
-        padding: 0 8px;
-
-        font: inherit;
-        font-size: 0.85em;
-        color: var(--text);
-        background-color: var(--primary-darkest);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 4px;
-        cursor: pointer;
-    }
-    .template:hover:not(:disabled) {
-        background-color: var(--hover);
-    }
-    .templateName {
-        min-width: 0;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-
     .tip {
         font-size: 0.82em;
         opacity: 0.8;
@@ -139,7 +100,6 @@
     .link:hover:not(:disabled) {
         text-decoration: underline;
     }
-    .template:disabled,
     .link:disabled {
         opacity: 0.5;
         cursor: default;

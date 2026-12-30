@@ -69,7 +69,7 @@
 
 <svelte:window on:mousedown={mousedown} />
 
-<div class="control" bind:this={elem}>
+<div class="control fontControl" bind:this={elem}>
     <span class="label"><T id="present.font" /></span>
     <button type="button" class="selected" class:isOpen bind:this={buttonElem} style="font-family: {getFontName(value)};" aria-haspopup="listbox" aria-expanded={isOpen} {disabled} on:mousedown|preventDefault on:click={toggle}>
         <span>{value}</span>
@@ -110,7 +110,7 @@
     .control {
         position: relative;
         flex: 1;
-        min-width: 150px;
+        min-width: var(--font-min-width, 150px);
         max-width: 420px;
 
         display: flex;

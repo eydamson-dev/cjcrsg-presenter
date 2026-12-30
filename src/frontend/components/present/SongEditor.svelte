@@ -20,6 +20,7 @@
     import { translateText } from "../../utils/language"
     import BackgroundPicture from "./BackgroundPicture.svelte"
     import BackgroundTools from "./BackgroundTools.svelte"
+    import { editTemplate, openTemplateWindow, setSongTemplate } from "./chooseTemplate"
     import type { CommonChange } from "./commonTools"
     import CommonTools from "./CommonTools.svelte"
     import ItemHeader from "./ItemHeader.svelte"
@@ -30,6 +31,8 @@
     import SongOrder from "./SongOrder.svelte"
     import SongTools from "./SongTools.svelte"
     import { readSong, writePage, type SongPage } from "./songPage"
+    import TemplateButton from "./TemplateButton.svelte"
+    import { canChangeTemplate } from "./templateBackgrounds"
     import TextControls from "./TextControls.svelte"
     import ToolTabs from "./ToolTabs.svelte"
     import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
@@ -168,6 +171,14 @@
     // the category or the output can decide what the text looks like
     $: overriddenBy = $templates[$categories[currentShow?.category || ""]?.template || ""] ? "tips.category_template" : [$outputs, $styles] && allOutputsHasStyleTemplate() ? "tips.style_template_active" : ""
 
+    // TEMPLATE
+
+    $: templateId = currentShow?.settings?.template || ""
+    function chooseTemplate() {
+        save()
+        openTemplateWindow("song", templateId, (value) => changeSong(() => setSongTemplate(showId, value)))
+    }
+
     // BACKGROUND
 
     $: layoutSlides = currentShow ? getCachedShow(showId, currentShow.settings?.activeLayout || "", $cachedShowsData)?.layout || [] : []
@@ -295,7 +306,9 @@
 {:else}
     <!-- "editTools" keeps the text selected -->
     <div class="tools editTools">
-        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />
+        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)}>
+            <TemplateButton label="info.template" {templateId} disabled={isLocked} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
+        </TextControls>
 
         {#if styleItem && !isEmpty}
             <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
@@ -409,6 +422,8 @@
     }
 
     .tools {
+        /* the template is on the same line */
+        --font-min-width: 100px;
         position: relative;
         z-index: 10;
         background-color: var(--primary);

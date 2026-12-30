@@ -3,12 +3,12 @@
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getFirstActiveOutput } from "../helpers/output"
-    import T from "../helpers/T.svelte"
     import { changeScriptureText, getScriptureText, type ScripturePart } from "../present/scriptureLook"
     import SegmentedButtons from "../present/SegmentedButtons.svelte"
     import { getSlideBackground, type SlideBackground } from "../present/slideBackground"
     import SongTools from "../present/SongTools.svelte"
     import { canChangeTemplate } from "../present/templateBackgrounds"
+    import TemplateButton from "../present/TemplateButton.svelte"
     import TextControls from "../present/TextControls.svelte"
     import { readTextStyles, type TextChange } from "../present/textStyles"
     import type { ToolChange } from "../present/textTools"
@@ -19,7 +19,6 @@
     export let templateId: string
 
     $: template = $templates[templateId]
-    $: name = template?.name || translateText("main.unnamed", $dictionary)
     $: isLocked = [$templates] && !canChangeTemplate(templateId)
     $: hasOutputTemplate = [$outputs, $styles] && !!getOutputTemplate()
 
@@ -54,14 +53,7 @@
 
 <div class="textTools">
     <div class="head">
-        <div class="template">
-            <span class="label"><T id="info.template" /></span>
-            <div class="chosen">
-                <span class="name" data-title={name}>{name}</span>
-                <button type="button" class="link" disabled={hasOutputTemplate} on:click={changeTemplate}><T id="present.change_picture" /></button>
-                <button type="button" class="link" on:click={editScriptureTemplate}><T id="titlebar.edit" /></button>
-            </div>
-        </div>
+        <TemplateButton label="info.template" {templateId} disabled={hasOutputTemplate} on:choose={changeTemplate} on:edit={editScriptureTemplate} />
 
         <SegmentedButtons
             label="present.change_text_of"
@@ -84,6 +76,7 @@
 <style>
     /* two rows: the template, what is changed, font, size and color, and then the rest */
     .textTools {
+        --font-min-width: 100px;
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
@@ -117,52 +110,7 @@
         padding-bottom: 10px;
     }
 
-    .template {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-    }
-    .label {
-        font-size: 0.72em;
-        opacity: 0.8;
-    }
-    .chosen {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        height: 32px;
-    }
-    .name {
-        max-width: 180px;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        font-size: 0.9em;
-        font-weight: 600;
-    }
-    .link {
-        flex-shrink: 0;
-        padding: 0;
-        font: inherit;
-        font-size: 0.85em;
-        color: var(--secondary);
-        background: none;
-        border: none;
-        cursor: pointer;
-    }
-    .link:hover:not(:disabled) {
-        text-decoration: underline;
-    }
-    .link:disabled {
-        opacity: 0.5;
-        cursor: default;
-    }
-
     @media screen and (max-width: 1150px), (max-height: 720px) {
-        .label {
-            display: none;
-        }
         .textTools > :global(.songTools) {
             padding-bottom: 8px;
         }
