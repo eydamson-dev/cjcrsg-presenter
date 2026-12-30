@@ -4,7 +4,7 @@
     import type { AIProviderId } from "../../../../types/ai/Ai"
     import { Main } from "../../../../types/IPC/Main"
     import { llmSession } from "../../../ai/llm/llmSession"
-    import { requestMain } from "../../../IPC/main"
+    import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, ai, dictionary } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
@@ -120,6 +120,8 @@
             a.llm = { ...a.llm, provider: data.providerId, model: data.model, address: data.address ?? a.llm?.address, plan: result.plan }
             return a
         })
+        // the key is saved right away, so what belongs to it is too
+        sendMain(Main.SET_STORE_VALUE, { file: "SETTINGS", key: "ai", value: get(ai) })
         llmSession.refreshConfig()
 
         if (closed) return
@@ -153,16 +155,16 @@
     <div class="fields" class:locked={testing || zen}>
         {#key providerId}
             {#if providerId === "custom"}
-                <MaterialTextInput label="bible.ai_address" value={address} pasteBtn on:input={(e) => (address = e.detail)} on:change={(e) => changeAddress(e.detail)} />
+                <MaterialTextInput id="ai_address" label="bible.ai_address" value={address} pasteBtn on:input={(e) => (address = e.detail)} on:change={(e) => changeAddress(e.detail)} />
             {/if}
 
             {#if providerId !== "ollama"}
-                <MaterialTextInput label={showSaved ? "bible.ai_key_saved" : "ai.api_key"} value={key} type="password" pasteBtn pasteReplaces on:input={(e) => (key = e.detail)} on:change={(e) => changeKey(e.detail)} />
+                <MaterialTextInput id="ai_key" label={showSaved ? "bible.ai_key_saved" : "ai.api_key"} value={key} type="password" pasteBtn pasteReplaces on:input={(e) => (key = e.detail)} on:change={(e) => changeKey(e.detail)} />
             {/if}
 
             <div class="model">
                 {#if providerId === "custom" && !models.length}
-                    <MaterialTextInput label="ai.model" value={model} on:input={(e) => (pickedModel = e.detail)} />
+                    <MaterialTextInput id="ai_model" label="ai.model" value={model} on:input={(e) => (pickedModel = e.detail)} />
                 {:else}
                     <MaterialDropdown label="ai.model" options={modelOptions} value={model} on:change={(e) => (pickedModel = e.detail)} />
                 {/if}

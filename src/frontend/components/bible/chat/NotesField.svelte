@@ -28,7 +28,7 @@
     <textarea class="input edit" dir="auto" placeholder={translateText("bible.notes_placeholder", $dictionary)} bind:this={field} bind:value={text} on:keydown={keydown} />
     <div class="buttons">
         <MaterialButton variant="outlined" style="padding: 6px 14px;" on:click={() => dispatch("cancel")}>
-            <T id="actions.cancel" />
+            <T id="popup.cancel" />
         </MaterialButton>
         <MaterialButton variant="contained" style="padding: 6px 14px;" disabled={isWaiting || !text.trim()} on:click={() => dispatch("find")}>
             <T id="bible.find_verses" />

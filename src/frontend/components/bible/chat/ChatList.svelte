@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte"
+    import { createEventDispatcher, onMount } from "svelte"
     import { activePopup, ai, contextActive, dictionary, language, projects, projectTemplates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
@@ -13,6 +13,8 @@
     const dispatch = createEventDispatcher<{ choose: void }>()
 
     let search = ""
+    let field: HTMLInputElement | undefined
+    onMount(() => field?.focus())
 
     // the names of the services and the language are read from their stores
     const getGroups = (text: string, chats: BibleChats, serviceId: string, ..._updaters: any[]) => {
@@ -42,13 +44,14 @@
         // it would also clear the screen
         e.preventDefault()
         e.stopPropagation()
-        search = ""
+        if (search) search = ""
+        else dispatch("choose")
     }
 </script>
 
 <div class="find">
     <Icon id="search" white />
-    <input class="input edit" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.find_chat", $dictionary)} bind:value={search} on:keydown={keydown} />
+    <input class="input edit" type="text" spellcheck="false" autocomplete="off" placeholder={translateText("bible.find_chat", $dictionary)} bind:this={field} bind:value={search} on:keydown={keydown} />
 </div>
 
 <div class="chats">
