@@ -1,6 +1,6 @@
 import { get, writable } from "svelte/store"
 import type { Output } from "../../../types/Output"
-import type { Item, LayoutRef, Show } from "../../../types/Show"
+import type { Item, LayoutRef, Show, SlideData } from "../../../types/Show"
 import { outLocked, outputs, overlays, showsCache } from "../../stores"
 import { slideHasAction } from "../actions/actions"
 import { getLiveVerses, showScreen } from "../bible/showVerses"
@@ -144,7 +144,8 @@ function getContent(show: Show, ref: LayoutRef[], index: number) {
     // the measured font size is stored whenever the slide is drawn
     slide?.items?.forEach((item) => delete item.autoFontSize)
 
-    const { overlays, filter, filterEnabled } = ref[index]?.data || {}
+    // "filterEnabled" is only in old files (pre 1.4.4)
+    const { overlays, filter, filterEnabled } = (ref[index]?.data || {}) as Partial<SlideData> & { filterEnabled?: string[] }
     return JSON.stringify({ items: slide?.items, color: slide?.settings?.color, overlays, filter, filterEnabled })
 }
 

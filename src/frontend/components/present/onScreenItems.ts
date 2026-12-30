@@ -35,7 +35,7 @@ export function getOnScreenItems(outs: (OutData | undefined)[], sources: Sources
         const background = out?.background
         const path = background?.path || background?.id || ""
         if (background && path) add("background", "", "image", "preview.background", sources.getBackgroundName(background))
-        if (out?.scene) add("scene", "", "scene", "clear.scene", sources.scenes[out.scene.id]?.name)
+        if (out?.scene) add("scene", "", "scene", "clear.scene", sources.scenes[out.scene.id || ""]?.name)
 
         out?.overlays?.forEach((id) => add("overlay", id, "overlays", "preview.overlays", sources.overlays[id]?.name))
         out?.effects?.forEach((id) => add("effect", id, "effects", "preview.overlays", sources.effects[id]?.name))
