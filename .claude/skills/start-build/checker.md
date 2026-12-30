@@ -71,9 +71,11 @@ last message is one line: `DONE`, or `OPEN` when there is an `- open:` line.
 
 ## Look again
 
-These mistakes were found, and another session repaired them. The app runs with the repairs and fresh data. Look at each of them in the app,
-and at what the repair could have broken. Do not search for other mistakes. What the app cannot show: look at the code at that place. Few
-messages are enough: one script for all of them, and the Read of its pictures in the same message.
+These mistakes were found, and another session repaired them. The app runs with the repairs and fresh data. Look at each of them in the app.
+A repair often makes a new mistake: read the change at the end first, and try what it could have broken. Something that is now kept, shared or
+saved, and also shows where it does not belong. Something that is now stopped, and also when it must go on. Do not search for other mistakes.
+What the app cannot show: look at the code at that place. Few messages are enough: one script for all of them, and the Read of its pictures in
+the same message.
 
 {mistakes}
 

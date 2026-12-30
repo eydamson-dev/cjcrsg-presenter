@@ -124,6 +124,7 @@ async function ask(session, prompt, promptFile) {
     child = null
 
     session.seconds += (Date.now() - asked) / 1000
+    session.at = Date.now()
     const text = existsSync(file) ? readFileSync(file, "utf8") : ""
     let result
     try {
@@ -178,16 +179,22 @@ function runCheck(...extra) {
     })
 }
 
-/** Runs the checks, and lets the session that wrote the code repair what is new. */
-async function checksPass(session, promptFile, ...extra) {
+/** One more message to a session, or the owner's answer when it still waits for that. */
+const tell = (session, prompt) => (state.question?.session === session.id ? begin : ask)(session, prompt, join(out, `${session.id}.md`))
+
+/** Runs the checks, and lets the session that `getOne` gives repair what is new. */
+async function checksPass(getOne, ...extra) {
+    // the app test stops at its first mistake, so it can need one more time
+    const last = extra.includes("--app") ? FIXES + 1 : FIXES
     for (let round = 0; ; round++) {
         const { ok, text } = await runCheck(...extra)
         say(text.split("\n").pop())
         if (ok) return
         writeFileSync(join(out, "checks.txt"), text)
-        if (round === FIXES) throw new Stop("checks", `The checks still fail after ${FIXES} repairs of "${session.name}":\n${text.slice(0, 3000)}`)
+        if (round === last) throw new Stop("checks", `The checks still fail after ${last} repairs of "${getOne().name}":\n${text.slice(0, 3000)}`)
+        const session = getOne()
         session.fixes++
-        await ask(session, `The checks found new problems. Repair the cause, and do not weaken a test or a check. End with DONE.\n\n${text.slice(0, 9000)}`, promptFile)
+        await tell(session, `The checks found new problems. Repair the cause, and do not weaken a test or a check. End with DONE.\n\n${text.slice(0, 9000)}`)
     }
 }
 
@@ -217,7 +224,7 @@ async function buildStep(plan, step) {
     }
     say(`${session.name} (${step.model}, ${step.effort})`)
     await begin(session, "Do your step.", promptFile)
-    await checksPass(session, promptFile)
+    await checksPass(() => session)
     if (!commit(step.commit)) throw new Stop("blocked", `"${session.name}" changed nothing: ${session.answer.slice(0, 600)}`)
 
     const changed = git(state.tree, "diff", "--name-only", "HEAD~1").split("\n")
@@ -225,13 +232,19 @@ async function buildStep(plan, step) {
     save()
 }
 
-/** Who repairs what is found later: a new, small session. To wake a builder again costs more, its whole conversation is sent once more. */
+/**
+ * Who repairs what is found later: a new, small session. To wake one that waited longer than the 5 minutes of the cache costs more: its whole
+ * conversation is sent and paid once more.
+ */
 function getRepairer(plan) {
-    const session = getSession("step-repairs", "Repairs", { model: "sonnet", effort: "medium" })
-    if (session.sessionId) return session
+    const known = state.sessions.filter((session) => session.id.startsWith("step-repairs"))
+    const last = known.at(-1)
+    if (last && (!last.sessionId || state.question?.session === last.id || Date.now() - last.at < 4 * 60_000)) return last
+    const number = known.length + 1
+    const session = getSession(`step-repairs-${number}`, number > 1 ? `Repairs (${number})` : "Repairs", { model: "sonnet", effort: "medium" })
     const [rules, agents] = [join(HERE, "builder.md"), join(state.tree, "AGENTS.md")].map((path) => readFileSync(path, "utf8"))
     const files = git(state.tree, "diff", "--name-only", state.base).split("\n")
-    const step = { name: "Repairs", files, code: [], covers: [], task: `The work is finished, in the commits after ${state.base}. You get mistakes that were found in it.` }
+    const step = { name: "Repairs", files, code: [], covers: [], task: `The work is finished, in the commits after ${state.base}. You get mistakes that were found in it. Repairs that are not committed yet are in \`git diff\`: keep them.` }
     writeFileSync(join(out, `${session.id}.md`), builderText(plan, step, { folder, repo: state.tree, rules, agents }))
     return session
 }
@@ -306,22 +319,21 @@ async function look(plan, rows) {
     }
     if (flag("--find")) throw new Stop("done", `Found:\n- ${looked.found.join("\n- ")}`)
 
-    const repairer = getRepairer(plan)
-    const repairerFile = join(out, `${repairer.id}.md`)
     while (looked.found.length && looked.repaired < FIXES) {
         const again = getSession(`again-${round}-${looked.repaired + 1}`, `Look at the repairs${name}`, CHECKER)
         const mistakes = `- ${looked.found.join("\n- ")}`
         if (!again.started) {
             say(`To repair: ${looked.found.length} mistakes`)
+            const repairer = getRepairer(plan)
             repairer.fixes++
-            await ask(repairer, `Somebody checked the finished work and found these mistakes. Find the cause of each and repair it, with a test where it is logic. If one is not a mistake, leave it and say why. End with DONE.\n\n${mistakes}`, repairerFile) // prettier-ignore
+            await tell(repairer, `Somebody checked the finished work and found these mistakes. Find the cause of each and repair it, with a test where it is logic. If one is not a mistake, leave it and say why. End with DONE.\n\n${mistakes}`) // prettier-ignore
             again.started = true
             save()
         }
         await startApp()
         const againFile = join(out, `${again.id}.md`)
         const touched = rows.filter((row) => new RegExp(`\\b${row.id}\\b`).test(mistakes))
-        if (!again.sessionId) writeFileSync(againFile, checkerText("Look again", plan, touched, { ...files, mistakes }))
+        if (!again.sessionId) writeFileSync(againFile, checkerText("Look again", plan, touched, { ...files, mistakes, diff: diffSince("HEAD").slice(0, 60_000) }))
         await begin(again, "Look at the repairs.", againFile)
         await complete(again, againFile, report, rows)
         looked.found = getOpen(report)
@@ -329,7 +341,7 @@ async function look(plan, rows) {
         save()
     }
     await stop()
-    await checksPass(repairer, repairerFile)
+    await checksPass(() => getRepairer(plan))
     commit("fix: what was found in the finished app")
     joinReports()
     looked.done = true
@@ -379,8 +391,7 @@ async function main() {
     if (rows.length) await look(plan, rows)
 
     if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
-        const repairer = getRepairer(plan)
-        await checksPass(repairer, join(out, `${repairer.id}.md`), "--app")
+        await checksPass(() => getRepairer(plan), "--app")
         commit("fix: the app test")
         state.tested = git(state.tree, "rev-parse", "HEAD")
         save()

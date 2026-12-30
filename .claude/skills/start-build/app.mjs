@@ -304,6 +304,13 @@ export async function runSteps(code, out) {
 }
 
 /** The real build, and the app test in it, in the same kind of sandbox. */
+export const withoutNoise = (text) =>
+    text
+        .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+        .split("\n")
+        .filter((line) => line.trim() && !/^npm notice|sentry-ipc|^\s+at .*(bundle\.js|<anonymous>)/.test(line))
+        .join("\n")
+
 export async function appTest(repo) {
     const folder = join(ROOT, "test")
     rmSync(folder, { recursive: true, force: true })
@@ -317,6 +324,8 @@ export async function appTest(repo) {
     // the test runs in a writable copy: it leaves pictures and results next to itself
     const app = join(folder, "app")
     execFileSync("cp", ["-a", "--reflink=auto", stage, app])
+    // a change in the test alone makes no new build, so the test comes from the repository
+    execFileSync("cp", ["-a", "--reflink=auto", join(repo, "config"), app])
     const env = { APP_TEST_ARGS: HIDDEN.join(" "), APP_TEST_TIMEOUT: "8000", ELECTRON_DISABLE_SANDBOX: "1", PLAYWRIGHT_BROWSERS_PATH: join(homedir(), ".cache/ms-playwright") }
     const args = [...sandbox(folder, app, env), "npx", "--no-install", "playwright", "test", "--config", "config/testing/playwright.config.ts"]
     return new Promise((done) => {
@@ -326,7 +335,7 @@ export async function appTest(repo) {
         child.stderr.on("data", (data) => (text += data))
         child.on("close", (code) => {
             if (!code) rmSync(folder, { recursive: true, force: true })
-            done({ failed: code ? text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").slice(-3000) : "" })
+            done({ failed: code ? withoutNoise(text).slice(-3000) : "" })
         })
     })
 }
