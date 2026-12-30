@@ -75,6 +75,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 - The owner starts the build with `/start-build`. A script builds the plan in small sessions with unit tests. No long tests
   in the app: the owner confirms the work in a demo.
   One build is one branch and one pull request, however big it is.
+- Work on a feature from the folder of its branch, never from `main`: `main` can have older instructions. Move there first.
   Only a clear bug or a wrong word is fixed right away.
 - Always set the model and effort of subagents and new sessions yourself: the cheapest that does the task correctly.
 

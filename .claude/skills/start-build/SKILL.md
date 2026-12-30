@@ -13,6 +13,11 @@ Item named by the owner, if any: $ARGUMENTS
 A script does the build, not you: one small session per step, unit tests, types and lint after each step, then one session
 that reads the change once and one that repairs what it found. Do not read code, do not start subagents, do not watch it.
 
+**First go to the feature branch, before anything else.** The owner: "we shold be on the feature branch", "it should be this way forever".
+Find the `branch` in the plan. If it has a worktree (`git worktree list`), move this session there with `EnterWorktree`, read
+`.claude/skills/start-build/SKILL.md` again from there, and follow that one: `main` can have older instructions. A new branch: enter its
+worktree as soon as the script has made it. Never work from `main`. When the owner says stop or change it, do it at once, not after the step.
+
 **No long tests in the app.** The owner said: "i dont want this. just a few unit tests is ok. and we jus demo it to confirm". The demo is the
 test. `--look` adds the old test in the real app (about 40 minutes for 45 rows): only when the owner asks for it.
 

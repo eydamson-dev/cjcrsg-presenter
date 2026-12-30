@@ -13,13 +13,13 @@
 // Also: --only <step>, --no-push, and for a test --repo <folder> with --base <commit> (build right there, on a new branch), --find (look
 // at the app and stop before the repairs), --checker <model> and --reader <model>.
 
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
 
 const argv = process.argv.slice(2)
 const inApp = argv.includes("--look") || argv.includes("--find") // the long test in the real app
@@ -50,6 +50,21 @@ const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { enco
 const mainRepo = value("--repo") ? resolve(value("--repo")) : dirname(git(HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 const readPlan = () => parsePlan(readFileSync(join(folder, "plan.md"), "utf8"))
 const say = (text) => console.log(`${new Date().toTimeString().slice(0, 5)} ${text}`)
+
+/** The main folder can have older instructions than the branch that is built: then the newer script does the work. */
+function useNewestScript() {
+    if (value("--repo")) return
+    const { branch } = readPlan()
+    const place = ".claude/skills/start-build"
+    const getCopy = (repo) => ({ repo, changed: Number(git(repo, "log", "-1", "--format=%ct", "--", place)) })
+    const others = [mainRepo, branch && findWorktree(git(mainRepo, "worktree", "list", "--porcelain"), branch)].filter((repo) => repo && existsSync(join(repo, place, "build.mjs")))
+    const newest = newestCopy(getCopy(git(HERE, "rev-parse", "--show-toplevel")), others.map(getCopy))
+    const script = join(newest.repo, place, "build.mjs")
+    if (script === join(HERE, "build.mjs")) return
+    say(`Using the newer script in ${newest.repo}`)
+    process.exit(spawnSync(process.execPath, [script, ...argv], { stdio: "inherit" }).status ?? 1)
+}
+useNewestScript()
 
 function finish(result, text) {
     console.log(text)
