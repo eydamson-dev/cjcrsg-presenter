@@ -57,8 +57,8 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   owner did not like them apart from the editor.
 - One row of buttons under the text controls: Auto size, Spacing, Lines, List, Outline, Shadow and "More…" (Chords,
   Scrolling, Special, CSS). Each opens a small window below it.
-- Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have no tabs: only text
-  tools, and a change is for the whole song.
+- Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have the tabs "Words" and
+  "Background" (see "The Background tab"). Under "Words" are only text tools, and a change is for the whole song.
 - No control is shown twice.
 
 ## New buttons and search field (accepted by the owner 2026-12-27)
@@ -118,15 +118,22 @@ Sketches: [25](25-songs-and-presentations-tabs.png) (tabs), [26](26-search-in-ta
 Sketches: [29](29-background-song-drag.png) and [30](30-background-song-right-click.png) (song), [31](31-background-presentation-drag.png) and [32](32-background-presentation-right-click.png) (presentation),
 [33](33-background-scripture-right-click.png) (scripture), [34](34-background-colors.png) (colors).
 
-- There is no Background button. A background comes from the Media tab: drag it, or right-click it. Songs still have no tabs.
+- A background comes from the Media tab: drag it, or right-click it. Songs have the tabs "Words" and "Background" now.
+  The only Background button is on the Bible page.
 - Song: always for the whole song. A song's own background wins over the one of its template.
 - Presentation: a drag adds the picture to the slide. Right-click sets the background of the selected slides or of all slides.
-  Slides without a tick keep what they have.
-- Slides are selected with tick boxes, only while the Media tab is open. The open slide is always ticked.
+  Slides that are not picked keep what they have.
+- There are no tick boxes. Ctrl or Shift and click picks slides, only while the Media tab is open, and a border shows
+  them. The open slide is always picked.
 - Scripture: "Background for all scripture" is for new scripture and the open service. Older services stay as they are.
 - A color can only be a background, so dragging one onto a presentation changes the background of the open slide.
 - While the Media tab is open, the text tools of a presentation fold to their tabs. The "Add" buttons stay.
 - A click in the Media tab only selects, for everything in it. The play button on the card shows it on the screen. (Not in the sketches.)
+- A background dropped on the preview, or on the verse list beside it on the Bible page, is saved for what is on the
+  screen: a song for the whole song, a presentation for only that slide, a Bible verse for all scripture. With nothing
+  on the screen it is only shown, and nothing is saved. (Not in the sketches.)
+- A background dropped on the text of the Bible page is saved for all scripture and does not change the screen. (Not in
+  the sketches.)
 
 ## The Bible page (accepted 2026-12-30)
 
@@ -177,3 +184,48 @@ The owner asked for the app to be made easier while away. These are the choices 
 - **Empty tabs say what they are for**, with the button that fills them.
 - **Overlays wait too.** An edited overlay that is live stays as it was until "Update screen", the same as a slide.
 - **Small windows.** Below 1150 px wide or 720 px high the controls lose their labels, and the side panels get narrower.
+
+## The Background tab (accepted 2026-12-30)
+
+Sketch: [42](42-background-tab.png).
+
+- Tabs "Words" and "Background" above the song. All controls are always in view, in two rows: no small window and no
+  "More tools".
+- Below them a big picture with the words, and below that a row of 11 looks.
+- "Auto" size is the setting of the output. A video also has Speed and Loop.
+- In a presentation it is for the selected slides, in the Bible for all scripture.
+- The Bible page has a "Background" button in the bar at the bottom, beside "Add to service". It shows the same controls
+  in place of the verses, and a second press brings the verses back. (Chosen in words, without a sketch.)
+
+Chosen by Claude, not by the owner: size and position are only for pictures and videos, Speed and Loop only for video
+files; without a picture the tab has one button that opens the Media tab; a template shared by songs and scripture is left
+alone for "all scripture", and the app says why; a changed style reaches a slide on the screen after "Update screen"; a
+color dropped on the preview shows the whole slide again, also other edits in it; the Bible page's button closes when
+another chapter is opened.
+
+## Bible book mode (accepted 2026-12-30)
+
+Sketches: [43](43-bible-all-books.png) (nothing typed), [44](44-bible-typing-john.png) (typing).
+
+- "/" or a press of a button starts it. "/" works from anywhere on the Bible page, but not while typing in another field.
+- A few letters of a book are enough, also when they are not exact. Nothing typed shows all 66 books.
+- Tab takes the first book, the arrow keys and Enter take another one, Escape closes.
+- After a book is taken, chapter and verse are typed in the normal search.
+
+Chosen by Claude, not by the owner: names from the other Bibles also work.
+
+## The model in the AI chat (accepted 2026-12-30)
+
+Sketches: [45](45-model-list.png) (the list), [46](46-model-think-longer.png) ("Think longer"),
+[47](47-model-limit-message.png) (a model at its limit).
+
+- The model is changed in the chat, with quick access to the AI settings.
+- The list shows how fast each model answers and whether it can think longer. The words are "Fast" and "Think longer".
+- Models that can not chat are left out.
+- Free models are shown, also when they have reached their limit. The chat says what went wrong.
+- Answers are faster by default, with the fast model and less thinking.
+
+Chosen by Claude, not by the owner: "Fast" and "Think longer" are only for OpenCode's models, and other AIs have no
+seconds until the app has measured them; the app shows the middle of its last 5 answers (before that, the times measured
+on 2026-12-30), without sermon notes; the model and "Fast" or "Think longer" stay for all chats, and who had OpenCode
+connected keeps their model.
