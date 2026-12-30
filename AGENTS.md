@@ -25,7 +25,9 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | --- | --- |
 | Which panels a page has, left, middle and right | `MainLayout.svelte` |
 | Present page: song and slide editors, list of words on the right | `components/present/` |
-| Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts` |
+| Edit tools in the center (tabs, buttons with small windows) | `components/present/`: `ToolTabs.svelte`, `ToolButtons.svelte`, `SlideTools.svelte`, `SongTools.svelte`, `editButtons.ts`, `textTools.ts`; the tools of each item and of a file: `SlideItemTools.svelte`, `PictureTools.svelte`, `TimerTools.svelte`, `CommonTools.svelte`, `FileEditor.svelte` |
+| What waits for "Update screen" | `components/present/heldEdits.ts` |
+| Tools at the top of the Bible page | `components/bible/BibleTools.svelte` |
 | "On screen now" bar, "Layout" button | `components/present/OnScreenBar.svelte`, `presentLayout.ts` |
 | Pictures of the outputs | `components/output/preview/` |
 | What an output really shows | `components/output/Output.svelte`, `components/output/layers/` |

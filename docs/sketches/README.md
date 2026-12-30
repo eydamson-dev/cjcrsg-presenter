@@ -59,6 +59,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   Scrolling, Special, CSS). Each opens a small window below it.
 - Slides and scripture have the tabs Text, Item, Slide and Filters above the controls. Songs have the tabs "Words" and
   "Background" (see "The Background tab"). Under "Words" are only text tools, and a change is for the whole song.
+  (The tabs Text, Item, Slide and Filters and the name "Words" are replaced by "New tools".)
 - No control is shown twice.
 
 ## New buttons and search field (accepted by the owner 2026-12-27)
@@ -119,7 +120,7 @@ Sketches: [29](29-background-song-drag.png) and [30](30-background-song-right-cl
 [33](33-background-scripture-right-click.png) (scripture), [34](34-background-colors.png) (colors).
 
 - A background comes from the Media tab: drag it, or right-click it. Songs have the tabs "Words" and "Background" now.
-  The only Background button is on the Bible page.
+  The only Background button is on the Bible page. ("Words" and the button are replaced by "New tools".)
 - Song: always for the whole song. A song's own background wins over the one of its template.
 - Presentation: a drag adds the picture to the slide. Right-click sets the background of the selected slides or of all slides.
   Slides that are not picked keep what they have.
@@ -187,7 +188,8 @@ The owner asked for the app to be made easier while away. These are the choices 
 
 ## The Background tab (accepted 2026-12-30)
 
-Sketch: [42](42-background-tab.png).
+Sketch: [42](42-background-tab.png). "New tools" replaces the name "Words", the place of the filters and the Bible page's
+button.
 
 - Tabs "Words" and "Background" above the song. All controls are always in view, in two rows: no small window and no
   "More tools".
@@ -229,3 +231,34 @@ Chosen by Claude, not by the owner: "Fast" and "Think longer" are only for OpenC
 seconds until the app has measured them; the app shows the middle of its last 5 answers (before that, the times measured
 on 2026-12-30), without sermon notes; the model and "Fast" or "Think longer" stay for all chats, and who had OpenCode
 connected keeps their model.
+
+## New tools (accepted 2026-12-30)
+
+Sketches: [48](48-tools-common.png) (Common), [49](49-tools-two-items.png) (several items), [50](50-tools-slide.png) (Slide),
+[51](51-tools-slide-background.png) (Background), [52](52-tools-picture.png) (picture), [53](53-tools-video.png) (video),
+[54](54-tools-timer.png) (timer), [55](55-tools-picture-in-service.png) (a picture in the service),
+[56](56-tools-add-other.png) (Add other), [57](57-bible-tools-text.png) (Bible page).
+
+- "If i can just click and it works, and nothing is hidden": labels over visible controls, quick buttons first and finer controls
+  after them. Songs, presentations, pictures, videos and the Bible share this layout.
+- Tabs are small, of one width, at the left like folders. Filters are small pictures at the right side.
+- Songs: Text, Background, Common. Text keeps all the tools in the same place, Background only moved the filters.
+- Presentations: the selected item, Slide, Background, Common. The first tab has the name and tools of what is selected.
+  Each tool is in one tab, and no tool is lost.
+- Picture and video: one slider under the color buttons, and its Reset puts back only the picked one. A video has "Start and end".
+- Timer: three named rows, the same as in Picture and Video. No size tool, the numbers fill the box. A change of a shared timer
+  is for all slides with it, and the screen waits for "Update screen".
+- Slide keeps Brightness, Change colors and Invert. Background keeps its sliders, and its Reset puts back only those.
+  A picture dropped on the verses of the Bible page stays on the verses.
+- Nothing or several items selected: their names and "Line up".
+- "Add text", "Add picture", "Add timer" and "Add other" with tiles. A new slide has only an empty text.
+- A picture or video in the service has Picture or Video, and Common. Its settings belong to the file.
+- Bible page: the tabs Verses, Text and Background are at the top, above the Bibles. A click on a template is for all
+  scripture and the verses in the open service. A verse on the screen waits for "Update screen".
+- A website background shows a picture of the page in the slide pictures. The list of AI models opens at once and is
+  refreshed behind it.
+- The slides panel can be made bigger or smaller. Its flicker is not fixed yet.
+
+Chosen by Claude, not by the owner: rarely used tools are in the window of "Edit…"; a value that is on no button is kept
+and stands beside the label; several items of one kind change together; what was not drawn (clock, QR code, website,
+camera, chart, table and the other items) uses the same rows.
