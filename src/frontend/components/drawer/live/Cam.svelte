@@ -8,6 +8,7 @@
     import { getCropState } from "../../helpers/cropping"
     import { getMediaStyle } from "../../helpers/media"
     import { findMatchingOut } from "../../helpers/output"
+    import { editMedia } from "../../present/heldEdits"
     import Button from "../../inputs/Button.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
@@ -91,21 +92,8 @@
     function removeStyle(key: string) {
         iconClicked = setTimeout(() => (iconClicked = null), 50)
 
-        media.update((a) => {
-            if (!a[cam.id]) return a
-
-            if (key === "filters") {
-                delete a[cam.id].fit
-                delete a[cam.id].flipped
-                delete a[cam.id].flippedY
-                delete a[cam.id].filter
-                delete a[cam.id].cropping
-            } else {
-                delete a[cam.id][key]
-            }
-
-            return a
-        })
+        const keys = key === "filters" ? ["fit", "flipped", "flippedY", "filter", "cropping"] : [key]
+        editMedia(cam.id, (file) => keys.forEach((id) => delete file[id]))
     }
 
     let startupCameras: string[] = []

@@ -22,6 +22,7 @@ vi.mock("../drawer/timers/timers", () => ({ getCurrentTimerValue: vi.fn(), getTi
 vi.mock("../edit/scripts/itemHelpers", () => ({ getDynamicValue: vi.fn() }))
 vi.mock("../edit/scripts/textStyle", () => ({ getTextLines: vi.fn() }))
 vi.mock("../output/clear", () => ({ clearBackground: vi.fn(), clearOverlays: vi.fn(), clearTimers: vi.fn() }))
+vi.mock("../present/heldEdits", () => ({ releaseHeld: vi.fn() }))
 vi.mock("../present/ownBackground", () => ({ isLeftOverBackground: vi.fn() }))
 vi.mock("../present/presentScreen", () => ({ isEditingSlides: vi.fn() }))
 vi.mock("./OutputHelper", () => ({ OutputHelper: vi.fn() }))

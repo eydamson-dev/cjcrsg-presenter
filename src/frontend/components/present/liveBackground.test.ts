@@ -27,6 +27,7 @@ vi.mock("../actions/actions", () => ({ slideHasAction: () => false }))
 vi.mock("../edit/scripts/textStyle", () => ({ getSlideText: (slide: any) => slide?.items?.[0]?.text || "" }))
 vi.mock("../output/clear", () => ({ clearBackground: mocks.clear }))
 vi.mock("./backgroundTarget", () => ({ storeTypedWords: vi.fn() }))
+vi.mock("./heldEdits", () => ({ heldMedia: writable({}), heldTimers: writable({}), forgetHidden: () => {}, getHeldOn: () => [], releaseHeld: () => {} }))
 vi.mock("./itemKind", () => ({ getEditorKind: (show: any) => show.category }))
 vi.mock("./templateBackgrounds", () => ({ setScriptureBackground: mocks.scripture }))
 

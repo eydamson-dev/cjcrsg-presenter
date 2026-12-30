@@ -10,6 +10,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import { getMediaLayerType, getMediaStyle, getMediaType, loadThumbnail } from "../../helpers/media"
     import { findMatchingOut, getAllActiveOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
+    import { editMedia } from "../../present/heldEdits"
     import Button from "../../inputs/Button.svelte"
     import { clearBackground, clearSlide } from "../../output/clear"
     import AddToService from "../../service/AddToService.svelte"
@@ -193,23 +194,10 @@
     function removeStyle(key: string) {
         iconClicked = setTimeout(() => (iconClicked = null), 50)
 
-        media.update((a) => {
-            if (!a[path]) return a
-
-            if (key === "filters") {
-                delete a[path].fit
-                delete a[path].flipped
-                delete a[path].flippedY
-                delete a[path].blend
-                delete a[path].filter
-                delete a[path].cropping
-            } else if (key === "tags") {
-                a[path].tags = []
-            } else {
-                delete a[path][key]
-            }
-
-            return a
+        const keys = key === "filters" ? ["fit", "flipped", "flippedY", "blend", "filter", "cropping"] : [key]
+        editMedia(path, (file) => {
+            if (key === "tags") file.tags = []
+            else keys.forEach((id) => delete file[id])
         })
     }
 </script>

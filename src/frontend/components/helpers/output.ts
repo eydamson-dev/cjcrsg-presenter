@@ -65,6 +65,7 @@ import type { EditInput } from "../edit/values/boxes"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
 import { getStyledSpeed, isSameStyle } from "../present/backgroundStyle"
+import { releaseShownAgain, shownMedia } from "../present/heldEdits"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -157,6 +158,8 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
     const allOutputIds = resolvedBindings.length ? resolvedBindings : getActiveOutputs(get(outputs), true, false, true)
     const resolvedOutputId = outputId ? resolveOutputId(outputId) || outputId : ""
     const outs = resolvedOutputId ? [resolvedOutputId] : allOutputIds
+
+    releaseShownAgain(type, data, outs)
 
     // set attributionString
     if (type === "slide" && data?.id) {
@@ -475,7 +478,7 @@ export function changeShownBackground(outputId: string, changes: Partial<OutBack
     })
 
     const path = get(outputs)[outputId]?.out?.background?.path
-    if (path && changes.loop !== undefined) VideoPlayer.changePlaying(path, outputId, changes.loop, getStyledSpeed(get(media)[path]?.speed, changes.style))
+    if (path && changes.loop !== undefined) VideoPlayer.changePlaying(path, outputId, changes.loop, getStyledSpeed(get(shownMedia)[path]?.speed, changes.style))
 }
 
 function changeOutputBackground(data, { id }) {

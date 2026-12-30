@@ -1,14 +1,13 @@
 <script lang="ts">
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeEdit, activeShow, media, outputs } from "../../stores"
+    import { activeEdit, activeShow, media } from "../../stores"
     import { clone } from "../helpers/array"
     import { getExtension, getMediaType } from "../helpers/media"
-    import { setOutput } from "../helpers/output"
-    import { removeStore, updateStore } from "../helpers/update"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
     import { VideoPlayer } from "../media/video/videoPlayer"
+    import { editMedia } from "../present/heldEdits"
     import { addFilterString } from "./scripts/textStyle"
     import EditValues from "./tools/EditValues.svelte"
     import { setBoxInputValue } from "./values/boxes"
@@ -48,26 +47,13 @@
         }
     }
 
-    function updateMatchingOutputs(modifyFunction: (bg: any) => void) {
-        Object.entries($outputs).forEach(([outId, out]) => {
-            const bg = out?.out?.background
-            if ((bg?.path || bg?.id) !== mediaId) return
-
-            const newBg = clone(bg)
-            modifyFunction(newBg)
-            setOutput("background", newBg, false, outId)
-        })
-    }
-
     function reset() {
         let deleteKeys: string[] = ["flipped", "flippedY", "blend", "fit", "speed", "volume", "fromTime", "toTime", "videoType", "cropping"]
 
         // reset
         if (active === "filters") deleteKeys = ["filter"]
         else if (active !== "media") return
-        deleteKeys.forEach((key) => removeStore("media", { keys: [mediaId, key] }))
-
-        updateMatchingOutputs((bg) => deleteKeys.forEach((key) => delete bg[key]))
+        editMedia(mediaId, (file) => deleteKeys.forEach((key) => delete file[key]))
 
         mediaSections = clone(mediaBoxes[mediaType]?.sections || {})
     }
@@ -78,19 +64,11 @@
         let value = input.value?.id !== undefined ? input.value.id : input.value
         if (input.id === "filter") value = addFilterString(currentMedia?.filter || "", [input.key, value])
 
-        updateStore("media", { keys: [mediaId, ...input.id.split(".")], value })
-
-        VideoPlayer.updateProperties(mediaId)
-
-        // update output filters / cropping
-        updateMatchingOutputs((bg) => {
-            const parts = input.id.split(".")
-            if (parts.length > 1) {
-                if (typeof bg[parts[0]] !== "object" || bg[parts[0]] === null) bg[parts[0]] = {}
-                bg[parts[0]][parts[1]] = value
-            } else {
-                bg[input.id] = value
-            }
+        const [key, subKey] = input.id.split(".")
+        editMedia(mediaId, (file) => {
+            // cropping
+            if (subKey) file[key] = { ...file[key], [subKey]: value }
+            else file[key] = value
         })
     }
 

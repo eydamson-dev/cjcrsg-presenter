@@ -31,6 +31,7 @@ import { playNextGroup, selectProjectShow, updateOut } from "../helpers/showActi
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
+import { changeHeldTimer } from "../present/heldEdits"
 import { isEditingSlides } from "../present/presentScreen"
 import { getPlainEditorText } from "../show/getTextEditor"
 import { getSlideGroups } from "../show/tools/groups"
@@ -422,6 +423,7 @@ export function editTimer(data: API_edit_timer) {
 
         return a
     })
+    changeHeldTimer(data.id, { [data.key]: data.value })
 }
 
 /// FUNCTIONS

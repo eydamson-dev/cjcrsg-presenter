@@ -8,6 +8,7 @@ import { showsCache } from "./../../../stores"
 import { customActionActivation } from "../../actions/actions"
 import { joinTimeBig } from "../../helpers/time"
 import { getDynamicValue } from "../../edit/scripts/itemHelpers"
+import { releaseHeld, TIMER_TIMES } from "../../present/heldEdits"
 
 const typeOrder = { counter: 1, clock: 2, event: 3, pco_live: 4 }
 export function getSortedTimers(updater = get(timers), options: { showHours?: boolean; firstActive?: boolean }) {
@@ -188,8 +189,22 @@ export function pauseAllTimers() {
 }
 
 export function playPauseGlobal(id: any, timer: any, forcePlay = false, pausedState: boolean | null = null) {
-    if (get(timers)[id]?.type !== "counter") return
-    const index = get(activeTimers).findIndex((a) => a.id === id)
+    const current = get(timers)[id]
+    if (current?.type !== "counter") return
+    let index = get(activeTimers).findIndex((a) => a.id === id)
+    const running = get(activeTimers)[index]
+
+    const isStarting = pausedState === null ? forcePlay || !running || !!running.paused : !pausedState
+    if (isStarting) {
+        releaseHeld([id])
+
+        // it was started with other times, so it begins again
+        if (running && TIMER_TIMES.some((key) => (running[key] || 0) !== (current[key] || 0))) {
+            resetTimer(id)
+            index = -1
+            timer = current
+        }
+    }
 
     activeTimers.update((a) => {
         let startTime = timer?.start || 0
@@ -222,11 +237,14 @@ export function createNewTimer(name = "") {
 }
 
 export function resetTimer(id: string) {
+    releaseHeld([id])
     activeTimers.set(get(activeTimers).filter((a: any) => a.id !== id))
     // send(OUTPUT, ["ACTIVE_TIMERS"], get(activeTimers))
 }
 
 export function deleteTimer(id: string) {
+    releaseHeld([id])
+
     const active = get(activeTimers).findIndex((a) => a.id === id)
     if (active > -1) {
         activeTimers.update((a) => {

@@ -5,6 +5,7 @@ import { midiInListen } from "../components/actions/midi"
 import { hidInListen } from "../components/actions/hid"
 import { getAllActiveOutputIds, getAllNormalOutputs, updateSyncedOutputs } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
+import { shownMedia, shownTimers } from "../components/present/heldEdits"
 import { getShowCacheId, syncCachedShows, updateCachedShow, updateCachedShows, updateShowsList } from "../components/helpers/show"
 import {
     $,
@@ -32,7 +33,6 @@ import {
     globalRegexes,
     groups,
     livePrepare,
-    media,
     metronome,
     metronomeTimer,
     openedFolders,
@@ -276,7 +276,7 @@ export function storeSubscriber() {
     })
 
     // used by stage output
-    media.subscribe((data) => {
+    shownMedia.subscribe((data) => {
         send(OUTPUT, ["MEDIA"], data)
     })
     outputSlideCache.subscribe(async (a) => {
@@ -299,12 +299,14 @@ export function storeSubscriber() {
         send(OUTPUT, ["EFFECTS"], data)
     })
 
-    timers.subscribe((data) => {
+    // an edited timer is not on the screen before it is updated
+    shownTimers.subscribe((data) => {
         send(OUTPUT, ["TIMERS"], data)
 
         // STAGE
         send(STAGE, ["TIMERS"], data)
-
+    })
+    timers.subscribe((data) => {
         // REMOTE
         send(REMOTE, ["TIMERS"], data)
     })
@@ -513,6 +515,8 @@ export function sendInitialOutputData() {
 
         let storeData: any
         if (storeKey.data) storeData = { data: get($[storeKey.data]) }
+        else if (storeKey === "media") storeData = get(shownMedia)
+        else if (storeKey === "timers") storeData = get(shownTimers)
         else storeData = get($[storeKey])
         if (storeData === undefined) storeData = {}
 

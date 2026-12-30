@@ -17,6 +17,7 @@
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import { editTimer } from "../../present/heldEdits"
 
     let currentTimer = getSelected("timer", 0)
     let timer: Timer = {
@@ -141,10 +142,7 @@
             }
         }
 
-        timers.update((a) => {
-            a[id] = getNewTimer()
-            return a
-        })
+        editTimer(id, getNewTimer)
 
         if (doesNotExist) {
             currentTimer = { id }

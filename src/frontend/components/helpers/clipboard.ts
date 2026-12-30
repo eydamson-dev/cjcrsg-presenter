@@ -69,6 +69,7 @@ import { removeSlide } from "../context/menuClick"
 import { deleteTimer } from "../drawer/timers/timers"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
 import { setCaret } from "../edit/scripts/textStyle"
+import { editMedia } from "../present/heldEdits"
 import { isEditingSlides } from "../present/presentScreen"
 import { activeEdit } from "./../../stores"
 import { clone, keysToID, removeDeleted } from "./array"
@@ -1407,20 +1408,18 @@ function mediaPaste(data: any) {
     const selectedMedia = get(selected).data || []
     const multipleTypes = new Set(selectedMedia.map((a) => a.type)).size > 1
 
-    media.update((a) => {
-        selectedMedia.forEach(({ path, type }) => {
-            // only paste on media with same type (if mixed selection) & don't paste back on itself
-            if ((multipleTypes && type !== data.type) || path === data.path) return
+    selectedMedia.forEach(({ path, type }) => {
+        // only paste on media with same type (if mixed selection) & don't paste back on itself
+        if ((multipleTypes && type !== data.type) || path === data.path) return
 
-            if (!a[path]) a[path] = {}
+        editMedia(path, (file) => {
             mediaCopyKeys.forEach((key) => {
                 if (videoKeys.includes(key) && type !== "video") return
 
-                if (data.data[key] === undefined) delete a[path][key]
-                else a[path][key] = data.data[key]
+                if (data.data[key] === undefined) delete file[key]
+                else file[key] = data.data[key]
             })
         })
-        return a
     })
 }
 

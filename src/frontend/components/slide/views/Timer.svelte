@@ -8,6 +8,7 @@
     // import { blur } from "svelte/transition"
     import type { StageItem } from "../../../../types/Stage"
     import { joinTimeBig } from "../../helpers/time"
+    import { shownTimers } from "../../present/heldEdits"
 
     export let item: null | Item | StageItem = null
     // export let timer: any = item?.timer
@@ -17,10 +18,12 @@
     export let style = ""
     export let edit = false
     export let showMs = false
+    /** An output keeps the old settings of an edited timer until it is updated. */
+    export let forOutput = false
 
     $: resolvedId = id || $activeTimers[0]?.id || ""
     $: ref = { id: resolvedId }
-    $: timer = $timers[resolvedId] || {}
+    $: timer = (forOutput ? $shownTimers : $timers)[resolvedId] || {}
 
     let timeValue = "00:00"
     let currentTime: number

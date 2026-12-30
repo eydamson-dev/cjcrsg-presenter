@@ -10,6 +10,7 @@
     import { _show } from "../../helpers/shows"
     import { SoftLoopSync } from "../../media/video/softLoop"
     import { clearVideoSyncState, syncVideoToAudio, videoSync } from "../../media/video/videoSync"
+    import { shownMedia } from "../../present/heldEdits"
 
     export let item: Item
     export let outputId = ""
@@ -108,6 +109,9 @@
     $: mediaStyleCombinedString = `${mediaCropGeometry}transform-origin: center;transform: ${transformString};${edit ? "pointer-events: none;" : ""}`
     $: mediaOverflowPreviewStyle = `position: absolute;width: 100%;height: 100%;left: 0;top: 0;opacity: 0.35;pointer-events: none;transform-origin: center;transform: ${transformString};`
 
+    // an output keeps the old settings of an edited file until it is updated
+    $: file = (outputId ? $shownMedia : $media)[mediaPath]
+
     // VIDEO UPDATE
 
     let videoElem: HTMLVideoElement | null = null
@@ -166,7 +170,7 @@
         })
     }
 
-    $: playbackRate = item.speed ?? (Number($media[mediaPath]?.speed) || 1)
+    $: playbackRate = item.speed ?? (Number(file?.speed) || 1)
     let _lastAppliedRate = 1
     $: if (playbackRate !== _lastAppliedRate) {
         _lastAppliedRate = playbackRate
@@ -179,9 +183,9 @@
 
     // Soft loop
 
-    $: softLoopValue = $media[mediaPath]?.softLoop ?? 0
-    $: fromTime = item.fromTime ?? $media[mediaPath]?.fromTime ?? 0
-    $: toTime = item.toTime ?? $media[mediaPath]?.toTime ?? 0
+    $: softLoopValue = file?.softLoop ?? 0
+    $: fromTime = item.fromTime ?? file?.fromTime ?? 0
+    $: toTime = item.toTime ?? file?.toTime ?? 0
 
     const softLoopSync = new SoftLoopSync()
     onDestroy(() => softLoopSync.destroy())
@@ -200,7 +204,7 @@
             {#if item.fit === "blur"}
                 <video bind:this={videoBlurElem} src={encodeFilePath(mediaPath)} style="{mediaStyleBlurString}{mediaStyleCombinedString}" muted autoplay loop={shouldLoop} />
             {/if}
-            {@const itemVol = item.volume ?? $media[mediaPath]?.volume ?? 1}
+            {@const itemVol = item.volume ?? file?.volume ?? 1}
             {@const mainVol = ($audioChannelsData.main?.volume ?? 1) * itemVol}
             <video bind:this={videoElem} src={encodeFilePath(mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString}" muted volume={mainVol} autoplay loop={shouldLoop}>
                 <track kind="captions" />

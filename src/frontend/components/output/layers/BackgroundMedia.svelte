@@ -2,13 +2,14 @@
     import type { MediaStyle } from "../../../../types/Main"
     import type { Styles } from "../../../../types/Settings"
     import type { OutBackground, Transition } from "../../../../types/Show"
-    import { media, outputs, playerVideos, special } from "../../../stores"
+    import { outputs, playerVideos, special } from "../../../stores"
     import BmdStream from "../../drawer/live/BMDStream.svelte"
     import NdiStream from "../../drawer/live/NDIStream.svelte"
     import OmtStream from "../../drawer/live/OMTStream.svelte"
     import VdoNinjaStream from "../../drawer/live/VDONinjaStream.svelte"
     import { getMediaStyle } from "../../helpers/media"
     import { changeStyle, getElementCSS, getFrameCSS, layBackgroundStyle } from "../../present/backgroundStyle"
+    import { shownMedia } from "../../present/heldEdits"
     import Player from "../../system/Player.svelte"
     import Camera from "../Camera.svelte"
     import OutputTransition from "../transitions/OutputTransition.svelte"
@@ -44,7 +45,7 @@
     $: video = $playerVideos[id] || data.data
 
     let mediaStyle: MediaStyle = {}
-    $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
+    $: if (data && currentStyle) mediaStyle = getMediaStyle($shownMedia[id], currentStyle) // { ...$shownMedia[id], ...data }
 
     // everything that is not a file gets its style from the elements around it
     $: elementCSS = getElementCSS(data.style)

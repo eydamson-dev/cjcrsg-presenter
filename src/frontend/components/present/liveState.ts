@@ -1,6 +1,6 @@
 import { get, writable } from "svelte/store"
 import type { Output } from "../../../types/Output"
-import type { LayoutRef, Show } from "../../../types/Show"
+import type { Item, LayoutRef, Show } from "../../../types/Show"
 import { outLocked, outputs, overlays, showsCache } from "../../stores"
 import { slideHasAction } from "../actions/actions"
 import { getSlideText } from "../edit/scripts/textStyle"
@@ -9,6 +9,7 @@ import { getAllActiveOutputs, refreshOut } from "../helpers/output"
 import { updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { clearBackground } from "../output/clear"
+import { forgetHidden, getHeldOn, heldMedia, heldTimers, releaseHeld } from "./heldEdits"
 import { findMovedIndex, type LiveRow } from "./liveRows"
 
 // The screen keeps showing a slide the way it was when it was put there, even if it is edited afterwards.
@@ -29,8 +30,10 @@ const shown: { [outputId: string]: Shown } = {}
 // an output draws its overlays again when another one is added or removed, or when it's refreshed
 const shownOverlays: { [outputId: string]: { key: string; content: string } } = {}
 
-/** The outputs that show a slide or an overlay that has been edited since. */
+/** The outputs that show a slide, overlay, file or timer that has been edited since. */
 export const editedOutputs = writable<string[]>([])
+// the ones that have to be drawn again to show it
+let changedOutputs: string[] = []
 
 let started = false
 /** Keeps track of what is on screen for as long as the app is open. */
@@ -41,6 +44,8 @@ export function startLiveState() {
     outputs.subscribe(scheduleUpdate)
     showsCache.subscribe(scheduleUpdate)
     overlays.subscribe(scheduleUpdate)
+    heldMedia.subscribe(scheduleUpdate)
+    heldTimers.subscribe(scheduleUpdate)
 }
 
 let scheduled = false
@@ -101,7 +106,11 @@ function updateLiveState() {
         })
     }
 
-    if (edited.join() !== get(editedOutputs).join()) editedOutputs.set(edited)
+    changedOutputs = edited
+    const waiting = Object.keys(get(outputs)).filter((id) => edited.includes(id) || getHeldOn(id).length)
+    if (waiting.join() !== get(editedOutputs).join()) editedOutputs.set(waiting)
+
+    forgetHidden()
 }
 
 function hasEditedOverlays(outputId: string, { out, stageOutput }: Output) {
@@ -116,6 +125,13 @@ function hasEditedOverlays(outputId: string, { out, stageOutput }: Output) {
     if (shownOverlays[outputId]?.key !== key) shownOverlays[outputId] = { key, content }
 
     return shownOverlays[outputId].content !== content
+}
+
+/** The items on an output the way they were when they were put there. */
+export function getShownItems(outputId: string): Item[] {
+    const slideItems: Item[] = JSON.parse(shown[outputId]?.content || "{}").items || []
+    const overlayItems: (Item[] | null)[] = JSON.parse(shownOverlays[outputId]?.content || "[]")
+    return [...slideItems, ...overlayItems.flatMap((items) => items || [])]
 }
 
 const getRef = (showId: string, layoutId: string): LayoutRef[] => _show(showId).layouts([layoutId]).ref()[0] || []
@@ -146,7 +162,7 @@ function getBackground(show: Show, ref: LayoutRef[], index: number) {
     return path && (media.style || media.loop === false) ? path + JSON.stringify([media.style, media.loop]) : path
 }
 
-/** Puts the edited version of the slide and overlays on screen. */
+/** Puts the edited version of the slide, overlays, files and timers on screen. */
 export function updateScreen() {
     if (get(outLocked)) return
 
@@ -154,13 +170,19 @@ export function updateScreen() {
     const outputIds = get(editedOutputs).filter((id) => active.includes(id))
     if (!outputIds.length) return
 
-    outputIds.forEach((outputId) => {
+    releaseHeld(outputIds.flatMap(getHeldOn))
+
+    // a file or timer is changed where it is, so a video in the slide does not start again for it
+    const changedIds = outputIds.filter((id) => changedOutputs.includes(id))
+    if (!changedIds.length) return
+
+    changedIds.forEach((outputId) => {
         if (!shown[outputId]) return
 
         showNewBackground(outputId)
     })
 
-    refreshOut(outputIds)
+    refreshOut(changedIds)
 }
 
 /** For a background that was just chosen for this show. It is put on screen, and nothing else is. Returns the outputs that show the show. */

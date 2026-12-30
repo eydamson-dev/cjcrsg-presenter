@@ -8,7 +8,7 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, media, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, showsCache, styles, templates, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -17,6 +17,7 @@
     import { _show } from "../helpers/shows"
     import { getTemplateOutBackground } from "../helpers/templateBackground"
     import Image from "../media/Image.svelte"
+    import { shownMedia } from "../present/heldEdits"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
@@ -360,8 +361,8 @@
     // background image
     $: styleBackground = currentStyle?.clearStyleBackgroundOnText && (slide || background) ? "" : currentStyle?.backgroundImage || ""
     // "style" in the media store is a CSS text of the file, and not how the background looks
-    $: styleBackgroundData = { path: styleBackground, ...($media[styleBackground] || {}), loop: true, style: undefined }
-    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($media[templateBackground.path || ""] || {}), style: templateBackground.style } : null
+    $: styleBackgroundData = { path: styleBackground, ...($shownMedia[styleBackground] || {}), loop: true, style: undefined }
+    $: templateBackgroundData = templateBackground ? { ...templateBackground, ...($shownMedia[templateBackground.path || ""] || {}), style: templateBackground.style } : null
     $: backgroundData = templateBackgroundData || background
 
     // remove slide transition when replaced by "standalone" media (drawn below slide)
