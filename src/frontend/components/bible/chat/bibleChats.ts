@@ -1,6 +1,7 @@
 import { uid } from "uid"
 import { derived, get, writable } from "svelte/store"
-import type { AiFailReason } from "../../../../types/ai/Ai"
+import type { AiFailReason, AIProviderId, ModelOption } from "../../../../types/ai/Ai"
+import type { LlmSettings } from "../../../../types/ai/AiSettings"
 import { Main } from "../../../../types/IPC/Main"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { activePopup, ai, projects, projectTemplates, scriptures } from "../../../stores"
@@ -11,9 +12,10 @@ import { getShortName } from "../bibles"
 import { normalize } from "../bibleSearch"
 import { openBibleId } from "../openBible"
 import { askBible, AskError, type AskMessage, type Place, type QuestionKind } from "./askBible"
+import { chosenModel, listKey } from "./connectAi"
 
-/** "error" is on a question that got no answer. "places" can have some that are not in the open Bible. */
-export type ChatMessage = { id: string; role: "user" | "assistant"; text: string; kind?: QuestionKind; places?: Place[]; error?: AiFailReason; time: number }
+/** "error" is on a question that got no answer, with the name of the model that was asked. "places" can have some that are not in the open Bible. */
+export type ChatMessage = { id: string; role: "user" | "assistant"; text: string; kind?: QuestionKind; places?: Place[]; error?: AiFailReason; model?: string; free?: boolean; time: number }
 /** The id is the one of the service. "session" is what the AI knows the chat by. */
 export type BibleChat = { id: string; name: string; session: string; modified: number; messages: ChatMessage[] }
 export type BibleChats = { [id: string]: BibleChat }
@@ -172,17 +174,21 @@ async function ask(id: string) {
     const question = get(bibleChats)[id].messages.slice(-1)[0]
     const bible = get(scriptures)[get(openBibleId)]
     const bibleName = getShortName(bible?.customName || bible?.name || "")
+    let asked: ModelOption | undefined
 
     try {
         // the AI should know the earlier questions
         await loadChats()
         const { messages, session } = get(bibleChats)[id]
+        // another one can be chosen while this one answers
+        const llm = get(ai).llm || {}
+        asked = chosenModel(llm, get(modelLists)[listKey(llm)])
         const { text, places } = await askBible(getHistory(messages), { sessionId: session, bibleName, kind: question.kind })
         addMessage(id, { role: "assistant", text, places, ...(question.kind && { kind: question.kind }) })
     } catch (err) {
         const reason = err instanceof AskError ? err.reason : "other"
         console.error("The Bible chat got no answer:", err instanceof AskError ? reason : err)
-        setError(id, question.id, reason)
+        setError(id, question.id, reason, asked)
     }
     waitingChats.update((a) => a.filter((chatId) => chatId !== id))
 }
@@ -196,8 +202,9 @@ function addMessage(id: string, message: Omit<ChatMessage, "id" | "time">) {
     saveChats()
 }
 
-function setError(id: string, messageId: string, error: AiFailReason | undefined) {
-    bibleChats.update((chats) => ({ ...chats, [id]: { ...chats[id], messages: chats[id].messages.map((a) => (a.id === messageId ? { ...a, error } : a)) } }))
+function setError(id: string, messageId: string, error: AiFailReason | undefined, asked?: ModelOption) {
+    const about = { error, model: asked?.name || undefined, free: asked?.free || undefined }
+    bibleChats.update((chats) => ({ ...chats, [id]: { ...chats[id], messages: chats[id].messages.map((a) => (a.id === messageId ? { ...a, ...about } : a)) } }))
     saveChats()
 }
 
@@ -210,6 +217,25 @@ export function getHistory(messages: ChatMessage[]): AskMessage[] {
             if (role === "assistant") return { role, content: JSON.stringify({ text, places: places.map(({ book, chapter, from, to }) => ({ book, chapter, from, to })) }) }
             return { role, content: kind === "notes" ? `Find the verses for these sermon notes:\n\n<notes>\n${text}\n</notes>` : text }
         })
+}
+
+// MODELS
+
+/** The lists of models that were read, kept until the app closes. */
+export const modelLists = writable<{ [key: string]: ModelOption[] }>({})
+
+/** Empty when the list of the connected AI can not be read. */
+export async function readModels(llm: LlmSettings): Promise<ModelOption[]> {
+    const key = listKey(llm)
+    const kept = get(modelLists)[key]
+    if (kept) return kept
+
+    const providerId = llm.provider as AIProviderId
+    const result = await requestMain(Main.AI_LIST_MODELS, { providerId, address: providerId === "custom" ? llm.address : undefined, plan: llm.plan })
+    if (!Array.isArray(result) || !result.length) return []
+
+    modelLists.update((a) => ({ ...a, [key]: result }))
+    return result
 }
 
 // LIST

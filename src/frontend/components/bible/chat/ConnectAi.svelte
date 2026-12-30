@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import { get } from "svelte/store"
-    import type { AIProviderId } from "../../../../types/ai/Ai"
+    import type { AIProviderId, ModelOption } from "../../../../types/ai/Ai"
     import { Main } from "../../../../types/IPC/Main"
     import { llmSession } from "../../../ai/llm/llmSession"
     import { requestMain, sendMain } from "../../../IPC/main"
@@ -10,10 +10,11 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import Loader from "../../main/Loader.svelte"
-    import { AI_CHOICES, failText, modelName, startModel } from "./connectAi"
+    import { modelLists } from "./bibleChats"
+    import { AI_CHOICES, chosenModel, failText, startModel, withModel } from "./connectAi"
+    import ModelList from "./ModelList.svelte"
 
     // the longest "Test and save" can take: OpenCode asks Go and then Zen
     const TEST_TIMEOUT = 130000
@@ -25,10 +26,12 @@
     let address = saved.address || ""
     let key = "" // never leaves this window, except once to be tested and saved
     let pickedModel: string | null = null
+    let pickedLong: boolean | null = null
 
     let hasSavedKey = false
-    let models: { id: string; name: string }[] = []
+    let models: ModelOption[] = []
     let loading = false
+    let failed = false
     let testing = false
     let problem = ""
     let zen = false
@@ -39,8 +42,9 @@
     $: showSaved = hasSavedKey && sameAddress && !key
     $: savedModel = providerId === connected && sameAddress ? saved.model || "" : ""
     $: model = pickedModel ?? (savedModel || startModel(providerId, models))
-    $: listed = models.map((a) => ({ value: a.id, label: a.name }))
-    $: modelOptions = !model || listed.some((a) => a.value === model) ? listed : [{ value: model, label: modelName(providerId, model) }, ...listed]
+    // what was saved about a model only counts for the connection it was saved with
+    $: current = chosenModel(model && model === savedModel ? saved : { provider: providerId, model }, models)
+    $: long = pickedLong ?? !!saved.thinkLonger
 
     // only the answer to the latest question counts
     let request = 0
@@ -52,6 +56,7 @@
         hasSavedKey = false
         models = []
         loading = false
+        failed = false
         problem = ""
 
         const current = ++request
@@ -69,16 +74,19 @@
         if ((needsKey && !key.trim() && !hasSavedKey) || (providerId === "custom" && !address.trim())) {
             models = []
             loading = false
+            failed = false
             return
         }
 
         loading = true
+        failed = false
         const plan = providerId === "opencode" && connected === "opencode" ? saved.plan : undefined
         const result = await requestMain(Main.AI_LIST_MODELS, { providerId, key: key.trim(), address: address.trim(), plan })
         if (current !== request) return
 
         models = Array.isArray(result) ? result : []
         loading = false
+        failed = !models.length
     }
 
     function changeKey(value: string) {
@@ -105,7 +113,10 @@
         }
 
         testing = true
-        const data = { providerId, model: model.trim(), address: providerId === "custom" ? address.trim() : undefined }
+        const chosen = { ...current, id: model.trim() }
+        const thinkLonger = long
+        const effort = thinkLonger && chosen.effort?.long ? chosen.effort.long : chosen.effort?.fast
+        const data = { providerId, model: chosen.id, address: providerId === "custom" ? address.trim() : undefined, modelPlan: chosen.plan, effort }
         const result = await requestMain(Main.AI_CONNECT, { ...data, key: key.trim() }, undefined, TEST_TIMEOUT)
         testing = false
 
@@ -117,12 +128,14 @@
         key = ""
         // saved even if the window was closed meanwhile, as the key is saved by now
         ai.update((a) => {
-            a.llm = { ...a.llm, provider: data.providerId, model: data.model, address: data.address ?? a.llm?.address, plan: result.plan }
+            a.llm = withModel({ ...a.llm, provider: data.providerId, address: data.address ?? a.llm?.address, plan: result.plan, thinkLonger }, chosen)
             return a
         })
         // the key is saved right away, so what belongs to it is too
         sendMain(Main.SET_STORE_VALUE, { file: "SETTINGS", key: "ai", value: get(ai) })
         llmSession.refreshConfig()
+        // another key can have other models
+        modelLists.set({})
 
         if (closed) return
         if (result.plan === "zen") zen = true
@@ -162,17 +175,19 @@
                 <MaterialTextInput id="ai_key" label={showSaved ? "bible.ai_key_saved" : "ai.api_key"} value={key} type="password" pasteBtn pasteReplaces on:input={(e) => (key = e.detail)} on:change={(e) => changeKey(e.detail)} />
             {/if}
 
-            <div class="model">
-                {#if providerId === "custom" && !models.length}
+            {#if providerId === "custom" && !models.length}
+                <div class="model">
                     <MaterialTextInput id="ai_model" label="ai.model" value={model} on:input={(e) => (pickedModel = e.detail)} />
-                {:else}
-                    <MaterialDropdown label="ai.model" options={modelOptions} value={model} on:change={(e) => (pickedModel = e.detail)} />
-                {/if}
-
-                {#if loading}
-                    <span class="modelLoader"><Loader size={0.6} /></span>
-                {/if}
-            </div>
+                    {#if loading}
+                        <span class="modelLoader"><Loader size={0.6} /></span>
+                    {/if}
+                </div>
+            {:else}
+                <div>
+                    <div class="question modelLabel"><T id="ai.model" /></div>
+                    <ModelList {providerId} {models} chosen={current} {loading} {failed} thinkLonger={long} on:choose={(e) => !testing && !zen && (pickedModel = e.detail.id)} on:level={(e) => !testing && !zen && (pickedLong = e.detail)} on:retry={loadModels} />
+                </div>
+            {/if}
         {/key}
     </div>
 
@@ -254,12 +269,16 @@
         opacity: 0.6;
     }
 
+    .modelLabel {
+        margin-bottom: 5px;
+    }
+
     .model {
         position: relative;
     }
     .modelLoader {
         position: absolute;
-        right: 48px;
+        right: 12px;
         top: 13px;
         pointer-events: none;
     }

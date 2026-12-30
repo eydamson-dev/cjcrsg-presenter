@@ -1,4 +1,5 @@
-import type { AiFailReason, AIProviderId } from "../../../../types/ai/Ai"
+import type { AiFailReason, AIProviderId, ModelOption } from "../../../../types/ai/Ai"
+import type { LlmSettings } from "../../../../types/ai/AiSettings"
 
 export interface AiChoice {
     id: AIProviderId
@@ -74,9 +75,42 @@ export function failText(reason: AiFailReason, providerId: AIProviderId): string
     return `bible.ai_fail_${reason}`
 }
 
+/** the chosen model, from its list, or else with what was saved about it */
+export function chosenModel(llm: LlmSettings, models: ModelOption[] = []): ModelOption {
+    const id = llm.model || ""
+    const found = models.find((a) => a.id === id)
+    if (found) return found
+
+    const listed = llm.listed?.id === id ? llm.listed : undefined
+    return { id, name: listed?.name || modelName(llm.provider as AIProviderId, id), free: listed?.free, plan: llm.modelPlan, effort: llm.effort }
+}
+
+/** the settings with this model chosen, what belonged to the one before is gone */
+export function withModel(llm: LlmSettings, { id, name, free, plan, effort }: ModelOption): LlmSettings {
+    return { ...llm, model: id, modelPlan: plan, effort, listed: { id, name, ...(free && { free }) } }
+}
+
+/** one list of models is read for each of these */
+export function listKey({ provider, address, plan }: LlmSettings) {
+    return [provider, provider === "custom" ? address : "", provider === "opencode" ? plan || "go" : ""].join(" ")
+}
+
+// another model can answer these
+const MODEL_REASONS: AiFailReason[] = ["limit", "busy", "time", "model", "other"]
+// only a changed connection can help with these
+const CONNECTION_REASONS: AiFailReason[] = ["key", "plan", "model", "address", "internet"]
+
+/** What the chat says about a question that got no answer, and which buttons help. "$1" in the sentence is the model. */
+export function chatError({ error, model, free }: { error: AiFailReason; model?: string; free?: boolean }, providerId: AIProviderId): { text: string; pick: boolean; connect: boolean } {
+    if (model && MODEL_REASONS.includes(error)) return { text: `bible.chat_fail_${error === "limit" && free ? "free" : error}`, pick: true, connect: false }
+
+    const text = error === "key" ? "bible.chat_fail_key" : failText(error, providerId)
+    return { text, pick: false, connect: CONNECTION_REASONS.includes(error) }
+}
+
 /** what the connected AI and its model are called, null when none is connected */
-export function connectedAi(llm: { provider?: string; model?: string } | undefined): { title: string; model: string } | null {
+export function connectedAi(llm: LlmSettings | undefined): { title: string; model: string } | null {
     const choice = AI_CHOICES.find((a) => a.id === llm?.provider)
     if (!choice) return null
-    return { title: choice.title, model: modelName(choice.id, llm?.model || "") }
+    return { title: choice.title, model: chosenModel(llm || {}).name }
 }

@@ -32,9 +32,10 @@ export interface SttEngineOptions {
     spokenLanguages?: string[]
 }
 
-interface LlmSettings {
+export interface LlmSettings {
     provider?: string
     model?: string
+    listed?: { id: string; name: string; free?: boolean } // how the list calls the chosen model, only for that id
     address?: string // custom
     plan?: "go" | "zen" // opencode, of the key
     modelPlan?: "zen" // opencode, when the model needs another plan than the key has

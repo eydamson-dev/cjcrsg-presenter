@@ -173,6 +173,59 @@ describe("after an error", () => {
     })
 })
 
+describe("the model of a question", () => {
+    const pickle = { provider: "opencode", model: "big-pickle", listed: { id: "big-pickle", name: "Big Pickle", free: true } }
+
+    it("is kept with its error, and trying again asks the one that is chosen now", async () => {
+        mocks.stores.ai.set({ llm: pickle })
+        mocks.ask.mockRejectedValueOnce(new AskError("limit"))
+        await ask("the short man")
+        expect(messages()[0]).toMatchObject({ error: "limit", model: "Big Pickle", free: true })
+
+        mocks.stores.ai.set({ llm: { provider: "opencode", model: "kimi-k3" } })
+        mocks.ask.mockRejectedValueOnce(new AskError("busy"))
+        chat.retry()
+        await idle()
+        expect(messages()[0]).toMatchObject({ error: "busy", model: "Kimi K3" })
+        expect(messages()[0].free).toBeUndefined()
+    })
+
+    it("is the one that was asked, when another is chosen before the answer", async () => {
+        mocks.stores.ai.set({ llm: pickle })
+        let fail: () => void = () => {}
+        mocks.ask.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = () => reject(new AskError("busy")))))
+        chat.sendQuestion("the short man")
+        await vi.waitFor(() => expect(mocks.ask).toHaveBeenCalled())
+        mocks.stores.ai.set({ llm: { provider: "opencode", model: "kimi-k3" } })
+        fail()
+        await idle()
+        expect(messages()[0].model).toBe("Big Pickle")
+    })
+
+    it("is not in an old saved chat, which still opens", async () => {
+        mocks.saved = { "a.1": { id: "a.1", name: "", session: "s", modified: 1, messages: [{ id: "1", role: "user", text: "one", error: "busy", time: 1 }] } }
+        await chat.loadChats()
+        expect(messages()).toEqual([{ id: "1", role: "user", text: "one", error: "busy", time: 1 }])
+    })
+})
+
+describe("the list of models", () => {
+    const llm = { provider: "opencode", model: "kimi-k3", address: "http://old", plan: "go" as const }
+
+    it("is read once, and again when it could not be", async () => {
+        const list = [{ id: "kimi-k3", name: "Kimi K3" }]
+        mocks.loads.mockResolvedValueOnce([])
+        expect(await chat.readModels(llm)).toEqual([])
+        mocks.loads.mockResolvedValueOnce(list)
+        expect(await chat.readModels(llm)).toEqual(list)
+        expect(await chat.readModels(llm)).toEqual(list)
+        expect(mocks.loads.mock.calls).toEqual([
+            ["AI_LIST_MODELS", { providerId: "opencode", address: undefined, plan: "go" }],
+            ["AI_LIST_MODELS", { providerId: "opencode", address: undefined, plan: "go" }]
+        ])
+    })
+})
+
 describe("saving", () => {
     it("has the chats again after a restart, with the same session", async () => {
         await ask("the short man")

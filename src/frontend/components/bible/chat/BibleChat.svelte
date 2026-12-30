@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import type { AiFailReason, AIProviderId } from "../../../../types/ai/Ai"
+    import type { AIProviderId } from "../../../../types/ai/Ai"
     import { activePopup, ai, categories, contextActive, dictionary, projects, projectTemplates, shows } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
@@ -12,13 +12,12 @@
     import { bibleChats, type BibleChats, chatDraft, chatFieldWanted, getChatName, isChatOpen, openChatId, retry, sendQuestion, waitingChats } from "./bibleChats"
     import ChatAnswer from "./ChatAnswer.svelte"
     import ChatList from "./ChatList.svelte"
-    import { connectedAi, failText } from "./connectAi"
+    import { chatError, connectedAi } from "./connectAi"
+    import ModelButton from "./ModelButton.svelte"
     import NotesField from "./NotesField.svelte"
     import { getSongTitles } from "./serviceSongs"
 
     const EXAMPLES = ["bible.example_story", "bible.example_situation", "bible.example_person"]
-    // trying again does not help before the connection is changed
-    const CONNECTION_REASONS: AiFailReason[] = ["key", "plan", "model", "address"]
 
     // the names of the services and the language are read from their stores
     const getName = (id: string, chats: BibleChats, ..._updaters: any[]) => getChatName(id, chats)
@@ -29,11 +28,15 @@
 
     let isListOpen = false
 
-    function getErrorText(reason: AiFailReason) {
-        return reason === "key" ? "bible.chat_fail_key" : failText(reason, $ai.llm?.provider as AIProviderId)
-    }
-
+    $: providerId = $ai.llm?.provider as AIProviderId
     const connect = () => activePopup.set("connect_ai")
+
+    // THE MODELS
+
+    let isModelListOpen = false
+    // the list can not be higher than this
+    let messagesHeight = 0
+    $: if ($activePopup || isListOpen) isModelListOpen = false
 
     // FIELD
 
@@ -154,7 +157,7 @@
     {#if isListOpen}
         <ChatList on:choose={closeList} />
     {:else}
-        <div class="messages" bind:this={messagesElem}>
+        <div class="messages" bind:this={messagesElem} bind:clientHeight={messagesHeight}>
             <div class="list">
                 {#each messages as message, i (message.id)}
                     {#if message.role === "assistant"}
@@ -169,14 +172,22 @@
                         {/if}
 
                         {#if message.error}
+                            {@const failure = chatError({ ...message, error: message.error }, providerId)}
                             <div class="failed">
-                                <p class="sentence"><T id={getErrorText(message.error)} /></p>
+                                <p class="sentence">
+                                    {#each translateText(failure.text, $dictionary).split("$1") as part, j}{#if j}<b>{message.model}</b>{/if}{part}{/each}
+                                </p>
                                 {#if isConnected && i === messages.length - 1}
                                     <div class="buttons">
-                                        <MaterialButton variant="outlined" icon="refresh" style="padding: 6px 14px;" on:click={retry}>
+                                        <MaterialButton variant="outlined" style="padding: 6px 14px;" on:click={retry}>
                                             <T id="bible.try_again" />
                                         </MaterialButton>
-                                        {#if CONNECTION_REASONS.includes(message.error)}
+                                        {#if failure.pick}
+                                            <MaterialButton variant="outlined" style="padding: 6px 14px;" on:click={() => (isModelListOpen = true)}>
+                                                <T id="bible.pick_model" />
+                                            </MaterialButton>
+                                        {/if}
+                                        {#if failure.connect}
                                             <MaterialButton variant="outlined" icon="ai" style="padding: 6px 14px;" on:click={connect}>
                                                 <T id="popup.connect_ai" />
                                             </MaterialButton>
@@ -206,6 +217,10 @@
 
         <div class="bottom">
             {#if isConnected && notes !== null}
+                <!-- "Pick another model" of an error also works while the notes are open -->
+                <div class="anchor">
+                    <ModelButton bind:isOpen={isModelListOpen} maxHeight={messagesHeight - 8} hideButton />
+                </div>
                 <NotesField bind:text={notes} {isWaiting} on:find={findVerses} on:cancel={closeNotes} />
             {:else if isConnected}
                 <div class="chips">
@@ -215,6 +230,7 @@
                     <MaterialButton variant="outlined" icon="paste" style="border-radius: 20px;padding: 4px 12px;font-size: 0.85em;font-weight: normal;" on:click={pasteNotes}>
                         <T id="bible.paste_notes" />
                     </MaterialButton>
+                    <ModelButton bind:isOpen={isModelListOpen} maxHeight={messagesHeight - 8} />
                 </div>
 
                 <div class="field">
@@ -322,6 +338,7 @@
         font-size: 0.95em;
         line-height: 1.45;
         white-space: normal;
+        overflow-wrap: anywhere;
     }
     .buttons {
         display: flex;
@@ -365,6 +382,11 @@
     .bottom {
         flex-shrink: 0;
         padding: 4px 14px 12px;
+    }
+    /* the list of models opens above these */
+    .chips,
+    .anchor {
+        position: relative;
     }
     .chips {
         display: flex;
