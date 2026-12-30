@@ -1,13 +1,16 @@
 <script lang="ts">
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeShow, copyPasteEdit, drawer, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
+    import { activeDrawerTab, activeEdit, activeShow, copyPasteEdit, dictionary, drawer, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { clone } from "../helpers/array"
     import { history } from "../helpers/history"
     import { getLayoutRef, isSlideLocked } from "../helpers/show"
+    import { translateText } from "../../utils/language"
+    import BackgroundTools from "../present/BackgroundTools.svelte"
+    import { getSelectedSlideIndexes } from "../present/backgroundTarget"
     import { _show } from "../helpers/shows"
     import { getStyles } from "../helpers/style"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -16,7 +19,9 @@
     import { showAsButtons } from "../present/editButtons"
     import { getOpenTool, keepOpened } from "../present/foldedTools"
     import SlideTools from "../present/SlideTools.svelte"
+    import { canChangeShow } from "../present/setBackground"
     import { isTextItem } from "../present/textStyles"
+    import { tickedSlides } from "../present/tickedSlides"
     import ToolTabs from "../present/ToolTabs.svelte"
     import Center from "../system/Center.svelte"
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
@@ -40,6 +45,7 @@
         slide: { name: "tools.slide", icon: "options", overflow: true },
         filters: { name: "edit.filters", icon: "filter", overflow: true }
     }
+    if (embedded) tabs.background = { name: "preview.background", icon: "image" }
     let active: string = Object.keys(tabs)[0]
 
     $: mediaOpen = embedded && $activeDrawerTab === "media" && $drawer.height > 40
@@ -401,6 +407,13 @@
 
     $: currentShow = $showsCache[$activeShow?.id || ""]
     $: isLocked = activeId ? false : currentShow?.locked || isSlideLocked($activeShow?.id || "", ref[activeSlide]?.id || "", currentShow) || profile.global === "read" || profile[currentShow?.category || ""] === "read"
+
+    // BACKGROUND, only inside of the Present page
+
+    $: isScripture = currentShow?.reference?.type === "scripture"
+    // the ticked slides and the open one. Scripture always gets the same on all of it
+    let backgroundIndexes: number[] | "all" = []
+    $: if (openTool === "background") backgroundIndexes = isScripture ? "all" : [$tickedSlides, $activeEdit, $showsCache] && getSelectedSlideIndexes($activeShow?.id || "")
     // $: isDefault = $activeEdit.type === "overlay" ? $overlays[activeId || ""]?.isDefault : $activeEdit.type === "template" ? $templates[activeId || ""]?.isDefault : false
     $: overflowHidden = !!(isShow || $activeEdit.type === "template" || $activeEdit.type === "overlay")
 
@@ -477,6 +490,21 @@
             <div class="content">
                 <SlideFilters />
             </div>
+        {:else if openTool === "background"}
+            <!-- it scrolls, so the slide above the other slides stays in view -->
+            <div class="content backgroundContent" style="max-height: max(90px, calc(100vh - {$drawer.height + 440}px));">
+                <BackgroundTools showId={$activeShow?.id || ""} indexes={backgroundIndexes} openIndex={activeSlide} {isScripture} disabled={isLocked || !currentShow || !canChangeShow(currentShow)}>
+                    <p class="for">
+                        {#if isScripture}
+                            <T id="present.for_scripture" />
+                        {:else if backgroundIndexes.length > 1}
+                            {translateText("present.for_slides", $dictionary).replace("$1", backgroundIndexes.length.toString())}
+                        {:else}
+                            <T id="present.for_slide" />
+                        {/if}
+                    </p>
+                </BackgroundTools>
+            </div>
         {:else if openTool === "slide"}
             <div class="content">
                 {#if embedded}
@@ -491,7 +519,7 @@
             </div>
         {/if}
 
-        {#if openTool && (item || openTool === "slide" || openTool === "filters")}
+        {#if openTool && openTool !== "background" && (item || openTool === "slide" || openTool === "filters")}
             <FloatingInputs>
                 {#if copiedStyleDifferent}
                     <MaterialButton icon="paste" title="actions.paste" on:click={() => pasteStyle()}>
@@ -591,6 +619,27 @@
     }
     .embedded > .content:nth-child(2) {
         padding-top: 9px;
+    }
+    .embedded > .content.content.backgroundContent {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden auto;
+    }
+    /* the controls in it are faded on their own */
+    .embedded.isLocked > .content.content.backgroundContent {
+        opacity: 1;
+    }
+    .for {
+        flex-shrink: 0;
+        padding: 9px 14px 0;
+        white-space: normal;
+        font-size: 0.85em;
+    }
+    /* the slide in the editor is the large picture here, so it keeps some height */
+    :global(.tools:has(.backgroundContent) ~ .editor) {
+        min-height: 132px !important;
     }
     .embedded.isLocked .content,
     .embedded.isLocked > :global(.row) {

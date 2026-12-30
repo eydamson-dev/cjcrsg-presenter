@@ -17,6 +17,8 @@
     import { getLinesPerSlide, hasMultipleTextboxes } from "../show/lyrics/lyricsText"
     import { createLyrics, hasTemporaryName } from "../show/lyrics/newLyrics"
     import { translateText } from "../../utils/language"
+    import BackgroundPicture from "./BackgroundPicture.svelte"
+    import BackgroundTools from "./BackgroundTools.svelte"
     import ItemHeader from "./ItemHeader.svelte"
     import LyricsPage from "./LyricsPage.svelte"
     import { beforeSongBackground } from "./backgroundTarget"
@@ -26,6 +28,7 @@
     import SongTools from "./SongTools.svelte"
     import { readSong, writePage, type SongPage } from "./songPage"
     import TextControls from "./TextControls.svelte"
+    import ToolTabs from "./ToolTabs.svelte"
     import { readTextStyles, type TextChange } from "./textStyles"
 
     /** a new editor is created for each song */
@@ -181,6 +184,23 @@
         if (key === backgroundKey) background = newBackground
     }
 
+    // TABS
+
+    let tab = "words"
+    // a song without words has no slide to put a background on
+    $: if (isEmpty) tab = "words"
+    $: tabs = { words: { name: "info.words", icon: "text" }, background: { name: "preview.background", icon: "image", disabled: isEmpty } }
+
+    function openTab(id: string) {
+        if (id === tab) return
+        // the words are stored before the background can change, and the page is made again from them
+        if (blurTimeout) clearTimeout(blurTimeout)
+        save()
+        isTyping = false
+        if (id === "words") loadPage()
+        tab = id
+    }
+
     // OTHER VIEWS
 
     let orderOpened = false
@@ -202,67 +222,123 @@
 
 <ItemHeader {showId} isSong disabled={isLocked} {save} />
 
-<!-- "editTools" keeps the text selected -->
-<div class="tools editTools">
-    <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />
-
-    {#if styleItem && !isEmpty}
-        <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
-    {/if}
-
-    {#if overriddenBy && !isEmpty}
-        <p class="note"><T id={overriddenBy} /></p>
-    {/if}
+<div class="tabs">
+    <ToolTabs {tabs} active={tab} on:press={(e) => openTab(e.detail)} />
 </div>
 
-<div class="content">
-    <div class="hint">
+{#if tab === "background"}
+    <div class="background">
+        <!-- above the tools, so it says why they are off also without a picture -->
         {#if isLocked}
-            <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
-            {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
-        {:else if orderOpened}
-            <span><T id="present.order_tip" /></span>
-            <button type="button" on:click={() => (orderOpened = false)}>‹ <T id="present.edit_words" /></button>
-        {:else if isEmpty}
-            <span><T id="present.new_song_tip" /></span>
-            <div class="links">
-                <!-- typed words are never replaced -->
-                {#if !pageText.trim()}<button type="button" on:click={searchLyrics}><T id="create_show.find_lyrics" /></button>{/if}
-                <button type="button" on:click={() => (showOptions = !showOptions)}><T id="create_show.more_options" /></button>
+            <div class="hint line">
+                <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
+                {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
             </div>
-        {:else}
-            <span><T id="present.type_freely" /></span>
-            <div class="links">
-                <button type="button" data-title={translateText("actions.find_replace [Ctrl+F]")} on:click={find}><T id="present.find" /></button>
-                <button type="button" data-title={translateText("present.clean_up_tip")} on:click={cleanUp}><T id="present.clean_up" /></button>
-                <button
-                    type="button"
-                    on:click={() => {
-                        save()
-                        orderOpened = true
-                    }}><T id="present.change_order" /></button
-                >
+        {/if}
+
+        <BackgroundTools {showId} disabled={isLocked} let:index>
+            <div class="hint line">
+                <span><T id="present.for_song" /></span>
             </div>
+
+            <div class="big">
+                <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isLocked} file>
+                    <BackgroundPicture {showId} {index} />
+                </DropArea>
+            </div>
+        </BackgroundTools>
+    </div>
+{:else}
+    <!-- "editTools" keeps the text selected -->
+    <div class="tools editTools">
+        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)} />
+
+        {#if styleItem && !isEmpty}
+            <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
+        {/if}
+
+        {#if overriddenBy && !isEmpty}
+            <p class="note"><T id={overriddenBy} /></p>
         {/if}
     </div>
 
-    {#if isEmpty && showOptions}
-        <div class="options">
-            <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
-            <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
+    <div class="content">
+        <div class="hint">
+            {#if isLocked}
+                <span><T id={isReadOnly ? "profile.locked" : "show.locked"} /></span>
+                {#if !isReadOnly}<button type="button" on:click={() => unlockSong(showId)}><T id="preview.unlock" /></button>{/if}
+            {:else if orderOpened}
+                <span><T id="present.order_tip" /></span>
+                <button type="button" on:click={() => (orderOpened = false)}>‹ <T id="present.edit_words" /></button>
+            {:else if isEmpty}
+                <span><T id="present.new_song_tip" /></span>
+                <div class="links">
+                    <!-- typed words are never replaced -->
+                    {#if !pageText.trim()}<button type="button" on:click={searchLyrics}><T id="create_show.find_lyrics" /></button>{/if}
+                    <button type="button" on:click={() => (showOptions = !showOptions)}><T id="create_show.more_options" /></button>
+                </div>
+            {:else}
+                <span><T id="present.type_freely" /></span>
+                <div class="links">
+                    <button type="button" data-title={translateText("actions.find_replace [Ctrl+F]")} on:click={find}><T id="present.find" /></button>
+                    <button type="button" data-title={translateText("present.clean_up_tip")} on:click={cleanUp}><T id="present.clean_up" /></button>
+                    <button
+                        type="button"
+                        on:click={() => {
+                            save()
+                            orderOpened = true
+                        }}><T id="present.change_order" /></button
+                    >
+                </div>
+            {/if}
         </div>
-    {/if}
 
-    <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isEmpty || isLocked} file>
-        {#if orderOpened && currentShow}
-            <SongOrder {showId} show={currentShow} disabled={isLocked} />
-        {:else if original}
-            <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
+        {#if isEmpty && showOptions}
+            <div class="options">
+                <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
+                <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
+            </div>
         {/if}
-    </DropArea>
-</div>
+
+        <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isEmpty || isLocked} file>
+            {#if orderOpened && currentShow}
+                <SongOrder {showId} show={currentShow} disabled={isLocked} />
+            {:else if original}
+                <LyricsPage bind:value={pageText} original={original.song} placeholder={getPlaceholder()} disabled={isLocked} autofocus={isEmpty} on:edit={typed} on:pasted={pasted} on:save={save} on:find={find} on:focus={() => (isTyping = true)} on:blur={stoppedTyping} />
+            {/if}
+        </DropArea>
+    </div>
+{/if}
 
 <style>
+    .tabs {
+        background-color: var(--primary);
+    }
+
+    /* it scrolls when the window is too low for all of it */
+    .background {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden auto;
+    }
+    .background .line {
+        flex-shrink: 0;
+        margin: 0;
+        padding: 9px 14px 7px;
+    }
+    .big {
+        position: relative;
+        flex: 1 0 120px;
+        margin: 0 14px;
+    }
+    .big :global(.droparea),
+    .big :global(.droparea > .ParentBlock) {
+        display: block;
+        height: 100%;
+    }
+
     .tools {
         position: relative;
         z-index: 10;

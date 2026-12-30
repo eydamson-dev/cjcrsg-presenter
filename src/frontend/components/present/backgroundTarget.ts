@@ -62,13 +62,17 @@ export function beforeSongBackground(showId: string, store: () => void) {
     }
 }
 
+export function storeTypedWords(showId: string) {
+    songStores.get(showId)?.()
+}
+
 /** Uses the source on the target. A song always gets it on all of its slides. */
 export async function applyBackground(source: BackgroundSource | null, scope: SlideScope = "ticked", target: BackgroundTarget = get(backgroundTarget)) {
     if (!source || !target) return
 
     let changed = false
     if (target.type === "song") {
-        songStores.get(target.showId)?.()
+        storeTypedWords(target.showId)
         changed = setBackground(target.showId, "all", source)
     } else if (target.type === "presentation") changed = setBackground(target.showId, getIndexes(target.showId, scope), source)
     else {

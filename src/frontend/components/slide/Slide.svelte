@@ -50,6 +50,8 @@
     export let centerPreview = false
     /** no live pictures of inputs, only their name */
     export let stillBackground = false
+    /** the file itself and not its small picture, for a large view */
+    export let fullImage = false
     /** the marks are only pictures, a click on one goes to the slide under it */
     export let still = false
 
@@ -351,7 +353,7 @@
                                         </div>
                                     {/if}
                                 {:else}
-                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={shownMediaStyle} bind:duration getDuration />
+                                    <MediaLoader name={translateText("error.load")} ghost={!background} path={mediaPath} {thumbnailPath} cameraGroup={bg.cameraGroup || ""} type={bg.type !== "player" ? bg.type : null} mediaStyle={shownMediaStyle} bind:duration getDuration loadFullImage={fullImage} />
                                     <!-- loadFullImage={!!(bg.path || bg.id)} -->
                                 {/if}
                             </div>

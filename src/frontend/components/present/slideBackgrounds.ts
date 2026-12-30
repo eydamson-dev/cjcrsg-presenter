@@ -154,7 +154,7 @@ export function changeBackgroundStyle(show: ShowParts, layoutId: string, indexes
     return changed
 }
 
-function isVideoFile({ type, path }: Media) {
+export function isVideoFile({ type, path }: Media) {
     return type ? type === "video" : videoExtensions.includes(path?.split(".").pop()?.toLowerCase() || "")
 }
 
