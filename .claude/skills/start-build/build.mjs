@@ -56,9 +56,10 @@ function useNewestScript() {
     if (value("--repo")) return
     const { branch } = readPlan()
     const place = ".claude/skills/start-build"
-    const getCopy = (repo) => ({ repo, changed: Number(git(repo, "log", "-1", "--format=%ct", "--", place)) })
+    const getCopy = (repo) => ({ repo, tree: git(repo, "rev-parse", `HEAD:${place}`), changed: Number(git(repo, "log", "-1", "--format=%ct", "--", place)) })
     const others = [mainRepo, branch && findWorktree(git(mainRepo, "worktree", "list", "--porcelain"), branch)].filter((repo) => repo && existsSync(join(repo, place, "build.mjs")))
-    const newest = newestCopy(getCopy(git(HERE, "rev-parse", "--show-toplevel")), others.map(getCopy))
+    const own = getCopy(git(HERE, "rev-parse", "--show-toplevel"))
+    const newest = newestCopy(own, others.map(getCopy).filter((copy) => copy.tree !== own.tree)) // the same text: stay on this branch
     const script = join(newest.repo, place, "build.mjs")
     if (script === join(HERE, "build.mjs")) return
     say(`Using the newer script in ${newest.repo}`)
