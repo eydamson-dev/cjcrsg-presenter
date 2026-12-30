@@ -273,7 +273,10 @@ test("Launch electron app", async () => {
         await expect(card).toHaveClass(/isSelected/, { timeout: 5 * timeoutMs })
         await card.locator(".add button").click({ timeout: timeoutMs })
         await expect(window.locator("#projectArea").getByText(/^Luke 19/)).toHaveCount(1, { timeout: 5 * timeoutMs })
-        await expect(liveVerse).toContainText("For God so loved the world", { timeout: timeoutMs })
+        // the list on the right is at Luke now, so the screen is checked by its picture
+        const screenPicture = window.locator("#previewArea")
+        await expect(screenPicture).toContainText("For God so loved the world", { timeout: timeoutMs })
+        await expect(screenPicture).not.toContainText("Zacchaeus", { timeout: timeoutMs })
         await biblePage.getByRole("button", { name: "Ask AI", exact: true }).click({ timeout: timeoutMs })
         await expect(chat).toHaveCount(0, { timeout: timeoutMs })
 
