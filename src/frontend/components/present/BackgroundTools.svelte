@@ -128,9 +128,9 @@
         { value: "original", text: translateText("present.original_size", $dictionary) }
     ]
     const HORIZONTAL = [
-        { value: 0, icon: "alignLeft", title: "edit._title_left" },
-        { value: 50, icon: "alignCenter", title: "edit._title_center" },
-        { value: 100, icon: "alignRight", title: "edit._title_right" }
+        { value: 0, icon: "placeLeft", title: "edit._title_left" },
+        { value: 50, icon: "placeCenter", title: "edit._title_center" },
+        { value: 100, icon: "placeRight", title: "edit._title_right" }
     ]
     const VERTICAL = [
         { value: 0, icon: "alignTop", title: "edit._title_top" },
