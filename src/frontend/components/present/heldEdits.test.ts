@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const player = vi.hoisted(() => ({ updateProperties: vi.fn(), changePlaying: vi.fn(), getPlaying: vi.fn() }))
+const player = vi.hoisted(() => ({ updateProperties: vi.fn(), changePlaying: vi.fn(), getPlaying: vi.fn(), setMuted: vi.fn() }))
 const refreshOut = vi.hoisted(() => vi.fn())
 const verses = vi.hoisted(() => ({ live: null as any, showScreen: vi.fn() }))
 vi.mock("../../stores", () => ({ ...Object.fromEntries(["media", "outLocked", "outputs", "overlays", "scriptureSettings", "showsCache", "styles", "templates", "timers"].map((id) => [id, writable({})])), activeTimers: writable([]), transitionData: writable({ text: {}, media: {} }) }))
@@ -23,7 +23,7 @@ vi.mock("../media/video/videoPlayer", () => ({ VideoPlayer: player }))
 vi.mock("../output/clear", () => ({ clearBackground: vi.fn() }))
 
 import * as stores from "../../stores"
-import { changeHeldTimer, editMedia, editScriptureChoice, editTemplates, editTimer, heldMedia, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
+import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
 import { editedOutputs, startLiveState, updateScreen } from "./liveState"
 
 const { activeTimers, media, outLocked, outputs, overlays, scriptureSettings, showsCache, styles, templates, timers } = stores as any
@@ -40,6 +40,7 @@ beforeEach(async () => {
     outputs.set({})
     heldMedia.set({})
     heldTimers.set({})
+    heldPlaying.set({})
     heldTemplates.set({})
     heldScripture.set(null)
     verses.live = null
@@ -122,6 +123,38 @@ describe("a file that is edited", () => {
         expect(get(shownMedia)[FILE].filter).toBe("old")
         releaseShownAgain("background", { path: FILE }, ["main"])
         expect(get(shownMedia)[FILE].filter).toBe("new")
+    })
+})
+
+describe("Repeat and Sound of a video in the service", () => {
+    it("wait for Update screen, which changes the playing video", async () => {
+        showFile({ muted: true, loop: false })
+        player.getPlaying.mockReturnValue({ speed: 1 })
+        await tick()
+        editPlaying(FILE, { muted: false })
+        editPlaying(FILE, { loop: true })
+        await tick()
+        expect(get(editedOutputs)).toEqual(["main"])
+        expect(player.setMuted).not.toHaveBeenCalled()
+
+        updateScreen()
+        await tick()
+        expect((get(outputs) as any).main.out.background).toMatchObject({ muted: false, loop: true })
+        expect(player.setMuted).toHaveBeenCalledWith(FILE, "main", false)
+        expect(player.changePlaying).toHaveBeenCalledWith(FILE, "main", true, 1)
+        expect(get(editedOutputs)).toEqual([])
+    })
+    it("do not wait when changed back, off the screen, or behind a song", () => {
+        showFile({ muted: true })
+        editPlaying(FILE, { muted: false })
+        editPlaying(FILE, { muted: true })
+        expect(get(heldPlaying)).toEqual({})
+
+        showFile({ showId: "talk" })
+        editPlaying(FILE, { muted: false })
+        outputs.set({})
+        editPlaying(FILE, { loop: true })
+        expect(get(heldPlaying)).toEqual({})
     })
 })
 

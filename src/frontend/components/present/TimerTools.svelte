@@ -19,7 +19,7 @@
     import { changeSlideItems } from "./itemActions"
     import SegmentedButtons from "./SegmentedButtons.svelte"
     import TimerList from "./TimerList.svelte"
-    import { changeKind, formatTime, getKind, getLook, getStart, parseTime, QUICK_MINUTES, readShadow, setLook, setSeconds, WARN_TIMES, writeShadow, type Look, type Shadow } from "./timerTools"
+    import { changeKind, formatTime, getKind, getLook, getStart, QUICK_MINUTES, readShadow, setLook, setSeconds, typedTime, WARN_TIMES, writeShadow, type Look, type Shadow } from "./timerTools"
     import { startTry, stopTry, timerTry } from "./timerTry"
     import ToolColor from "./ToolColor.svelte"
     import ToolRow from "./ToolRow.svelte"
@@ -123,17 +123,24 @@
 
     $: seconds = timer ? getStart(timer) : 0
     const setMinutes = (value: number) => change((old) => setSeconds(old, value))
+    // not through "change", as another item can be selected by now
+    const typing = typedTime((ids, value) => ids.forEach((timerId) => $timers[timerId] && editTimer(timerId, (old) => setSeconds(old, value))))
+    const getIds = () => [...new Set(items.map(getId))]
+    $: typing.select([...new Set(items.map(getId))])
+    onDestroy(typing.done)
     function typed(e: Event) {
         const field = e.currentTarget as HTMLInputElement
-        const value = parseTime(field.value)
-        if (value !== null && value !== seconds) setMinutes(value)
+        const value = typing.done()
         field.value = formatTime(value ?? seconds)
     }
     function fieldKeydown(e: KeyboardEvent) {
         // don't clear or change what is on screen
         e.stopPropagation()
         const field = e.currentTarget as HTMLInputElement
-        if (e.key === "Escape") field.value = formatTime(seconds)
+        if (e.key === "Escape") {
+            typing.cancel()
+            field.value = formatTime(seconds)
+        }
         if (e.key === "Enter" || e.key === "Escape") field.blur()
     }
 
@@ -282,7 +289,7 @@
                     {#if kind === "minutes"}
                         <div class="stepper">
                             <button type="button" aria-label="{translateText('timer.minutes', $dictionary)} -" {disabled} on:click={() => setMinutes(seconds - 60)}>−</button>
-                            <input value={formatTime(seconds)} aria-label={translateText("timer.minutes", $dictionary)} {disabled} on:focus={(e) => e.currentTarget.select()} on:keydown={fieldKeydown} on:blur={typed} />
+                            <input value={formatTime(seconds)} aria-label={translateText("timer.minutes", $dictionary)} {disabled} on:focus={(e) => e.currentTarget.select()} on:input={(e) => typing.type(getIds(), seconds, e.currentTarget.value)} on:keydown={fieldKeydown} on:blur={typed} />
                             <button type="button" aria-label="{translateText('timer.minutes', $dictionary)} +" {disabled} on:click={() => setMinutes(seconds + 60)}>+</button>
                         </div>
                         <SegmentedButtons label="timer.minutes" options={QUICK_MINUTES.map((value) => ({ value }))} active={[seconds / 60]} {disabled} on:select={(e) => setMinutes(Number(e.detail) * 60)} />

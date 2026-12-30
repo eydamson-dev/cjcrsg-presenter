@@ -13,8 +13,8 @@
     import { changeCommon, type CommonChange } from "./commonTools"
     import CommonTools from "./CommonTools.svelte"
     import { FULL_BOX, joinFileBox, splitFileBox } from "./fileBox"
-    import { changeKeys, getFileValues, getPlayingChange, getSoftLoop, hasOwnPlayingRow, PITCHES, previewVideo, resetPlayingRow, SMOOTH_REPEATS, WITH_SONG, type FileChange } from "./fileTools"
-    import { editMedia } from "./heldEdits"
+    import { changeKeys, getFileValues, getPlayingChange, getScreenPlaying, getSoftLoop, hasOwnPlayingRow, PITCHES, previewVideo, resetPlayingRow, SMOOTH_REPEATS, WITH_SONG, type FileChange } from "./fileTools"
+    import { editMedia, editPlaying } from "./heldEdits"
     import PictureTools from "./PictureTools.svelte"
     import { litValue } from "./playingTools"
     import PlayingTools from "./PlayingTools.svelte"
@@ -76,6 +76,10 @@
     function change({ file: fileChanges, item }: FileChange) {
         if (Object.keys(fileChanges).length) changeFile(fileChanges)
         if (!Object.keys(item).length) return
+
+        const next = { ...(serviceItem || show) }
+        changeKeys(next, item)
+        editPlaying(path, getScreenPlaying(next, getMediaLayerType(path, $media[path] || {}), item))
 
         if (serviceItem) {
             const store = $editingProjectTemplate ? projectTemplates : projects

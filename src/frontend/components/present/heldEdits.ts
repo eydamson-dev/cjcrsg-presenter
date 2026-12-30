@@ -10,6 +10,7 @@ import { _show } from "../helpers/shows"
 import { getTemplateOutBackground, getUsedScriptureTemplates, SCRIPTURE_STYLE_KEYS } from "../helpers/templateBackground"
 import { VideoPlayer } from "../media/video/videoPlayer"
 import { getStyledSpeed } from "./backgroundStyle"
+import type { ServiceSettings } from "./fileTools"
 import { getShownItems } from "./liveState"
 
 // A file and a timer are shared: everything that shows them reads the same settings. So when one is edited while it is on the
@@ -26,6 +27,8 @@ export const heldTimers: Writable<List<Timer>> = writable({})
 export const heldTemplates: Writable<List<Template>> = writable({})
 /** The template that was chosen for scripture, null when nothing waits. */
 export const heldScripture: Writable<string | null> = writable(null)
+/** Repeat and sound belong to the item in the service, and the screen has its own copy. These are the new ones, by file. */
+export const heldPlaying: Writable<List<ServiceSettings>> = writable({})
 
 const layOver = <T>([all, held]: [List<T>, List<T>]) => (Object.keys(held).length ? { ...all, ...held } : all)
 /** What the outputs show. */
@@ -67,6 +70,32 @@ export function editScriptureChoice(templateId: string) {
 
     scriptureSettings.update((a) => ({ ...a, template: templateId }))
     if (get(heldScripture) === templateId) heldScripture.set(null)
+}
+
+/** For Repeat and Sound of the item in the service: only the ones that were changed, with what they are now. */
+export function editPlaying(path: string, settings: ServiceSettings) {
+    const shown = getItemBackgrounds(path).map(([, background]) => ({
+        loop: background.loop === true,
+        muted: background.muted !== false
+    }))
+    const waiting: ServiceSettings = { ...get(heldPlaying)[path], ...settings }
+    ;(Object.keys(waiting) as (keyof ServiceSettings)[]).forEach((key) => {
+        if (shown.every((screen) => screen[key] === waiting[key])) delete waiting[key]
+    })
+
+    if (Object.keys(waiting).length) heldPlaying.update((a) => ({ ...a, [path]: waiting }))
+    else take(heldPlaying, [path])
+}
+
+/** When the file is taken over by a song, which has its own repeat and sound. */
+export const forgetPlaying = (path: string) => void take(heldPlaying, [path])
+
+/** The outputs that show this file from the service, and not as the background of a song. */
+function getItemBackgrounds(path: string) {
+    return Object.entries(get(outputs)).flatMap(([id, { out }]) => {
+        const background = out?.background
+        return background && (background.path || background.id) === path && !background.showId ? [[id, background] as const] : []
+    })
 }
 
 const edit = <T extends object>(store: Writable<List<T>>, held: Writable<List<T>>, id: string, change: Change<T>): T => editAll(store, held, [id], change)[id]
@@ -116,12 +145,31 @@ function getChangedKeys(old: object, value: object) {
 export function releaseHeld(ids?: string[]) {
     const files = take(heldMedia, ids)
     const oldTimers = take(heldTimers, ids)
+    const playing = take(heldPlaying, ids)
     // the outputs read these when they are drawn again
     take(heldTemplates, ids)
     if (get(heldScripture) !== null && (!ids || ids.includes(SCRIPTURE_CHOICE))) heldScripture.set(null)
 
     files.forEach(([path, old]) => updateShownFile(path, old))
     oldTimers.forEach(([id, old]) => updateRunningTimer(id, old))
+    playing.forEach(([path, settings]) => updatePlaying(path, settings))
+}
+
+function updatePlaying(path: string, settings: ServiceSettings) {
+    getItemBackgrounds(path).forEach(([outputId]) => {
+        outputs.update((a) => {
+            a[outputId].out!.background = {
+                ...a[outputId].out!.background!,
+                ...settings
+            }
+            return a
+        })
+
+        const playing = VideoPlayer.getPlaying(path, [outputId])
+        if (!playing) return
+        if (settings.loop !== undefined) VideoPlayer.changePlaying(path, outputId, settings.loop, playing.speed)
+        if (settings.muted !== undefined) VideoPlayer.setMuted(path, outputId, settings.muted)
+    })
 }
 
 function take<T>(held: Writable<List<T>>, ids?: string[]) {
@@ -172,15 +220,26 @@ function updateRunningTimer(id: string, old: Timer) {
     const keys = getChangedKeys(old, timer).filter((key) => key !== "type" && !TIMER_TIMES.includes(key))
     if (!keys.length) return
 
-    activeTimers.update((a) => a.map((running) => (running.id === id ? { ...running, ...Object.fromEntries(keys.map((key) => [key, timer[key]])) } : running)))
+    activeTimers.update((a) =>
+        a.map((running) =>
+            running.id === id
+                ? {
+                      ...running,
+                      ...Object.fromEntries(keys.map((key) => [key, timer[key]]))
+                  }
+                : running
+        )
+    )
 }
 
 /** Something that is put on the screen, also when it's there already, is shown the way it is now. */
 export function releaseShownAgain(type: string, data: any, outputIds: string[]) {
     if (!data || !getHeldIds().length) return
 
-    if (type === "background") releaseHeld([data.path || data.id])
-    else if (type === "slide") releaseHeld([...getItemIds(getSlideItems(data)), ...(isScripture(data) ? getHeldIds().filter(isHeldTemplate) : [])])
+    if (type === "background") {
+        if (data.showId) forgetPlaying(data.path || data.id)
+        releaseHeld([data.path || data.id])
+    } else if (type === "slide") releaseHeld([...getItemIds(getSlideItems(data)), ...(isScripture(data) ? getHeldIds().filter(isHeldTemplate) : [])])
     else if (type === "overlays") {
         // the others are only kept, or taken off
         const current = outputIds.flatMap((id) => get(outputs)[id]?.out?.overlays || [])
@@ -203,7 +262,7 @@ export function forgetHidden() {
 
 // ON THE SCREEN
 
-const getHeldIds = () => [...Object.keys(get(heldMedia)), ...Object.keys(get(heldTimers)), ...Object.keys(get(heldTemplates)), ...(get(heldScripture) === null ? [] : [SCRIPTURE_CHOICE])]
+const getHeldIds = () => [...Object.keys(get(heldMedia)), ...Object.keys(get(heldTimers)), ...Object.keys(get(heldPlaying)), ...Object.keys(get(heldTemplates)), ...(get(heldScripture) === null ? [] : [SCRIPTURE_CHOICE])]
 /** A template for scripture, or which one is chosen. */
 export const isHeldTemplate = (id: string) => id === SCRIPTURE_CHOICE || id in get(heldTemplates)
 const getHiddenIds = () => getHeldIds().filter((id) => !isOnScreen(id))

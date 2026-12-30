@@ -24,7 +24,7 @@ import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
 import { isSameStyle } from "../present/backgroundStyle"
-import { releaseHeld } from "../present/heldEdits"
+import { forgetPlaying, releaseHeld } from "../present/heldEdits"
 import { isLeftOverBackground } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import {
@@ -439,7 +439,10 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
 
                 setOutput("background", bgData, false, outputId)
             } else if (bg && m && outputBg) {
-                if (!backgroundOnly) releaseHeld([m.path])
+                if (!backgroundOnly) {
+                    forgetPlaying(m.path)
+                    releaseHeld([m.path])
+                }
 
                 // the same picture or video plays on, but it belongs to this show now, and might look different here
                 const loop = bg.loop !== false

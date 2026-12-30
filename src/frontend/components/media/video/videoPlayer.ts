@@ -767,7 +767,11 @@ export class VideoPlayer {
     }
 
     static toggleMute(path: string, outputId: string) {
-        this.setAudioValue(path, outputId, "muted", !this.getAudio(path, outputId)?.muted)
+        this.setMuted(path, outputId, !this.getAudio(path, outputId)?.muted)
+    }
+
+    static setMuted(path: string, outputId: string, muted: boolean) {
+        this.setAudioValue(path, outputId, "muted", muted)
 
         if (get(special).muteAudioWhenVideoPlays) {
             if (this.hasAudibleVideo()) fadeoutAllPlayingAudio()

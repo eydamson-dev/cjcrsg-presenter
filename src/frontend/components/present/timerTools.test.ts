@@ -5,7 +5,7 @@ vi.mock("../../utils/language", () => ({ translateText: (text: string) => text }
 vi.mock("../helpers/historyHelpers", () => ({ setDrawerTabData: () => null }))
 
 import type { Timer } from "../../../types/Show"
-import { changeKind, formatTime, getKind, parseTime, QUICK_MINUTES, readShadow, setSeconds, writeShadow } from "./timerTools"
+import { changeKind, formatTime, getKind, parseTime, QUICK_MINUTES, readShadow, setSeconds, writeShadow, typedTime } from "./timerTools"
 
 const timer: Timer = { name: "Break", type: "counter", start: 450, end: 0 }
 
@@ -34,5 +34,25 @@ describe("tools of a timer", () => {
     it("reads a shadow as it was written", () => {
         const shadow = { x: -3, y: 4, soft: 12, color: "rgb(0 0 0 / 0.5)" }
         expect(readShadow(`text-shadow: ${writeShadow(shadow)};`)).toEqual(shadow)
+    })
+})
+
+describe("a typed time", () => {
+    it("goes to the timer it was typed for, when another one is selected first", () => {
+        const store = vi.fn()
+        const typing = typedTime(store)
+        typing.type(["a"], 300, "1")
+        typing.type(["b"], 300, "10:00")
+        typing.select(["b"])
+        typing.done()
+        expect(store.mock.calls).toEqual([[["a"], 600]])
+    })
+    it("is not stored when it was cancelled", () => {
+        const store = vi.fn()
+        const typing = typedTime(store)
+        typing.type(["a"], 300, "10:00")
+        typing.cancel()
+        typing.done()
+        expect(store).not.toHaveBeenCalled()
     })
 })

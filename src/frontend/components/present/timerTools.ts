@@ -96,3 +96,30 @@ export function readShadow(style: string | undefined): Shadow {
 }
 
 export const writeShadow = ({ x, y, soft, color }: Shadow) => `${x}px ${y}px ${soft}px ${color}`
+
+/**
+ * A time that is being typed, for the timers it was typed for. A press on another timer selects it before the field is left,
+ * so it is stored when the selection changes, or when the field is left.
+ */
+export function typedTime(store: (ids: string[], seconds: number) => void) {
+    let draft: { ids: string[]; seconds: number; text: string } | null = null
+
+    function done() {
+        const typed = draft
+        draft = null
+        if (!typed) return null
+
+        const value = parseTime(typed.text)
+        if (value !== null && value !== typed.seconds) store(typed.ids, value)
+        return value
+    }
+
+    return {
+        type: (ids: string[], seconds: number, text: string) => (draft = { ids: draft?.ids || ids, seconds: draft?.seconds ?? seconds, text }),
+        select(ids: string[]) {
+            if (draft && draft.ids.join() !== ids.join()) done()
+        },
+        cancel: () => void (draft = null),
+        done
+    }
+}

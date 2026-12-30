@@ -30,6 +30,14 @@ export interface FileChange {
     item: ServiceSettings
 }
 
+/** What a video that is put on the screen gets, for the settings that are named in "changed". */
+export function getScreenPlaying(item: ServiceSettings | undefined, layerType: string, changed: ServiceSettings): ServiceSettings {
+    // a video behind the words is repeated and has no sound, when the service does not say otherwise
+    const isBackground = layerType === "background"
+    const all = { loop: item?.loop ?? isBackground, muted: item?.muted ?? isBackground }
+    return Object.fromEntries((Object.keys(changed) as (keyof ServiceSettings)[]).map((key) => [key, all[key]]))
+}
+
 export function getFileValues(file: MediaStyle & { pitch?: number }, item: ServiceSettings | undefined, layerType: string) {
     // a video behind the words is repeated and has no sound, when the service does not say otherwise
     const isBackground = layerType === "background"

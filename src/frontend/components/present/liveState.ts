@@ -10,7 +10,7 @@ import { getAllActiveOutputs, refreshOut } from "../helpers/output"
 import { updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { clearBackground } from "../output/clear"
-import { forgetHidden, getHeldOn, heldMedia, heldScripture, heldTemplates, heldTimers, isHeldTemplate, releaseHeld } from "./heldEdits"
+import { forgetHidden, getHeldOn, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, isHeldTemplate, releaseHeld } from "./heldEdits"
 import { findMovedIndex, type LiveRow } from "./liveRows"
 
 // The screen keeps showing a slide the way it was when it was put there, even if it is edited afterwards.
@@ -47,6 +47,7 @@ export function startLiveState() {
     overlays.subscribe(scheduleUpdate)
     heldMedia.subscribe(scheduleUpdate)
     heldTimers.subscribe(scheduleUpdate)
+    heldPlaying.subscribe(scheduleUpdate)
     heldTemplates.subscribe(scheduleUpdate)
     heldScripture.subscribe(scheduleUpdate)
 }
