@@ -7,7 +7,7 @@
     import ToolRow from "./ToolRow.svelte"
     import ToolSlider from "./ToolSlider.svelte"
 
-    // the row "Colors": a button for each tool, and one slider for the picked one
+    // the row "Colors": a button for each tool, and one slider for the picked one. The slot is beside the buttons
 
     /** the CSS "filter" text */
     export let filter = ""
@@ -38,6 +38,7 @@
                     </button>
                 {/each}
             </div>
+            <div class="beside"><slot /></div>
 
             <div class="slider">
                 <ToolSlider title={tool.name} value={tool.value} min={tool.min} max={tool.max} {disabled} on:input={(e) => dispatch("input", setColor(filter, current, e.detail))} on:change={(e) => dispatch("change", setColor(filter, current, e.detail))} />
@@ -67,6 +68,12 @@
         background-color: var(--primary-darkest);
         border: 1px solid var(--primary-lighter);
         border-radius: 4px;
+    }
+    .beside {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
     }
     .slider {
         grid-column: 1;
@@ -108,6 +115,7 @@
     }
 
     .reset {
+        justify-self: start;
         font: inherit;
         font-size: 0.85em;
         color: var(--secondary);

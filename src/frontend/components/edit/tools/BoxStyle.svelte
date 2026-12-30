@@ -355,9 +355,14 @@
             return
         }
 
+        // each item keeps the rest of its own values, like the timer or the numbers of a chart
+        const [group, subkey] = input.id.split(".")
+        const slideItems: Item[] = _show().slides([getLayoutRef()[$activeEdit.slide!]?.id]).get("items")[0] || []
+        const values = subkey ? allItems.map((i) => ({ ...clone((slideItems[i] as any)?.[group] || {}), [subkey]: input.value })) : [value]
+
         history({
             id: "setItems",
-            newData: { style: { key: targetId, values: [value] } },
+            newData: { style: { key: targetId, values } },
             location: { page: "edit", show: $activeShow!, slide: getLayoutRef()[$activeEdit.slide!]?.id, items: allItems }
         })
 

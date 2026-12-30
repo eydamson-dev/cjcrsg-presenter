@@ -22,7 +22,7 @@
     import { setScriptureBackgroundStyle } from "./templateBackgrounds"
 
     // The background of a song, of some slides, or of all scripture: two rows of controls and the looks.
-    // The slot is between them, or after them when the looks are at the side.
+    // The slot is between them, or after them when the looks are at the side. In a presentation the rows have names, and the slot "for" is under the looks.
 
     /** "page" is the Bible page */
     export let layout: "page" | "song" | "slides" = "page"
@@ -34,6 +34,9 @@
     export let openIndex = 0
     export let isScripture = false
     export let disabled = false
+
+    const isSide = layout !== "page"
+    const isNamed = layout === "slides"
 
     $: show = $showsCache[showId]
     $: layoutId = show?.settings?.activeLayout || ""
@@ -180,12 +183,13 @@
     </div>
 {:else}
     <!-- without the looks at the side, these two boxes are not there for the layout -->
-    <div class="bar" class:side={layout === "song"} class:editTools={layout === "song"}>
+    <div class="bar" class:side={isSide} class:named={isNamed} class:editTools={isSide}>
         <div class="fit">
             <!-- "editTools" keeps the slides that are selected -->
             <div class="rows editTools" class:disabled inert={disabled || undefined}>
                 <div class="row">
-                    <div class="control">
+                    {#if isNamed}<span class="rowName"><T id="drawer.picture" /></span>{/if}
+                    <div class="control fileControl">
                         <span class="label"><T id="drawer.picture" /></span>
                         <div class="file">
                             {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
@@ -201,6 +205,12 @@
 
                     {#if controls.includes("size")}
                         <SegmentedButtons label="present.size" options={sizes} active={[style.size || "auto"]} {disabled} on:select={(e) => selectSize(e.detail)} />
+                    {/if}
+                    {#if isNamed}
+                        <span class="nextRow" />
+                        <span class="rowName"><T id="present.place" /></span>
+                    {/if}
+                    {#if controls.includes("size")}
                         <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[style.x ?? 50]} {disabled} on:select={(e) => change({ x: Number(e.detail) })} />
                         <SegmentedButtons label="present.up_down" options={VERTICAL} active={[style.y ?? 50]} {disabled} on:select={(e) => change({ y: Number(e.detail) })} />
                     {/if}
@@ -229,15 +239,18 @@
                 </div>
             </div>
 
-            {#if layout === "song"}
-                <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+            {#if isSide}
+                <div class="sideLooks">
+                    <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+                    <slot name="for" />
+                </div>
             {/if}
         </div>
     </div>
 
     <slot {index} />
 
-    {#if layout !== "song"}
+    {#if !isSide}
         <BackgroundLooks {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
     {/if}
 {/if}
@@ -275,6 +288,18 @@
     .side .fit {
         display: flex;
     }
+    .sideLooks {
+        display: contents;
+    }
+    .named .sideLooks {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+    }
+    .named .sideLooks > :global([slot="for"]) {
+        margin: auto 14px 10px;
+        text-align: end;
+    }
     .side .rows {
         flex: 1;
         min-width: 0;
@@ -287,6 +312,10 @@
         .side .rows {
             flex: none;
             padding-bottom: 0;
+        }
+        .named .sideLooks > :global([slot="for"]) {
+            margin-top: 0;
+            text-align: start;
         }
     }
 
@@ -319,6 +348,44 @@
     .row :global(.buttons button) {
         min-height: 30px;
         padding-inline: 11px;
+    }
+
+    /* the rows of a presentation: a name in front, and the labels beside their buttons */
+    .bar.named {
+        border-bottom: none;
+    }
+    .rowName {
+        flex: 0 0 75px;
+        overflow-wrap: anywhere;
+        font-size: 0.86em;
+        font-weight: 600;
+    }
+    .nextRow {
+        flex: 0 0 100%;
+        height: 1px;
+        background-color: color-mix(in srgb, var(--primary-lighter) 60%, transparent);
+    }
+    .named .row {
+        align-items: center;
+        gap: 9px 16px;
+    }
+    .named .row + .row {
+        margin-top: 9px;
+        border-top: 1px solid color-mix(in srgb, var(--primary-lighter) 60%, transparent);
+    }
+    .named .row :global(.control) {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+    .named .row :global(.control .label) {
+        display: block;
+    }
+    .named .fileControl > .label {
+        display: none !important;
+    }
+    .named .reset {
+        align-self: flex-end;
     }
 
     .control {

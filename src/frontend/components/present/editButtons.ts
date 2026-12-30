@@ -5,7 +5,7 @@ import { sectionColors } from "../edit/values/item"
 import type { ItemType } from "../../../types/Show"
 
 // The edit tools of FreeShow as a row of buttons, where each button opens a small window with the fields of its section.
-// "EditTools embedded" turns it on, and "EditValues" draws it. Everywhere else the sections are in a list.
+// "SlideItemTools" and "SongTools" turn it on, and "EditValues" draws it. Everywhere else the sections are in a list.
 
 type Sections = { [key: string]: EditBoxSection }
 

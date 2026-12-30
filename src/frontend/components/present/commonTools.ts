@@ -246,6 +246,26 @@ function readBox(style: string | undefined) {
     return { ...box, width: box.width || DEFAULT_BOX.width, height: box.height || DEFAULT_BOX.height }
 }
 
+// a slide with another shape stretches the stored height
+const getStretch = (slide: Resolution) => (SLIDE.width * slide.height) / slide.width / SLIDE.height
+
+/** The edges of a box as they are seen, also when it's turned or tilted. In the same pixels as the stored place. */
+export function getSeenBox(style: string | undefined, slide: Resolution = SLIDE) {
+    const box = readBox(style)
+    const stretch = getStretch(slide)
+    const { transform } = getStyles(style)
+    const toRadians = (name: string) => (readPart(transform, name, 0) * Math.PI) / 180
+
+    const turn = toRadians("rotate")
+    const [cos, sin] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))]
+    const across = box.width * Math.abs(readPart(transform, "scaleX", 1))
+    const down = box.height * stretch * Math.abs(readPart(transform, "scaleY", 1) * Math.cos(toRadians("rotateX")))
+
+    const width = across * cos + down * sin
+    const height = (across * sin + down * cos) / stretch
+    return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height }
+}
+
 // CHANGE
 
 /** Returns the new CSS text. "opened" is the style from when the tab was opened: Size counts from it, and Reset goes back to it. */
@@ -463,8 +483,7 @@ function setPlace(style: string, to: PlaceTool, slide: Resolution) {
     let { width, height } = readBox(style)
 
     if (to === "fit" || to === "stretch") {
-        // a slide with another shape stretches the stored height
-        const stretch = (SLIDE.width * slide.height) / slide.width / SLIDE.height
+        const stretch = getStretch(slide)
         const full = { width: SLIDE.width, height: SLIDE.height * stretch }
 
         const { transform } = getStyles(style)

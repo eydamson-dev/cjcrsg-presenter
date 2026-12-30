@@ -1,55 +1,147 @@
 <script lang="ts">
-    import type { Item } from "../../../types/Show"
-    import { activeEdit, activeShow, showsCache, templates } from "../../stores"
-    import ItemsList from "../edit/tools/ItemsList.svelte"
+    import { createEventDispatcher } from "svelte"
+    import type { Item, Show } from "../../../types/Show"
+    import { activePopup, activeShow, popupData, templates } from "../../stores"
     import { clone } from "../helpers/array"
     import { history } from "../helpers/history"
+    import Icon from "../helpers/Icon.svelte"
     import { getLayoutRef } from "../helpers/show"
-    import MaterialPopupButton from "../inputs/MaterialPopupButton.svelte"
-    import ToolButtons from "./ToolButtons.svelte"
+    import T from "../helpers/T.svelte"
+    import { getColorTool, readColor, setColor, type ColorKey } from "./colorTools"
+    import ColorTools from "./ColorTools.svelte"
+    import ItemButtons from "./ItemButtons.svelte"
+    import ToolRow from "./ToolRow.svelte"
 
-    // "edit/tools/SlideStyle" in one row. The background is not here, as it's in the Media tab.
+    // the Slide tab of a presentation
 
-    export let allSlideItems: Item[]
+    export let showId: string
+    export let show: Show
+    export let slideId: string
+    /** the place in the arrangement */
+    export let index: number
+    export let items: Item[]
+    export let chosen: number[]
+    export let hasBackground = false
+    export let disabled = false
 
-    $: show = $showsCache[$activeShow?.id || ""]
-    $: slideId = show ? getLayoutRef($activeShow?.id, show)[$activeEdit.slide ?? -1]?.id : ""
-    $: settings = show?.slides?.[slideId]?.settings || {}
+    const dispatch = createEventDispatcher<{ pick: { index: number; add: boolean }; order: number[] }>()
 
-    function update(key: "template", value: string) {
-        if (!slideId || (settings[key] || "") === (value || "")) return
-        history({ id: "slideStyle", oldData: { style: clone(settings) }, newData: { style: { ...clone(settings), [key]: value } }, location: { page: "edit", show: $activeShow!, slide: slideId } })
+    // TEMPLATE
+
+    $: settings = show.slides[slideId]?.settings || {}
+    $: template = settings.template || ""
+
+    function setTemplate(value: string) {
+        if (disabled || template === (value || "")) return
+        history({ id: "slideStyle", oldData: { style: clone(settings) }, newData: { style: { ...clone(settings), template: value } }, location: { page: "edit", show: $activeShow!, slide: slideId } })
     }
 
-    let opened = ""
+    function chooseTemplate() {
+        popupData.set({ active: template, allowEmpty: true, trigger: setTemplate })
+        activePopup.set("select_template")
+    }
+
+    // COLORS
+
+    const TOOLS: ColorKey[] = ["brightness", "hue-rotate", "invert"]
+    // these are in the Background tab now
+    const OLDER: ColorKey[] = ["contrast", "saturate", "blur"]
+
+    $: slideData = getLayoutRef(showId, show)[index]?.data || {}
+    $: filter = slideData.filter || ""
+    $: hasOlder = !!slideData["backdrop-filter"] || OLDER.some((key) => readColor(filter, key) !== getColorTool(key).normal)
+
+    function slid(value: string) {
+        if (value === filter) return
+        history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: value, indexes: [index] }, location: { page: "edit", override: `${showId}_${index}_slide_colors` } })
+    }
+    // the end of a drag has the same value as the last move, so another one is from "Reset"
+    function reset(value: string) {
+        if (value === filter) return
+        history({ id: "SHOW_LAYOUT", newData: { key: "filter", data: value, indexes: [index] }, location: { page: "edit" } })
+    }
+    function resetOlder() {
+        const kept = TOOLS.reduce((text, key) => setColor(text, key, readColor(filter, key)), "")
+        history({ id: "SHOW_LAYOUT", newData: { keys: ["filter", "backdrop-filter"], data: [kept, ""], indexes: [index] }, location: { page: "edit" } })
+    }
 </script>
 
-<div class="slideTools">
-    <div class="field">
-        <MaterialPopupButton label="show.slide_template" value={settings.template} name={$templates[settings.template || ""]?.name} popupId="select_template" icon="templates" on:change={(e) => update("template", e.detail)} allowEmpty />
-    </div>
-
-    {#if allSlideItems.length}
-        <ToolButtons buttons={[{ id: "items", name: "edit.arrange_items", icon: "rearrange", sections: [] }]} bind:opened />
-        <div class="toolWindow items" hidden={!opened}>
-            {#if opened}<ItemsList bind:allSlideItems />{/if}
-        </div>
+<ToolRow name="formats.template">
+    <button type="button" class="template" {disabled} on:mousedown|preventDefault on:click={chooseTemplate}>
+        <span class="templateName">
+            {#if template}{$templates[template]?.name || "—"}{:else}<T id="main.none" />{/if}
+        </span>
+        <Icon id="dropdown" size={0.8} white />
+    </button>
+    {#if template}
+        <button type="button" class="link" {disabled} on:mousedown|preventDefault on:click={() => setTemplate("")}><T id="actions.remove" /></button>
     {/if}
-</div>
+</ToolRow>
+
+<ToolRow name="present.items">
+    {#if items.length}
+        <ItemButtons {items} indexes={items.map((_, i) => i)} active={chosen} canArrange {disabled} on:pick={(e) => dispatch("pick", e.detail)} on:order={(e) => dispatch("order", e.detail)} />
+        <span class="tip"><T id="present.click_to_select" /></span>
+    {:else}
+        <span class="tip"><T id="present.empty_slide" /></span>
+    {/if}
+</ToolRow>
+
+<ColorTools {filter} tools={TOOLS} disabled={disabled || !hasBackground} on:input={(e) => slid(e.detail)} on:change={(e) => reset(e.detail)}>
+    {#if !hasBackground}<span class="tip"><T id="present.no_slide_background" /></span>{/if}
+    {#if hasOlder}
+        <span class="tip"><T id="present.older_colors" /></span>
+        <button type="button" class="link" {disabled} on:mousedown|preventDefault on:click={resetOlder}><T id="actions.reset" /></button>
+    {/if}
+</ColorTools>
 
 <style>
-    .slideTools {
+    .template {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 6px 10px;
+        justify-content: space-between;
+        gap: 8px;
+        width: 190px;
+        height: 32px;
+        padding: 0 8px;
+
+        font: inherit;
+        font-size: 0.85em;
+        color: var(--text);
+        background-color: var(--primary-darkest);
+        border: 1px solid var(--primary-lighter);
+        border-radius: 4px;
+        cursor: pointer;
     }
-    .field {
-        flex: 1;
-        min-width: 150px;
+    .template:hover:not(:disabled) {
+        background-color: var(--hover);
+    }
+    .templateName {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
     }
 
-    .items {
-        padding: 0 5px 5px;
+    .tip {
+        font-size: 0.82em;
+        opacity: 0.8;
+    }
+
+    .link {
+        font: inherit;
+        font-size: 0.85em;
+        color: var(--secondary);
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+    .link:hover:not(:disabled) {
+        text-decoration: underline;
+    }
+    .template:disabled,
+    .link:disabled {
+        opacity: 0.5;
+        cursor: default;
     }
 </style>

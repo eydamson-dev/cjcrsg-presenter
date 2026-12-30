@@ -3,7 +3,6 @@
     import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
-    import EditTools from "../edit/EditTools.svelte"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
     import { addItem } from "../edit/scripts/itemHelpers"
     import { addStyleString } from "../edit/scripts/textStyle"
@@ -20,6 +19,7 @@
     import ItemHeader from "./ItemHeader.svelte"
     import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
+    import SlideItemTools from "./SlideItemTools.svelte"
     import SlidePicker from "./SlidePicker.svelte"
     import PictureButton from "./PictureButton.svelte"
     import { storeShow } from "./storeShow"
@@ -165,9 +165,9 @@
     </div>
 
     {#if slide}
-        <EditTools embedded>
+        <SlideItemTools {showId} show={currentShow} slideId={ref.id} {index} hasBackground={!!background} {isLocked}>
             <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
-        </EditTools>
+        </SlideItemTools>
     {:else}
         <div class="space" />
     {/if}

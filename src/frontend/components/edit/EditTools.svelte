@@ -1,30 +1,18 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, activeShow, copyPasteEdit, dictionary, drawer, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
+    import { activeEdit, activeShow, copyPasteEdit, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { clone } from "../helpers/array"
     import { history } from "../helpers/history"
     import { getLayoutRef, isSlideLocked } from "../helpers/show"
-    import { translateText } from "../../utils/language"
-    import BackgroundTools from "../present/BackgroundTools.svelte"
-    import { backgroundTabOpen } from "../present/tickedSlides"
-    import { getSelectedSlideIndexes } from "../present/backgroundTarget"
     import { _show } from "../helpers/shows"
     import { getStyles } from "../helpers/style"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Tabs from "../main/Tabs.svelte"
-    import { showAsButtons } from "../present/editButtons"
-    import { getOpenTool, keepOpened } from "../present/foldedTools"
-    import SlideTools from "../present/SlideTools.svelte"
-    import { canChangeShow } from "../present/setBackground"
-    import { isTextItem } from "../present/textStyles"
-    import { tickedSlides } from "../present/tickedSlides"
-    import ToolTabs from "../present/ToolTabs.svelte"
     import Center from "../system/Center.svelte"
     import { getBoxStyle, getFilterStyle, getItemStyle, getSlideStyle, setBoxStyle, setFilterStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
     import { DEFAULT_ITEM_STYLE } from "./scripts/itemHelpers"
@@ -37,31 +25,15 @@
     import TemplateStyle from "./tools/TemplateStyle.svelte"
     import { itemBoxes } from "./values/boxes"
 
-    /** inside of the center editor of the Present page, with the text controls in the slot */
-    export let embedded = false
-    if (embedded) showAsButtons()
-
     let tabs: TabsObj = {
         text: { name: "items.text", icon: "text" },
         item: { name: "tools.item", icon: "item" },
         slide: { name: "tools.slide", icon: "options", overflow: true },
         filters: { name: "edit.filters", icon: "filter", overflow: true }
     }
-    if (embedded) tabs.background = { name: "preview.background", icon: "image" }
     let active: string = Object.keys(tabs)[0]
-
-    $: mediaOpen = embedded && $activeDrawerTab === "media" && $drawer.height > 40
-    let opened = false
-    $: opened = keepOpened(mediaOpen, opened, active)
-    $: openTool = getOpenTool(mediaOpen, opened, active)
-    $: if (embedded) backgroundTabOpen.set(openTool === "background")
-    onDestroy(() => embedded && backgroundTabOpen.set(false))
-    function pressTab(id: string) {
-        opened = keepOpened(mediaOpen, opened, active, id)
-        active = id
-    }
     $: tabs.text.icon = item?.type && itemBoxes[item.type] ? itemBoxes[item.type]!.icon : "text"
-    $: tabs.text.name = embedded && (item?.type || "text") === "text" ? "edit.text" : "items." + (item?.type || "text")
+    $: tabs.text.name = "items." + (item?.type || "text")
 
     $: activeId = $activeEdit.id || ""
     $: activeSlide = $activeEdit.slide ?? -1
@@ -134,7 +106,7 @@
     // select active items or all items
     $: items = $activeEdit.items.length ? getItemsByIndex([...$activeEdit.items].sort((a, b) => a - b)) : allSlideItems
     // select last item
-    $: item = items?.length ? (embedded && items.find(isTextItem)) || items[items.length - 1] : null
+    $: item = items?.length ? items[items.length - 1] : null
 
     // COPY
 
@@ -297,24 +269,6 @@
 
         if (active !== "text") return
 
-        // the values are in the same order as the items
-        const itemIndexes = embedded && !$activeEdit.items.length && isTextItem(item!) ? allSlideItems.map((_, i) => i).filter((i) => isTextItem(allSlideItems[i])) : $activeEdit.items
-
-        // one step to undo: the items are replaced with all of their reset values at once
-        if (embedded) {
-            const indexes: number[] = itemIndexes.length ? itemIndexes : allSlideItems.map((_, i) => i)
-            const resetKeys = item?.[item.type || ""] ? [item.type!] : ["textFit", "specialStyle", "scrolling"]
-            const values = indexes.map((i) => {
-                const newItem: any = clone(allSlideItems[i])
-                newItem.lines?.forEach((line: Line) => line.text?.forEach((text) => (text.style = "")))
-                resetKeys.forEach((key) => delete newItem[key])
-                delete newItem.autoFontSize
-                return newItem
-            })
-            history({ id: "setItems", newData: { style: { values } }, location: { page: "edit", show: $activeShow!, slide: slideId, items: indexes } })
-            return
-        }
-
         let values: any = []
         items.forEach((item) => {
             if (item.lines) {
@@ -337,7 +291,7 @@
                     page: "edit",
                     show: $activeShow!,
                     slide: slideId,
-                    items: itemIndexes
+                    items: $activeEdit.items
                 }
             })
         }
@@ -350,7 +304,7 @@
             history({
                 id: "setItems",
                 newData: { style: { key, values: [undefined] } },
-                location: { page: "edit", show: $activeShow!, slide: slideId, items: itemIndexes, id: key }
+                location: { page: "edit", show: $activeShow!, slide: slideId, items: $activeEdit.items, id: key }
             })
         })
 
@@ -358,8 +312,6 @@
     }
 
     function keydown(e: KeyboardEvent) {
-        // "SlidesEditor" does this
-        if (embedded) return
         if (document.activeElement?.closest(".edit")) return
 
         // move items with arrow keys
@@ -411,13 +363,6 @@
 
     $: currentShow = $showsCache[$activeShow?.id || ""]
     $: isLocked = activeId ? false : currentShow?.locked || isSlideLocked($activeShow?.id || "", ref[activeSlide]?.id || "", currentShow) || profile.global === "read" || profile[currentShow?.category || ""] === "read"
-
-    // BACKGROUND, only inside of the Present page
-
-    $: isScripture = currentShow?.reference?.type === "scripture"
-    // the ticked slides and the open one. Scripture always gets the same on all of it
-    let backgroundIndexes: number[] | "all" = []
-    $: if (openTool === "background") backgroundIndexes = isScripture ? "all" : [$tickedSlides, $activeEdit, $showsCache] && getSelectedSlideIndexes($activeShow?.id || "")
     // $: isDefault = $activeEdit.type === "overlay" ? $overlays[activeId || ""]?.isDefault : $activeEdit.type === "template" ? $templates[activeId || ""]?.isDefault : false
     $: overflowHidden = !!(isShow || $activeEdit.type === "template" || $activeEdit.type === "overlay")
 
@@ -465,55 +410,33 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div class="main border editTools" class:embedded class:isTall={openTool === "slide" || openTool === "filters"} class:isLocked inert={(embedded && isLocked) || undefined}>
-    {#if slideActive && (embedded || !isLocked)}
-        {#if embedded}
-            <ToolTabs {tabs} active={openTool} on:press={(e) => pressTab(e.detail)} />
-            {#if openTool === "text" && item && isTextItem(item)}<div class="controls"><slot /></div>{/if}
-        {:else}
-            <Tabs {tabs} bind:active {overflowHidden} />
-        {/if}
+<div class="main border editTools">
+    {#if slideActive && !isLocked}
+        <Tabs {tabs} bind:active {overflowHidden} />
 
-        {#if openTool === "text"}
+        {#if active === "text"}
             <div class="content">
                 {#if item}
                     {#key item.type || "text"}
                         <BoxStyle id={item?.type || "text"} bind:allSlideItems bind:item {customLocalFonts} />
                     {/key}
-                {:else if !embedded}
+                {:else}
                     <Center faded>
                         <T id="empty.items" />
                     </Center>
                 {/if}
             </div>
-        {:else if openTool === "item"}
+        {:else if active === "item"}
             <div class="content">
                 <ItemStyle bind:allSlideItems bind:item />
             </div>
-        {:else if openTool === "filters"}
+        {:else if active === "filters"}
             <div class="content">
                 <SlideFilters />
             </div>
-        {:else if openTool === "background"}
-            <!-- it scrolls, so the slide above the other slides stays in view -->
-            <div class="content backgroundContent" style="max-height: max(90px, calc(100vh - {$drawer.height + 270}px));">
-                <BackgroundTools showId={$activeShow?.id || ""} indexes={backgroundIndexes} openIndex={activeSlide} {isScripture} disabled={isLocked || !currentShow || !canChangeShow(currentShow)}>
-                    <p class="for">
-                        {#if isScripture}
-                            <T id="present.for_scripture" />
-                        {:else if backgroundIndexes.length > 1}
-                            {translateText("present.for_slides", $dictionary).replace("$1", backgroundIndexes.length.toString())}
-                        {:else}
-                            <T id="present.for_slide" />
-                        {/if}
-                    </p>
-                </BackgroundTools>
-            </div>
-        {:else if openTool === "slide"}
+        {:else if active === "slide"}
             <div class="content">
-                {#if embedded}
-                    <SlideTools bind:allSlideItems />
-                {:else if $activeEdit.type === "template"}
+                {#if $activeEdit.type === "template"}
                     <TemplateStyle bind:allSlideItems />
                 {:else if $activeEdit.type === "overlay"}
                     <OverlayStyle bind:allSlideItems />
@@ -523,7 +446,7 @@
             </div>
         {/if}
 
-        {#if openTool && openTool !== "background" && (item || openTool === "slide" || openTool === "filters")}
+        {#if item || active === "slide" || active === "filters"}
             <FloatingInputs>
                 {#if copiedStyleDifferent}
                     <MaterialButton icon="paste" title="actions.paste" on:click={() => pasteStyle()}>
@@ -558,7 +481,7 @@
                 {#if currentCopied}
                     <MaterialButton icon="clear" title="clear.general: formats.clipboard" on:click={clearClipboard}></MaterialButton>
                 {:else}
-                    <MaterialButton icon="reset" title="actions.reset" disabled={embedded && active === "item" && !$activeEdit.items.length && allSlideItems.length > 1} on:click={reset}>
+                    <MaterialButton icon="reset" title="actions.reset" on:click={reset}>
                         <!-- {#if !isShow}<T id="actions.reset" />{/if} -->
                     </MaterialButton>
                 {/if}
@@ -573,8 +496,6 @@
                 </Button>
             {/if}
         </span> -->
-    {:else if embedded}
-        <div />
     {:else if isLocked}
         <Center faded>
             <Icon id="lock" size={2} white />
@@ -602,102 +523,6 @@
 
         padding-bottom: 50px;
     }
-    /* Present page: the tabs, the text controls, and one row with the tools and the small buttons to copy a style */
-    .embedded {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        height: auto;
-        overflow: visible;
-        border: none;
-    }
-    .embedded > :global(.toolTabs),
-    .embedded .controls {
-        grid-column: 1 / -1;
-    }
-    .embedded .content {
-        position: relative;
-        height: auto;
-        min-height: 9px;
-        padding: 0 0 9px 14px;
-        overflow: visible;
-    }
-    .embedded > .content:nth-child(2) {
-        padding-top: 9px;
-    }
-    .embedded > .content.content.backgroundContent {
-        grid-column: 1 / -1;
-        display: flex;
-        flex-direction: column;
-        padding: 0;
-        overflow: hidden auto;
-    }
-    /* the controls in it are faded on their own */
-    .embedded.isLocked > .content.content.backgroundContent {
-        opacity: 1;
-    }
-    .for {
-        flex-shrink: 0;
-        padding: 9px 14px 0;
-        white-space: normal;
-        font-size: 0.85em;
-    }
-    /* the slide in the editor is the large picture here, so it keeps some height */
-    :global(.tools:has(.backgroundContent) ~ .editor) {
-        min-height: 132px !important;
-    }
-    .embedded.isLocked .content,
-    .embedded.isLocked > :global(.row) {
-        opacity: 0.5;
-    }
-    .embedded > :global(.row) {
-        --size: 28px;
-        position: static;
-        align-self: start;
-        margin: 0 14px 0 6px;
-        max-width: none;
-        background: none;
-        border-radius: 4px;
-        box-shadow: none;
-        backdrop-filter: none;
-
-        /* only the icons */
-        font-size: 0;
-    }
-    .embedded > .content:nth-child(2) + :global(.row) {
-        margin-top: 9px;
-    }
-    .embedded.isTall > .content:nth-child(2) + :global(.row) {
-        align-self: center;
-        margin-top: 0;
-    }
-    .embedded > :global(.row button) {
-        padding: 0 5px !important;
-        font-size: 0;
-    }
-
-    @media screen and (max-width: 1150px), (max-height: 720px) {
-        .embedded > :global(.row button) {
-            padding: 0 3px !important;
-        }
-    }
-
-    /* the filters of the slide are always visible */
-    .embedded .content > :global(.tools:not(.toolWindow)) {
-        padding: 0;
-    }
-    .embedded .content > :global(.tools:not(.toolWindow) > .section) {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px 8px;
-        border: none;
-    }
-    .embedded .content > :global(.tools:not(.toolWindow) > .section > .title) {
-        grid-column: 1 / -1;
-    }
-    .embedded .content > :global(.tools:not(.toolWindow) > .section:only-child > .title) {
-        display: none;
-    }
-
     .content :global(section) {
         padding: 10px;
         /* flex: 1; */

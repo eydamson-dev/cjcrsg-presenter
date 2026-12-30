@@ -12,6 +12,7 @@
     import T from "../helpers/T.svelte"
     import CommonEditWindow from "./CommonEditWindow.svelte"
     import { COMMON_LIMITS, copyCommon, getQuickLook, QUICK_LOOKS, readCommon, type CommonChange, type CommonTool, type PlaceTool } from "./commonTools"
+    import type { ItemAction } from "./itemActions"
     import SegmentedButtons from "./SegmentedButtons.svelte"
     import ToolColor from "./ToolColor.svelte"
     import ToolSlider from "./ToolSlider.svelte"
@@ -26,7 +27,14 @@
     export let isText = kind === "song"
     export let disabled = false
 
-    const dispatch = createEventDispatcher<{ change: CommonChange }>()
+    // only on a slide
+    /** something is selected, or there is only one item */
+    export let canArrange = false
+    /** there are other items to be in front of */
+    export let canLayer = false
+    export let hasCopied = false
+
+    const dispatch = createEventDispatcher<{ change: CommonChange; action: ItemAction }>()
     const send = (change: CommonChange) => dispatch("change", change)
     type SliderKey = keyof typeof COMMON_LIMITS
     const slide = (key: SliderKey, value: number) => send({ key, value })
@@ -69,6 +77,13 @@
         { value: "paste", text: translateText("actions.paste", $dictionary) },
         { value: "reset", text: translateText("actions.reset", $dictionary) }
     ]
+
+    const getActions = (names: { [action in ItemAction]?: string }, _updater: any) => Object.entries(names).map(([value, name]) => ({ value, text: translateText(name, $dictionary) }))
+    $: layers = getActions({ front: "present.in_front", back: "present.behind" }, $dictionary)
+    $: itemActions = getActions({ duplicate: "actions.duplicate", delete: "actions.delete" }, $dictionary)
+    $: styleActions = getActions({ copyStyle: "present.copy_style", resetStyle: "present.reset_style" }, $dictionary)
+    $: pasteActions = getActions({ pasteStyle: "actions.paste", pasteToAll: "present.to_all_slides" }, $dictionary)
+    const act = (id: string | number) => dispatch("action", id as ItemAction)
 
     const setPlace = (to: string | number) => send({ key: "place", to: String(to) as PlaceTool, slide: resolution })
 
@@ -150,6 +165,18 @@
                 <div class="wide"><ToolSlider label="edit.tilt" unit="°" value={values.tilt} {...COMMON_LIMITS.tilt} {disabled} on:input={(e) => slide("tilt", e.detail)} /></div>
                 <div class="wide"><ToolSlider label="edit.perspective" value={values.perspective} {...COMMON_LIMITS.perspective} {disabled} on:input={(e) => slide("perspective", e.detail)} /></div>
             </div>
+
+            {#if kind === "slide"}
+                <div class="line buttons">
+                    <SegmentedButtons label="present.layer" options={layers} disabled={disabled || !canArrange || !canLayer} on:select={(e) => act(e.detail)} />
+                    <SegmentedButtons label="present.this_item" options={itemActions} disabled={disabled || !canArrange} on:select={(e) => act(e.detail)} />
+                    <SegmentedButtons label="present.whole_style" options={styleActions} {disabled} on:select={(e) => act(e.detail)} />
+                    <!-- its place is kept, so nothing moves when a style is copied -->
+                    <div class:noCopy={!hasCopied}>
+                        <SegmentedButtons label="present.copied_style" options={pasteActions} disabled={disabled || !hasCopied} on:select={(e) => act(e.detail)} />
+                    </div>
+                </div>
+            {/if}
         </div>
     </div>
 
@@ -201,6 +228,9 @@
     }
     .line.buttons {
         gap: 8px 17px;
+    }
+    .noCopy {
+        visibility: hidden;
     }
     .quick {
         flex: 0 0 194px;
