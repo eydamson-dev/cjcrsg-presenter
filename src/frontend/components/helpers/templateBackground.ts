@@ -16,9 +16,9 @@ export function getTemplateOutBackground(settings: TemplateSettings | undefined 
     const background = getTemplateBackground(settings)
     if (!background) return null
 
-    const { path, name, type, cameraGroup } = background
+    const { path, name, type, cameraGroup, data } = background
     // an online player that is not marked as behind the text is cleared by the next slide
-    return { path, ...(type ? { name, type } : {}), ...(cameraGroup ? { cameraGroup } : {}), loop: true, muted: true, isStandalone: false }
+    return { path, ...(type ? { name, type } : {}), ...(cameraGroup ? { cameraGroup } : {}), ...(data ? { data } : {}), loop: true, muted: true, isStandalone: false }
 }
 
 export function changeTemplateBackground(settings: TemplateSettings | undefined, source: BackgroundSource): TemplateSettings {

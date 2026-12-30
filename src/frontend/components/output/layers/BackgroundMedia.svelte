@@ -38,6 +38,9 @@
     // from a slide, scripture or template, and not played by itself
     $: isBehindSlide = data.type === "player" && data.isStandalone === false
 
+    // the copy in the song or template is used when it is removed from the Media tab
+    $: video = $playerVideos[id] || data.data
+
     let mediaStyle: MediaStyle = {}
     $: if (data && currentStyle) mediaStyle = getMediaStyle($media[id], currentStyle) // { ...$media[id], ...data }
 </script>
@@ -64,15 +67,15 @@
         {/key}
     {:else if type === "camera"}
         <Camera {id} groupId={data.cameraGroup || ""} class="media" style="width: 100%;height: 100%;" on:loaded />
-    {:else if type === "player" && $playerVideos[id]?.type === "website"}
+    {:else if type === "player" && video?.type === "website"}
         {#key id}
-            <WebsiteMirror {id} fit={mediaStyle.fit} on:loaded />
+            <WebsiteMirror {id} url={video?.id || ""} fit={mediaStyle.fit} on:loaded />
         {/key}
     {:else if type === "player"}
         <!-- prevent showing controls in output -->
-        {#if $special.hideCursor || isBehindSlide || $playerVideos[id]?.type !== "youtube"}<div class="overlay" />{/if}
+        {#if $special.hideCursor || isBehindSlide || video?.type !== "youtube"}<div class="overlay" />{/if}
         <!-- on:ended={videoEnded} -->
-        <Player {outputId} {id} {mirror} background={isBehindSlide} loop={data.loop === true} muted={data.muted !== false} on:loaded />
+        <Player {outputId} {id} source={data.data} {mirror} background={isBehindSlide} loop={data.loop === true} muted={data.muted !== false} on:loaded />
     {/if}
 </OutputTransition>
 

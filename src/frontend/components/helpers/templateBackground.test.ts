@@ -16,6 +16,11 @@ describe("background of a template", () => {
         expect(getTemplateOutBackground({ backgroundPath: "/a.png" })).toEqual({ path: "/a.png", loop: true, muted: true, isStandalone: false })
         expect(getTemplateOutBackground(changeTemplateBackground({}, youtube))).toEqual({ path: "rid", name: "Sea", type: "player", loop: true, muted: true, isStandalone: false })
     })
+    it("keeps what the output needs when the online video is removed from the Media tab", () => {
+        const data = { type: "youtube", id: "abc12345678", name: "Sea" }
+        const source: BackgroundSource = { type: "media", media: { path: "rid", name: "Sea", type: "player", data } }
+        expect(getTemplateOutBackground(changeTemplateBackground({}, source))?.data).toEqual(data)
+    })
     it("only ever has one of the fields", () => {
         const withVideo = changeTemplateBackground({ backgroundColor: "red", overlayId: "x" }, video)
         expect(withVideo).toEqual({ backgroundColor: "red", overlayId: "x", backgroundPath: "/a.mp4" })

@@ -635,6 +635,7 @@ export interface OutBackground {
     flippedY?: boolean
     blend?: string
     title?: string // player
+    data?: Media["data"] // player, also when it is removed from the Media tab
     cameraGroup?: string // camera
     folderPath?: string // project media folder
 

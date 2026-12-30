@@ -424,6 +424,7 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     type,
                     path: m.path,
                     cameraGroup: bg.cameraGroup || "",
+                    ...(bg.data ? { data: bg.data } : {}),
                     id: bg.id || m.path, // path = cameras
                     loop,
                     muted,
