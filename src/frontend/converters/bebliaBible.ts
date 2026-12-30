@@ -2,15 +2,18 @@ import type { Bible, Book, Chapter, Verse } from "json-bible/lib/Bible"
 import { uid } from "uid"
 import { formatToFileName } from "../components/helpers/show"
 import { scriptures, scripturesCache } from "./../stores"
-import { setActiveScripture } from "./bible"
+import { hasBooks, setActiveScripture } from "./bible"
 import { xml2json } from "./xml"
 import { confirmCustom, promptCustom } from "../utils/popup"
 
 export async function convertBebliaBible(data: any[]) {
+    const names: string[] = []
     for (const bible of data) {
         const obj = await convertToBible(xml2json(bible.content))
         if (!obj.name) obj.name = bible.name
         obj.name = formatToFileName(obj.name)
+
+        if (!hasBooks(obj)) continue
 
         const id = uid()
         // create folder & file
@@ -25,7 +28,9 @@ export async function convertBebliaBible(data: any[]) {
         })
 
         setActiveScripture(id)
+        names.push(obj.name)
     }
+    return names
 }
 
 async function convertToBible(content: any) {

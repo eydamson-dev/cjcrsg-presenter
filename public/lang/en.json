@@ -525,6 +525,7 @@
         "quick_play": "Quick play"
     },
     "error": {
+        "download_failed": "Could not download it. Check the internet and try again.",
         "no_show": "Could not find the song or presentation",
         "load": "Could not load",
         "media": "Could not find media",
@@ -1897,6 +1898,7 @@
         "no_verse": "$1 has no verse $2."
     },
     "scripture": {
+        "added": "$1 was added",
         "collections": "Collections",
         "translations": "Translations",
         "bibles_section": "Bibles",
