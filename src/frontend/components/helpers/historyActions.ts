@@ -628,7 +628,8 @@ function createNewSlide(showId, _layout, ref, data, index) {
     }
 
     let items: any[] = data.replace?.items || []
-    if (!items.length && ref.length && index - 1 >= 0) {
+    if (!items.length && data.onlyText) items = getEmptyTextBoxes(showId, ref, index)
+    else if (!items.length && ref.length && index - 1 >= 0) {
         items = clone(
             _show(showId)
                 .slides([ref[index - 1].id])
@@ -1047,4 +1048,14 @@ function rearrangeContent(content: Item[], prevState: Item[], newState: Item[]) 
     }
 
     return tempContent
+}
+
+// the text boxes of the last slide before this place that has words, without the words
+function getEmptyTextBoxes(showId, ref, index): Item[] {
+    for (let i = Math.min(index, ref.length) - 1; i >= 0; i--) {
+        const items: Item[] = _show(showId).slides([ref[i].id]).items().get(null, false)[0] || []
+        const withWords = items.filter((item) => (item.type || "text") === "text" && getItemText(item).trim())
+        if (withWords.length) return removeItemValues(clone(withWords))
+    }
+    return []
 }

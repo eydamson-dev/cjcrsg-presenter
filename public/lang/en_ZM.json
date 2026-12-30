@@ -268,6 +268,8 @@
         "add_text": "Add text",
         "add_picture": "Add picture",
         "add_timer": "Add timer",
+        "add_other": "Add other",
+        "qr_code": "QR code",
         "add_slide": "Add slide",
         "pick_slide": "Pick a slide to edit",
         "pick_slide_tip": "This does not change the screen",

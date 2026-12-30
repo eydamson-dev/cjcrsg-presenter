@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activeEdit, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, showsCache, styles, templates } from "../../stores"
+    import type { ItemType } from "../../../types/Show"
+    import { activeEdit, activePopup, activeShow, cachedShowsData, categories, cloudUsers, drawer, outputs, refreshEditSlide, resized, selected, showsCache, styles, templates } from "../../stores"
     import { isActiveShowInUseByCloudUser } from "../../utils/cloudSync"
     import { getAccess } from "../../utils/profile"
     import SlideEditor from "../edit/editors/SlideEditor.svelte"
@@ -16,6 +17,7 @@
     import { toggleShowLock } from "../show/showOptions"
     import Reference from "../slide/Reference.svelte"
     import Center from "../system/Center.svelte"
+    import AddOther from "./AddOther.svelte"
     import ItemHeader from "./ItemHeader.svelte"
     import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
@@ -59,7 +61,7 @@
     $: isLocked = isShowLocked || (!!ref && isSlideLocked(showId, ref.id, $showsCache))
 
     function addSlide() {
-        if (!isShowLocked) history({ id: "SLIDES" })
+        if (!isShowLocked) history({ id: "SLIDES", newData: { onlyText: true } })
     }
 
     function unlock() {
@@ -116,17 +118,30 @@
 
     // ADD
 
-    async function add(type: "text" | "timer" | "media", src = "") {
+    async function add(type: ItemType, options: object = {}) {
         if (isLocked) return
-        if (!refs.length) {
-            addSlide()
-            await tick()
-            // the new slide is opened a bit later
-            await new Promise((resolve) => setTimeout(resolve, 50))
-        }
-
-        addItem(type, null, src ? { src } : {})
+        await ensureSlide()
+        addItem(type, null, options)
     }
+
+    // the window adds the icon to the open slide
+    async function chooseIcon() {
+        if (isLocked) return
+        await ensureSlide()
+        selected.set({ id: "slide_icon", data: [{ ...$activeEdit }] })
+        activePopup.set("icon")
+    }
+
+    async function ensureSlide() {
+        if (refs.length) return
+        addSlide()
+        await tick()
+        // the new slide is opened a bit later
+        await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+
+    let editorElem: HTMLElement
+    const editorHeight = () => editorElem.offsetHeight
 
     // BACKGROUND
 
@@ -160,8 +175,9 @@
 <div class="tools editTools" class:low={$drawer.height > 40}>
     <div class="add">
         <MaterialButton variant="outlined" icon="text" style={BUTTON} disabled={isLocked} on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
-        <PictureButton disabled={isLocked} on:picked={(e) => add("media", e.detail)}><T id="present.add_picture" /></PictureButton>
+        <PictureButton disabled={isLocked} on:picked={(e) => add("media", { src: e.detail })}><T id="present.add_picture" /></PictureButton>
         <MaterialButton variant="outlined" icon="clock" style={BUTTON} disabled={isLocked} on:click={() => add("timer")}><T id="present.add_timer" /></MaterialButton>
+        <AddOther disabled={isLocked} on:add={(e) => add(e.detail.type, e.detail.options)} on:icon={chooseIcon} />
     </div>
 
     {#if slide}
@@ -184,7 +200,7 @@
     </div>
 {/if}
 
-<div class="editor">
+<div class="editor" class:sized={$resized.slidesPanel} bind:this={editorElem}>
     {#key $refreshEditSlide}
         {#if slide}
             <SlideEditor embedded />
@@ -208,7 +224,7 @@
 </div>
 
 {#if currentShow}
-    <SlidePicker {showId} show={currentShow} {layoutSlides} disabled={isShowLocked} add={addSlide} />
+    <SlidePicker {showId} show={currentShow} {layoutSlides} disabled={isShowLocked} add={addSlide} {editorHeight} />
 {/if}
 
 <style>
@@ -230,11 +246,13 @@
         .add {
             gap: 4px;
         }
-        .add :global(button) {
+        .add > :global(button),
+        .add > :global(.addOther button) {
             padding-inline: 5px !important;
             font-size: 0.78em;
         }
-        .add :global(button svg) {
+        .add > :global(button svg),
+        .add > :global(.addOther button svg) {
             display: none;
         }
     }
@@ -300,6 +318,11 @@
             min-height: 60px;
             padding-block: 5px;
         }
+    }
+
+    /* a chosen height of the slides panel leaves this much */
+    .editor.sized {
+        min-height: 144px;
     }
 
     .space {

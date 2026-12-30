@@ -1,10 +1,12 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { Show, SlideData } from "../../../types/Show"
-    import { activeDrawerTab, activeEdit, dictionary, drawer, os } from "../../stores"
+    import { activeDrawerTab, activeEdit, dictionary, drawer, os, resized } from "../../stores"
+    import { startResizing, stopResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
+    import { draggedHeight, type DragStart } from "./panelHeight"
     import { backgroundTabOpen, clearTicks, createTickGuard, getTickedIndexes, tickAll, tickedSlides, tickRange, toggleTick } from "./tickedSlides"
 
     export let showId: string
@@ -12,6 +14,45 @@
     export let layoutSlides: SlideData[]
     export let disabled = false
     export let add: () => void
+    /** of the big slide above, which shares its room with this */
+    export let editorHeight: () => number
+
+    // HEIGHT
+
+    let panelElem: HTMLElement
+    let resizing: DragStart | null = null
+    $: height = $resized.slidesPanel
+
+    function startResize(e: MouseEvent) {
+        if (e.button !== 0) return
+        e.preventDefault()
+        resizing = { y: e.clientY, panel: panelElem.offsetHeight, editor: editorHeight() }
+        startResizing("ns-resize")
+    }
+
+    function resize(e: MouseEvent) {
+        // the button can be let go where it is not heard
+        if (!resizing || !e.buttons) return stopResize()
+        // a press alone keeps the height as it was
+        if (e.clientY === resizing.y && !height) return
+
+        const slidesPanel = draggedHeight(resizing, e.clientY)
+        resized.update((a) => ({ ...a, slidesPanel }))
+    }
+
+    function stopResize() {
+        if (!resizing) return
+        resizing = null
+        stopResizing()
+    }
+    onDestroy(stopResize)
+
+    function resetHeight() {
+        resized.update((a) => {
+            const { slidesPanel: _, ...others } = a
+            return others
+        })
+    }
 
     const COLUMNS = 5
 
@@ -80,9 +121,12 @@
     }
 </script>
 
-<svelte:window on:dragstart={startDrag} on:dragend={endDrag} on:drop={endDrag} on:mousedown|capture={endDrag} />
+<svelte:window on:dragstart={startDrag} on:dragend={endDrag} on:drop={endDrag} on:mousedown|capture={endDrag} on:mousemove={resize} on:mouseup={stopResize} />
 
-<div class="picker">
+<div class="picker" bind:this={panelElem} style={height ? `flex: 0 1 ${height}px;max-height: none;` : ""}>
+    <!-- "editTools" keeps the text and items selected -->
+    <div class="resize editTools" role="none" on:mousedown={startResize} on:dblclick={resetHeight} />
+
     <div class="header">
         {#if showTicks && layoutSlides.length}
             <p><b>{countText}</b> <span><T id="present.tick_tip" /></span></p>
@@ -120,13 +164,24 @@
 
 <style>
     .picker {
+        position: relative;
         display: flex;
         flex-direction: column;
         min-height: 90px;
         max-height: 42%;
 
         background-color: var(--primary);
-        border-top: 1px solid var(--primary-lighter);
+        border-top: 3px solid var(--secondary);
+    }
+
+    /* over the line at the top, and a bit around it */
+    .resize {
+        position: absolute;
+        z-index: 6;
+        inset-inline: 0;
+        top: -7px;
+        height: 11px;
+        cursor: ns-resize;
     }
 
     .header {
