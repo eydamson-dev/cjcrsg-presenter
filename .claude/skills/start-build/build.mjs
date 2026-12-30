@@ -8,18 +8,21 @@
 //   node build.mjs <folder> --stop          stop a running build, its changes stay
 // The branch in the plan can have commits already, also in a worktree: the build goes on after them. In the plan a step
 // that is built already has only "covers" and "done: <commit>". Its rows are looked at in the app like the others.
+// The app itself is not tested: the owner sees it in a demo. --look adds the long test, a session that goes through the real app next to the
+// sketches, and the app test. Only when the owner asks for it.
 // Also: --only <step>, --no-push, and for a test --repo <folder> with --base <commit> (build right there, on a new branch), --find (look
 // at the app and stop before the repairs), --checker <model> and --reader <model>.
 
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
 
 const argv = process.argv.slice(2)
+const inApp = argv.includes("--look") || argv.includes("--find") // the long test in the real app
 const flag = (name) => argv.includes(name)
 const value = (name) => (flag(name) ? argv[argv.indexOf(name) + 1] : undefined)
 
@@ -47,6 +50,21 @@ const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { enco
 const mainRepo = value("--repo") ? resolve(value("--repo")) : dirname(git(HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 const readPlan = () => parsePlan(readFileSync(join(folder, "plan.md"), "utf8"))
 const say = (text) => console.log(`${new Date().toTimeString().slice(0, 5)} ${text}`)
+
+/** The main folder can have older instructions than the branch that is built: then the newer script does the work. */
+function useNewestScript() {
+    if (value("--repo")) return
+    const { branch } = readPlan()
+    const place = ".claude/skills/start-build"
+    const getCopy = (repo) => ({ repo, changed: Number(git(repo, "log", "-1", "--format=%ct", "--", place)) })
+    const others = [mainRepo, branch && findWorktree(git(mainRepo, "worktree", "list", "--porcelain"), branch)].filter((repo) => repo && existsSync(join(repo, place, "build.mjs")))
+    const newest = newestCopy(getCopy(git(HERE, "rev-parse", "--show-toplevel")), others.map(getCopy))
+    const script = join(newest.repo, place, "build.mjs")
+    if (script === join(HERE, "build.mjs")) return
+    say(`Using the newer script in ${newest.repo}`)
+    process.exit(spawnSync(process.execPath, [script, ...argv], { stdio: "inherit" }).status ?? 1)
+}
+useNewestScript()
 
 function finish(result, text) {
     console.log(text)
@@ -299,7 +317,7 @@ async function look(plan, rows) {
     const size = Math.ceil(rows.length / Math.ceil(rows.length / ROWS))
     const groups = Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size))
     const parts = groups.map((_, i) => join(out, `report-${round}-${i + 1}.md`))
-    for (const [i, group] of groups.entries()) {
+    for (const [i, group] of inApp ? groups.entries() : []) {
         const checker = getSession(`check-${round}-${i + 1}`, `Look at the app${name}, ${group[0].id} to ${group.at(-1).id}`, CHECKER)
         if (checker.done) continue
         const promptFile = join(out, `${checker.id}.md`)
@@ -313,7 +331,7 @@ async function look(plan, rows) {
     }
     const getOpen = (path) => (existsSync(path) ? parseReport(readFileSync(path, "utf8")).open : [])
     if (!looked.found) {
-        writeFileSync(report, parts.map((path) => readFileSync(path, "utf8").trim()).join("\n\n") + "\n") // prettier-ignore
+        writeFileSync(report, parts.filter((path) => existsSync(path)).map((path) => readFileSync(path, "utf8").trim()).join("\n\n") + "\n") // prettier-ignore
         Object.assign(looked, { report, found: [...getOpen(report), ...getOpen(review)], repaired: 0 })
         save()
     }
@@ -329,6 +347,13 @@ async function look(plan, rows) {
             await tell(repairer, `Somebody checked the finished work and found these mistakes. Find the cause of each and repair it, with a test where it is logic. If one is not a mistake, leave it and say why. End with DONE.\n\n${mistakes}`) // prettier-ignore
             again.started = true
             save()
+        }
+        if (!inApp) {
+            // nobody looks again: the owner confirms it in the demo, and the report says so
+            const repaired = [readFileSync(report, "utf8"), existsSync(review) ? readFileSync(review, "utf8") : ""].join("\n").replace(/^- open:/gim, "- fixed:").replace(/^(\|[^|]*\|) *open *\|/gim, "$1 fixed |") // prettier-ignore
+            writeFileSync(report, `${repaired.trim()}\n\nThe one who repaired it said: ${state.sessions.filter((session) => session.id.startsWith("step-repairs")).at(-1)?.answer || ""}\n`)
+            looked.found = []
+            break
         }
         await startApp()
         const againFile = join(out, `${again.id}.md`)
@@ -356,8 +381,13 @@ function publish(plan) {
     const gh = (...args) => execFileSync("gh", ["pr", ...args, ...repo], { cwd: state.tree, encoding: "utf8" }).trim()
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""
-    const rows = parseReport(report).rows.map((row) => `- ${plan.rows.find((known) => known.id === row.id)?.what || row.id}: ${row.result}`)
-    const text = `${plan.owner}\n\n## Looked at in the app\n\n${rows.join("\n")}\n\n${forReader(report).join("\n")}`
+    const seen = parseReport(report).rows
+    const words = { ok: "seen in the app", fixed: "repaired, not looked at again", open: "open" }
+    const rows = plan.rows.map(({ id, what }) => {
+        const result = seen.find((row) => row.id === id)?.result
+        return `- ${what}: ${inApp ? result || "not looked at" : words[result] || result || "not looked at yet"}`
+    })
+    const text = `${plan.owner}\n\n## ${inApp ? "Looked at in the app" : "To confirm in the demo"}\n\n${rows.join("\n")}\n\n${forReader(report).join("\n")}`
 
     // one branch is one pull request, also when another plan made it
     const [known] = JSON.parse(gh("list", "--head", state.branch, "--state", "open", "--json", "url,body"))
@@ -390,7 +420,7 @@ async function main() {
     const rows = plan.rows.filter((row) => !state.checked.includes(row.id))
     if (rows.length) await look(plan, rows)
 
-    if (state.tested !== git(state.tree, "rev-parse", "HEAD")) {
+    if (inApp && state.tested !== git(state.tree, "rev-parse", "HEAD")) {
         await checksPass(() => getRepairer(plan), "--app")
         commit("fix: the app test")
         state.tested = git(state.tree, "rev-parse", "HEAD")

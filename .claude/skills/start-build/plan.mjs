@@ -148,6 +148,9 @@ export function findWorktree(list, branch) {
     return entry ? entry.split("\n")[0].replace("worktree ", "") : null
 }
 
+/** The copy of these scripts that was changed last: the owner's newest instructions count, on whatever branch they are. */
+export const newestCopy = (own, others) => others.reduce((best, copy) => (copy.changed > best.changed ? copy : best), own)
+
 /** The parts of AGENTS.md that help to write code. The rest is about sessions. */
 export const projectRules = (agents) =>
     ["Words", "Where things are", "Rules from the owner", "Traps in the code"]
