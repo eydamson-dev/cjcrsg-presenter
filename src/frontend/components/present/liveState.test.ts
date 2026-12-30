@@ -229,6 +229,21 @@ describe("verses from the Bible page", () => {
         await update()
         expect(mocks.showVersesInPlace).toHaveBeenCalledTimes(2)
     })
+    it("take a look again that was used before they were cleared", async () => {
+        const setNumbers = async (verseNumbers: boolean) => {
+            scriptureSettings.update((a: any) => ({ ...a, verseNumbers }))
+            await update()
+        }
+        await putVerses()
+        await setNumbers(false)
+        await put({})
+        await setNumbers(true)
+        await putVerses()
+        expect(mocks.showVersesInPlace).toHaveBeenCalledTimes(1)
+
+        await setNumbers(false)
+        expect(mocks.showVersesInPlace).toHaveBeenCalledTimes(2)
+    })
     it("are tried once when the Bible can not be read, and again after unlocking", async () => {
         await putVerses()
         mocks.showVersesInPlace.mockResolvedValue(false)

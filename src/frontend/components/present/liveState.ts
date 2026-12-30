@@ -185,12 +185,14 @@ const toText = (value: unknown) => JSON.stringify(value, (key, a) => (key === "a
 
 function hasEditedVerses(outputId: string, { out, stageOutput }: Output) {
     if (out?.slide?.id !== "temp" || !out.slide.scripture || stageOutput) {
+        if (shownVerses[outputId]) triedLook = ""
         delete shownVerses[outputId]
         return false
     }
 
     const key = JSON.stringify([out.slide, out.refresh || 0, out.edited || 0])
     if (shownVerses[outputId]?.key !== key) {
+        triedLook = ""
         const templateIds = getVerseTemplates(outputId)
         shownVerses[outputId] = { key, templateIds, look: getVersesLook(templateIds, get(shownTemplates)) }
     }
@@ -248,7 +250,7 @@ function getBackground(show: Show, ref: LayoutRef[], index: number): ShownBackgr
 
 const isSameBackground = (a: ShownBackground, b: ShownBackground) => a.path === b.path && a.look === b.look
 
-// the Bible can fail to load, and then these verses wait for the next change
+// the Bible can fail to load, and then these verses wait for the next change. It is forgotten when other verses are put on screen, or none
 let triedLook = ""
 
 /** Puts the edited version of the slide, overlays, files, timers and templates on screen. */
