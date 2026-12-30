@@ -30,8 +30,10 @@
     async function load() {
         const settings = get(ai).llm || {}
         failed = false
+        const reading = readModels(settings)
+        // a kept list is there by now
         loading = !get(modelLists)[listKey(settings)]
-        const list = await readModels(settings)
+        const list = await reading
         loading = false
         failed = !list.length
 

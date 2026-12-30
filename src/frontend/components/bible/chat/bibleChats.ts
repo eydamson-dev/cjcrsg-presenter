@@ -4,7 +4,7 @@ import type { AiFailReason, AIProviderId, ModelOption } from "../../../../types/
 import type { LlmSettings } from "../../../../types/ai/AiSettings"
 import { Main } from "../../../../types/IPC/Main"
 import { requestMain, sendMain } from "../../../IPC/main"
-import { activePopup, ai, projects, projectTemplates, scriptures } from "../../../stores"
+import { activePopup, ai, projects, projectTemplates, saved, scriptures } from "../../../stores"
 import { isMainWindow, newToast } from "../../../utils/common"
 import { translateText } from "../../../utils/language"
 import { openService } from "../../service/openService"
@@ -221,21 +221,56 @@ export function getHistory(messages: ChatMessage[]): AskMessage[] {
 
 // MODELS
 
-/** The lists of models that were read, kept until the app closes. */
+/** The lists of models of this start. The one of the connection in use is also kept in the settings, for the next start. */
 export const modelLists = writable<{ [key: string]: ModelOption[] }>({})
 
-/** Empty when the list of the connected AI can not be read. */
+// an answer that is still on its way belongs to the connection before
+let connection = 0
+
+/** Empty when the list of the connected AI can not be read. A kept list is given at once, the new one comes to "modelLists" later. */
 export async function readModels(llm: LlmSettings): Promise<ModelOption[]> {
     const key = listKey(llm)
-    const kept = get(modelLists)[key]
-    if (kept) return kept
+    const read = get(modelLists)[key]
+    if (read) return read
 
+    const kept = get(ai).llm?.kept
+    if (kept?.key !== key) return fetchModels(llm)
+
+    modelLists.update((a) => ({ ...a, [key]: kept.models }))
+    fetchModels(llm).catch((err) => console.error("The list of models was not read:", err))
+    return kept.models
+}
+
+async function fetchModels(llm: LlmSettings): Promise<ModelOption[]> {
+    const key = listKey(llm)
+    const asked = connection
     const providerId = llm.provider as AIProviderId
     const result = await requestMain(Main.AI_LIST_MODELS, { providerId, address: providerId === "custom" ? llm.address : undefined, plan: llm.plan })
     if (!Array.isArray(result) || !result.length) return []
 
+    if (asked !== connection) return result
     modelLists.update((a) => ({ ...a, [key]: result }))
+    keepModels(key, result)
     return result
+}
+
+function keepModels(key: string, models: ModelOption[]) {
+    // read now: another model or level can have been chosen meanwhile
+    const llm = get(ai).llm
+    if (!llm || listKey(llm) !== key) return
+
+    const wasSaved = get(saved)
+    ai.update((a) => ({ ...a, llm: { ...llm, kept: { key, models } } }))
+    sendMain(Main.SET_STORE_VALUE, { file: "SETTINGS", key: "ai", value: get(ai) })
+    // it is stored now, and should not ask the user to save
+    if (wasSaved) saved.set(true)
+}
+
+/** After "AI settings": another connection or key can have other models. The settings are saved by the caller. */
+export function forgetModels() {
+    connection++
+    ai.update((a) => (a.llm ? { ...a, llm: { ...a.llm, kept: undefined } } : a))
+    modelLists.set({})
 }
 
 // LIST

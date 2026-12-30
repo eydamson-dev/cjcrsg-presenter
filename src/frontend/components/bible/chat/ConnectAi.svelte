@@ -12,7 +12,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import Loader from "../../main/Loader.svelte"
-    import { modelLists } from "./bibleChats"
+    import { forgetModels } from "./bibleChats"
     import { AI_CHOICES, chosenModel, failText, startModel, withModel } from "./connectAi"
     import ModelList from "./ModelList.svelte"
 
@@ -131,11 +131,11 @@
             a.llm = withModel({ ...a.llm, provider: data.providerId, address: data.address ?? a.llm?.address, plan: result.plan, thinkLonger }, chosen)
             return a
         })
+        // another key can have other models
+        forgetModels()
         // the key is saved right away, so what belongs to it is too
         sendMain(Main.SET_STORE_VALUE, { file: "SETTINGS", key: "ai", value: get(ai) })
         llmSession.refreshConfig()
-        // another key can have other models
-        modelLists.set({})
 
         if (closed) return
         if (result.plan === "zen") zen = true

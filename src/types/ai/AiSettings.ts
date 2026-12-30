@@ -1,4 +1,4 @@
-import type { ModelEffort } from "./Ai"
+import type { ModelEffort, ModelOption } from "./Ai"
 
 export interface AiSettings {
     enabled?: boolean
@@ -42,6 +42,7 @@ export interface LlmSettings {
     effort?: ModelEffort // opencode, of the chosen model
     thinkLonger?: boolean
     times?: { [key: string]: number[] } // seconds of the last answers, see aiModels.ts
+    kept?: { key: string; models: ModelOption[] } // the last list of models, with its listKey
 }
 
 export type ConfidenceLevels = "ask" | "highest" | "high" | "medium"

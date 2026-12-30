@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ ask: vi.fn(), toast: vi.fn(), saved: {} as any, loads: vi.fn(), saves: vi.fn(), isMain: true, stores: {} as any }))
 // the same ones after a restart
-Object.assign(mocks.stores, Object.fromEntries(["activePopup", "ai", "projects", "projectTemplates", "scriptures", "service"].map((id) => [id, writable({})])))
+Object.assign(mocks.stores, Object.fromEntries(["activePopup", "ai", "saved", "projects", "projectTemplates", "scriptures", "service"].map((id) => [id, writable({})])))
 vi.mock("../../../stores", () => mocks.stores)
 vi.mock("../../../utils/common", () => ({ isMainWindow: () => mocks.isMain, newToast: mocks.toast }))
 vi.mock("../../../utils/language", () => ({ translateText: (id: string) => (id === "bible.without_service" ? "Without a service" : "Unnamed") }))
@@ -223,6 +223,59 @@ describe("the list of models", () => {
             ["AI_LIST_MODELS", { providerId: "opencode", address: undefined, plan: "go" }],
             ["AI_LIST_MODELS", { providerId: "opencode", address: undefined, plan: "go" }]
         ])
+    })
+
+    const old = [{ id: "kimi-k3", name: "Kimi K3" }]
+    const fresh = [{ id: "glm", name: "GLM" }]
+    const keptList = () => get<any>(mocks.stores.ai).llm.kept
+    async function startWithKept(key = "opencode  go") {
+        mocks.stores.ai.set({ llm: { ...llm, kept: { key, models: old } } })
+        mocks.stores.saved.set(true)
+        await restart()
+        mocks.loads.mockReset()
+    }
+
+    it("gives the kept list at once and reads the new one once, keeping what was chosen meanwhile", async () => {
+        await startWithKept()
+        let answerList: (list: any) => void = () => {}
+        mocks.loads.mockImplementationOnce(() => new Promise((resolve) => (answerList = resolve)))
+        expect(await chat.readModels(llm)).toEqual(old)
+
+        mocks.stores.ai.update((a: any) => ({ llm: { ...a.llm, model: "glm" } }))
+        answerList(fresh)
+        await vi.waitFor(() => expect(keptList()).toEqual({ key: "opencode  go", models: fresh }))
+        expect(await chat.readModels(llm)).toEqual(fresh)
+        expect(mocks.loads).toHaveBeenCalledTimes(1)
+        expect(mocks.saved.llm).toMatchObject({ model: "glm", kept: { models: fresh } })
+        expect(get(mocks.stores.saved)).toBe(true)
+    })
+
+    it("keeps the kept list when the new one can not be read", async () => {
+        await startWithKept()
+        mocks.loads.mockResolvedValueOnce([])
+        expect(await chat.readModels(llm)).toEqual(old)
+        expect(await chat.readModels(llm)).toEqual(old)
+        expect(keptList().models).toEqual(old)
+        expect(mocks.saves).not.toHaveBeenCalled()
+    })
+
+    it("does not use the list of another connection", async () => {
+        await startWithKept("ollama  ")
+        mocks.loads.mockResolvedValueOnce(fresh)
+        expect(await chat.readModels(llm)).toEqual(fresh)
+    })
+
+    it("forgets the list after a changed connection, also an answer still on its way", async () => {
+        await startWithKept()
+        let answerList: (list: any) => void = () => {}
+        mocks.loads.mockImplementationOnce(() => new Promise((resolve) => (answerList = resolve)))
+        await chat.readModels(llm)
+
+        chat.forgetModels()
+        answerList(fresh)
+        await Promise.resolve()
+        expect(keptList()).toBeUndefined()
+        expect(get(chat.modelLists)).toEqual({})
     })
 })
 
