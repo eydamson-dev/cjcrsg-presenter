@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems, withProgress } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -283,4 +283,13 @@ test("the pull request names no rows and no pictures", () => {
 test("a word that is in no language file is found, in new lines only", () => {
     const diff = ['+    <T id={mode ? "actions.options" : "actions.close"} />', "+    translateText('actions.close', $dictionary)", '-    <T id="actions.gone" />', '+    { label: "context.star" }', '+    load("media.png")'].join("\n")
     assert.deepEqual(missingWords(diff, { actions: { close: "Close" }, context: {}, media: {} }), ["actions.options is not in public/lang/en.json", "context.star is not in public/lang/en.json"])
+})
+
+test("the plan shows a green check at each finished step, and stays the same plan", () => {
+    const text = "---\ntitle: A\n---\n\n## Owner\n\nGoal\n\n## Steps\n\n### 1. One\n\n- model: haiku\n\nDo $& it\n\n### 2. Two\n\n- done: abc\n\n### 3. Three\n\nMore\n"
+    const marked = withProgress(text, ["1"])
+    assert.match(marked, /2 of 3 steps/)
+    assert.match(marked, /- ✅ 1\. One\n- ✅ 2\. Two\n- ⬜ 3\. Three\n\n## Owner/)
+    assert.deepEqual(parsePlan(marked), parsePlan(text))
+    assert.equal(withProgress(marked, ["1"]), marked)
 })
