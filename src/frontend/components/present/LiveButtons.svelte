@@ -48,7 +48,7 @@
         </MaterialButton>
 
         {#if isCleared && $outputCache && $outputCache?.slide?.type !== "ppt"}
-            <MaterialButton variant="outlined" style="flex: 1;padding: 8px;" title="preview.restore_output" disabled={$outLocked || !enableRestore} on:click={restoreOutput}>
+            <MaterialButton variant="outlined" style="flex: 1;min-width: max-content;padding: 8px;" title="preview.restore_output" disabled={$outLocked || !enableRestore} on:click={restoreOutput}>
                 <T id="present.show_again" />
             </MaterialButton>
         {:else}

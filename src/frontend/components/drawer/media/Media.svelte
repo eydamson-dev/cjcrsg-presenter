@@ -177,6 +177,8 @@
         if (tab === "online" && where === "slide" && (site === "youtube" || site === "vimeo")) return "media.player_tip_slide"
         return isItem ? `media.item_tip_${where}` : `media.picture_tip_${where}`
     }
+    // the folder path or audio button in the bottom corner, which can be wide
+    $: hasLeftBar = !isProviderSection && !["colors", "online", "inputs", "all", "favourites"].includes(active || "") && (rootPath !== path || !!hasAudio.count)
     // the search can change it from outside
     $: onlineTab = $drawerTabsData.media?.openedSubSubTab?.online || "youtube"
     $: if (active === "online" && onlineTab === "pixabay" && (searchValue !== null || activeView)) loadFilesAsync()
@@ -620,7 +622,7 @@
 
 <!-- MAIN -->
 
-<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
+<div class="scroll" class:tipped={!!tip} style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;">
         {#if isProviderSection && activeProviderId}
             <ContentLibraryBrowser providerId={activeProviderId} columns={$mediaOptions.columns} {searchValue} />
@@ -711,7 +713,7 @@
 <!-- NAV -->
 
 {#if tip}
-    <div class="tip">
+    <div class="tip" class:above={hasLeftBar}>
         <span><T id={tip} /></span>
     </div>
 {/if}
@@ -724,7 +726,7 @@
     {#if onlineTabs.includes(onlineTab)}
         <FloatingInputs onlyOne>
             <MaterialButton
-                title="groups.toggle_global_group"
+                title="media.add_to_media_tab"
                 on:click={() => {
                     popupData.set({ active: onlineTab })
                     activePopup.set("create_online")
@@ -822,6 +824,8 @@
 <style>
     .tabs {
         display: flex;
+        /* a second row in a small window, so the names are whole */
+        flex-wrap: wrap;
         position: relative;
         background-color: var(--primary-darkest);
         align-items: stretch;
@@ -832,6 +836,7 @@
         border: none !important;
         border-bottom: 1px solid var(--primary-lighter) !important;
         padding: 8px;
+        min-width: max-content;
     }
     .tabs :global(button.isActive) {
         border-bottom: 1px solid var(--secondary) !important;
@@ -857,23 +862,32 @@
     .grid :global(svelte-virtual-list-viewport) {
         width: 100%;
         padding: 5px;
-        /* the last row is not behind the line of help */
+        /* the last row is not behind the floating buttons */
         padding-bottom: 55px;
     }
     .grid :global(.content-library .grid),
     .grid :global(.content-library .categories) {
         padding-bottom: 55px;
     }
+    /* the line of help below is as high as the floating buttons, so they are not over the list */
+    .scroll.tipped :global(svelte-virtual-list-viewport),
+    .scroll.tipped :global(.grid .grid),
+    .scroll.tipped :global(.content-library .categories),
+    .scroll.tipped :global(.gridgap),
+    .scroll.tipped :global(.alsoFound.room) {
+        padding-bottom: 5px;
+    }
 
-    /* between the floating buttons, and cut off when there is little room */
+    /* a row of its own, between the floating buttons */
     .tip {
-        position: absolute;
-        bottom: 17px;
-        inset-inline: 220px;
-        z-index: 1;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 52px;
+        padding: 4px 220px;
 
         text-align: center;
-        pointer-events: none;
     }
     .tip span {
         display: inline-block;
@@ -889,11 +903,20 @@
         border-radius: 20px;
         opacity: 0.85;
     }
-    /* there is no room between the buttons */
+    /* above the buttons when there is no room between them */
+    .tip.above {
+        min-height: 0;
+        margin-bottom: 52px;
+        padding-inline: 8px;
+    }
+    .tip.above span {
+        white-space: normal;
+    }
     @media screen and (max-width: 1150px) {
         .tip {
-            bottom: 52px;
-            inset-inline: 8px;
+            min-height: 0;
+            margin-bottom: 52px;
+            padding-inline: 8px;
         }
         .tip span {
             white-space: normal;

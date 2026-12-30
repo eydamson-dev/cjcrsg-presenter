@@ -320,6 +320,7 @@
     },
     "media": {
         "colors": "Colors",
+        "add_to_media_tab": "Add to the Media tab",
         "select_tip": "Click to select. The play button shows it on the screen",
         "picture_tip_song": "Drag a picture to the song, or right-click it, to use it as background",
         "picture_tip_slide": "Drag a picture to add it to the slide. Right-click it to use it as background",

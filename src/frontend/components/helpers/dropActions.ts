@@ -20,13 +20,14 @@ import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
 import { getBackgroundSource } from "../present/backgroundSource"
 import { applyBackground } from "../present/backgroundTarget"
+import { getDroppedPictureBox } from "../present/pictureSize"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
 import { history } from "./history"
-import { downloadOnlineMedia, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
+import { downloadOnlineMedia, encodeFilePath, getExtension, getFileName, getMediaLayerType, getMediaStyle, getMediaType, removeExtension } from "./media"
 import { addToPos, getIndexes, mover } from "./mover"
-import { updateActiveSceneOutputs } from "./output"
+import { getResolution, updateActiveSceneOutputs } from "./output"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
@@ -47,6 +48,43 @@ function getId(drag: Selected): string {
 
 type Data = { drag: Selected; drop: DropData }
 type Keys = { shiftKey: boolean; ctrlKey: boolean; altKey: boolean }
+
+// reading the size takes a moment
+async function addMediaItems(sources: string[]) {
+    const openSlide = () => JSON.stringify([get(activePage), get(activeShow)?.id, get(activeEdit).type, get(activeEdit).id, get(activeEdit).slide])
+    const droppedOn = openSlide()
+    const sizes = await Promise.all(sources.map(getPictureSize))
+    // another slide was opened meanwhile
+    if (openSlide() !== droppedOn) return
+
+    sources.forEach((src, i) => {
+        const type = getMediaType(getExtension(src))
+        if (type === "audio") return addItem("media", null, { src })
+
+        const box = getDroppedPictureBox(getResolution(), sizes[i])
+        addItem("media", null, { src }, "", { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+    })
+}
+
+/** Null if it can't be read in 2 seconds. */
+function getPictureSize(src: string) {
+    return new Promise<{ width: number; height: number } | null>((resolve) => {
+        const type = getMediaType(getExtension(src))
+        if (!src || type === "audio") return resolve(null)
+
+        const timeout = setTimeout(() => resolve(null), 2000)
+        const done = (width: number, height: number) => {
+            clearTimeout(timeout)
+            resolve(width && height ? { width, height } : null)
+        }
+
+        const elem = type === "video" ? document.createElement("video") : new Image()
+        if (elem instanceof HTMLVideoElement) elem.onloadedmetadata = () => done(elem.videoWidth, elem.videoHeight)
+        else elem.onload = () => done(elem.naturalWidth, elem.naturalHeight)
+        elem.onerror = () => done(0, 0)
+        elem.src = encodeFilePath(src)
+    })
+}
 
 export const dropActions = {
     slides: ({ drag, drop }: Data, history: History, keys?: Keys) => dropActions.slide({ drag, drop }, history, keys),
@@ -537,11 +575,9 @@ export const dropActions = {
         }
 
         if (drag.id === "media" || drag.id === "files") {
-            drag.data.forEach((file) => {
-                const src = file.path || window.api.showFilePath(file) || (typeof file === "string" ? file : "")
-                if (isStage) addStageItem("media", { src })
-                else addItem("media", null, { src })
-            })
+            const sources: string[] = drag.data.map((file) => file.path || window.api.showFilePath(file) || (typeof file === "string" ? file : ""))
+            if (isStage) sources.forEach((src) => addStageItem("media", { src }))
+            else addMediaItems(sources)
         } else if (drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "omt" || drag.id === "blackmagic" || drag.id === "vdo") {
             drag.data.forEach((device) => {
                 const deviceData = {

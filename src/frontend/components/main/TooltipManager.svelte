@@ -81,7 +81,7 @@
                 // the button can be gone by now, for example when its window was closed
                 if (!target.getClientRects().length) return
 
-                parsed = extractShortcuts(title)
+                parsed = extractShortcuts(target.getAttribute("data-title") || title)
 
                 tooltipStyle = ""
 
@@ -113,6 +113,11 @@
     }
 
     let currentTarget: HTMLElement | null = null
+    // a button can change its hint while the mouse stays on it
+    const titleObserver = new MutationObserver(() => {
+        const title = currentTarget?.getAttribute("data-title")
+        if (visible && title) parsed = extractShortcuts(title)
+    })
     function handleMouseMove(e: MouseEvent) {
         let target = e.target?.closest("[data-title]") as HTMLElement
         // check parent for content if empty
@@ -128,6 +133,8 @@
             if (timeout) clearTimeout(timeout)
             timeout = null
             currentTarget = target
+            titleObserver.disconnect()
+            titleObserver.observe(target, { attributes: true, attributeFilter: ["data-title"] })
         }
 
         showTooltip(target, e)
@@ -151,6 +158,7 @@
         window.addEventListener("mouseout", handleMouseOut)
 
         return () => {
+            titleObserver.disconnect()
             window.removeEventListener("mousemove", handleMouseMove)
             window.removeEventListener("mousedown", hideTooltip)
             window.removeEventListener("mouseout", handleMouseOut)
