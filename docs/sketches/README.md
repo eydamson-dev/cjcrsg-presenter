@@ -275,6 +275,7 @@ The pictures are in the owner's vault, not in this repository.
 - **Letter case in the editor.** Capitals and small letters (ABC, abc) show in the editor too, not only on the screen.
 - **Slider on the slides strip.** The slider of the right panel is also on the strip. ("Yes, accept it")
 - **Output button.** A click turns the output on or off. A right click opens a small menu. The default is the second monitor, and the output is on when the app opens. A click turns it off without a second question: "clikcing the button just turns it on or off, and i dont have to confirm again jsut to turn it off". The owner knows the risk: one wrong click in a service turns the screen off.
+- **Auto size.** Three buttons, None, Shrink and Grow, right after Style, in place of the "Auto size" list: "instead of a drop down i want it to be just a press of a button", "put it after the styles". On songs, presentations and the Bible page.
 
 Not wanted: a "turn off" button in the window, three choices for the output, an app that asks at the start.
 
