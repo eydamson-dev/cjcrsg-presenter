@@ -74,7 +74,7 @@ export function getStyledSpeed(fileSpeed: string | undefined, style: BackgroundS
 
 const round = (value: number) => Number(value.toFixed(4))
 // a size for a slide of 1080 high, that is as large in a small preview
-const toHeight = (pixels: number) => `${round(pixels / 10.8)}cqh`
+export const toHeight = (pixels: number) => `${round(pixels / 10.8)}cqh`
 
 /** Lays the style of a song, slide or template over the one of the file. */
 export function layBackgroundStyle(mediaStyle: MediaStyle, style: BackgroundStyle | undefined): MediaStyle {

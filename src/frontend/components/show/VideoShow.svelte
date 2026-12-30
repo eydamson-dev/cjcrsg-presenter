@@ -10,7 +10,7 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { addVideoMarker, enableSubtitle, encodeFilePath, getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
-    import { getActiveOutputs, getFirstActiveOutput, setOutput } from "../helpers/output"
+    import { getActiveOutputs, getFirstActiveOutput, getResolution, setOutput } from "../helpers/output"
     import { joinTime, secondsToTime } from "../helpers/time"
     import FloatingBadge from "../input/FloatingBadge.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -23,6 +23,7 @@
     import VideoSlider from "../output/VideoSlider.svelte"
     import { clearSlide } from "../output/clear"
     import MediaControls from "../output/tools/MediaControls.svelte"
+    import FileBox from "../present/FileBox.svelte"
     import { previewVideo } from "../present/fileTools"
     import Player from "../system/Player.svelte"
     import { formatVTT, SRTtoVTT } from "./media/subtitles"
@@ -110,6 +111,7 @@
     // background output
     $: outputId = $playingVideos.find((a) => a.path === mediaPath)?.linkedOutputIds?.[0] || getFirstActiveOutput()?.id || ""
     $: currentOutput = outputId ? $outputs[outputId] || null : null
+    $: resolution = getResolution(null, { $outputs, $styles }, false, outputId)
 
     // outBackground.subscribe(backgroundChanged)
     $: background = currentOutput?.out?.background || {}
@@ -409,22 +411,24 @@
             {#if type === "player"}
                 <Player id={showId} {outputId} preview bind:videoData bind:videoTime />
             {:else if mediaPath}
-                <!-- TODO: use Video.svelte element instead -->
-                <!-- TODO: on:error={videoError} - ERR_FILE_NOT_FOUND -->
-                {#if mediaStyle.fit === "blur"}
-                    <video style={mediaStyleBlurString} src={encodeFilePath(mediaPath)} bind:this={blurVideo} bind:paused={blurPausedState} loop={videoData.loop} muted />
-                {/if}
-                {@const mainVol = $audioChannelsData.main?.volume ?? 1}
-                <video style={mediaStyleString} src={encodeFilePath(mediaPath)} on:loadedmetadata={onLoad} on:playing={onPlay} on:ended={previewEnded} bind:this={video} bind:currentTime={videoTime} bind:paused={videoData.paused} bind:duration={videoData.duration} bind:muted={videoData.muted} volume={Math.min(1, Math.max(0, mainVol))} loop={videoData.loop}>
-                    <track kind="captions" src="" label="No captions available" />
-                    {#each tracks as track}
-                        <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />
-                    {/each}
-                </video>
+                <FileBox path={mediaPath} {mediaStyle} box={(hasTools && isStandalone && mediaStyle.box) || ""} resolution={hasTools ? resolution : null}>
+                    <!-- TODO: use Video.svelte element instead -->
+                    <!-- TODO: on:error={videoError} - ERR_FILE_NOT_FOUND -->
+                    {#if mediaStyle.fit === "blur"}
+                        <video style={mediaStyleBlurString} src={encodeFilePath(mediaPath)} bind:this={blurVideo} bind:paused={blurPausedState} loop={videoData.loop} muted />
+                    {/if}
+                    {@const mainVol = $audioChannelsData.main?.volume ?? 1}
+                    <video style={mediaStyleString} src={encodeFilePath(mediaPath)} on:loadedmetadata={onLoad} on:playing={onPlay} on:ended={previewEnded} bind:this={video} bind:currentTime={videoTime} bind:paused={videoData.paused} bind:duration={videoData.duration} bind:muted={videoData.muted} volume={Math.min(1, Math.max(0, mainVol))} loop={videoData.loop}>
+                        <track kind="captions" src="" label="No captions available" />
+                        {#each tracks as track}
+                            <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURIComponent(track.vtt)}" />
+                        {/each}
+                    </video>
 
-                {#if softLoopValue > 0 && videoData.loop}
-                    <video style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(mediaPath)} muted loop={videoData.loop} />
-                {/if}
+                    {#if softLoopValue > 0 && videoData.loop}
+                        <video style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(mediaPath)} muted loop={videoData.loop} />
+                    {/if}
+                </FileBox>
             {/if}
         </HoverButton>
     </div>

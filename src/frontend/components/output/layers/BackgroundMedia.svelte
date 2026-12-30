@@ -9,6 +9,7 @@
     import VdoNinjaStream from "../../drawer/live/VDONinjaStream.svelte"
     import { getMediaStyle } from "../../helpers/media"
     import { changeStyle, getElementCSS, getFrameCSS, layBackgroundStyle } from "../../present/backgroundStyle"
+    import FileBox from "../../present/FileBox.svelte"
     import { shownMedia } from "../../present/heldEdits"
     import Player from "../../system/Player.svelte"
     import Camera from "../Camera.svelte"
@@ -47,6 +48,9 @@
     let mediaStyle: MediaStyle = {}
     $: if (data && currentStyle) mediaStyle = getMediaStyle($shownMedia[id], currentStyle) // { ...$shownMedia[id], ...data }
 
+    // not behind the words of a song
+    $: box = (data.isStandalone && mediaStyle.box) || ""
+
     // everything that is not a file gets its style from the elements around it
     $: elementCSS = getElementCSS(data.style)
     $: frameCSS = elementCSS ? getFrameCSS({ backgroundStyle: ownStyle }) : ""
@@ -55,7 +59,9 @@
 <OutputTransition {transition} inTransition={transition.in} outTransition={transition.out} on:outrostart={() => (fadingOut = true)}>
     {#if type === "media"}
         <!-- on:ended={videoEnded} -->
-        <Media {outputId} path={id} {data} {animationStyle} {mirror} mediaStyle={layBackgroundStyle(mediaStyle, data.style)} {fadingOut} {layerable} on:loaded />
+        <FileBox path={id} {mediaStyle} {box}>
+            <Media {outputId} path={id} {data} {animationStyle} {mirror} mediaStyle={{ ...layBackgroundStyle(mediaStyle, data.style), box }} {fadingOut} {layerable} on:loaded />
+        </FileBox>
     {:else}
         <div class="around" class:styled={elementCSS} style={frameCSS}>
             <div class="around" class:styled={elementCSS} style={elementCSS}>

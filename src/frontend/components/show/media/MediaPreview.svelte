@@ -6,10 +6,11 @@
     import Image from "../../drawer/media/Image.svelte"
     import Icon from "../../helpers/Icon.svelte"
     import { cropImageToBase64, getMedia, getMediaLayerType, getMediaStyle } from "../../helpers/media"
-    import { getActiveOutputs, getCurrentStyle, setOutput } from "../../helpers/output"
+    import { getActiveOutputs, getCurrentStyle, getResolution, setOutput } from "../../helpers/output"
     import FloatingBadge from "../../input/FloatingBadge.svelte"
     import HoverButton from "../../inputs/HoverButton.svelte"
     import { clearSlide } from "../../output/clear"
+    import FileBox from "../../present/FileBox.svelte"
     import Center from "../../system/Center.svelte"
     import VideoShow from "../VideoShow.svelte"
     import WebsiteShow from "../WebsiteShow.svelte"
@@ -44,6 +45,8 @@
     $: outputId = getActiveOutputs($outputs)[0]
     $: currentOutput = $outputs[outputId] || {}
     $: currentStyle = getCurrentStyle($styles, currentOutput.style)
+
+    $: resolution = getResolution(null, { $outputs, $styles }, false, outputId)
 
     let mediaStyle: MediaStyle = {}
     $: mediaData = $media[mediaPath] || {}
@@ -104,17 +107,19 @@
                         setOutput("background", { path: mediaPath, type: "image", ...mediaStyle, fit: mediaData.fit || "", isStandalone })
                     }}
                 >
-                    {#if croppedSrc}
-                        {#if mediaStyle.fit === "blur"}
-                            <img style={mediaStyleBlurString} src={croppedSrc} alt="" draggable="false" />
+                    <FileBox path={mediaPath} {mediaStyle} box={(hasTools && isStandalone && mediaStyle.box) || ""} resolution={hasTools ? resolution : null}>
+                        {#if croppedSrc}
+                            {#if mediaStyle.fit === "blur"}
+                                <img style={mediaStyleBlurString} src={croppedSrc} alt="" draggable="false" />
+                            {/if}
+                            <img style="position: absolute;top: 0;left: 0;{mediaStyleString}" src={croppedSrc} alt={show.name || ""} draggable="false" />
+                        {:else}
+                            {#if mediaStyle.fit === "blur"}
+                                <Image style={mediaStyleBlurString} src={mediaPath} alt="" />
+                            {/if}
+                            <Image style={mediaStyleString} src={mediaPath} alt={show.name || ""} />
                         {/if}
-                        <img style="position: absolute;top: 0;left: 0;{mediaStyleString}" src={croppedSrc} alt={show.name || ""} draggable="false" />
-                    {:else}
-                        {#if mediaStyle.fit === "blur"}
-                            <Image style={mediaStyleBlurString} src={mediaPath} alt="" />
-                        {/if}
-                        <Image style={mediaStyleString} src={mediaPath} alt={show.name || ""} />
-                    {/if}
+                    </FileBox>
                 </HoverButton>
             </div>
         {/if}

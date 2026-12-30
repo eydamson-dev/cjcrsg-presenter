@@ -119,7 +119,7 @@ const positive = (value: number) => Math.max(0, value)
 const percent = (value: number) => Math.min(100, positive(value))
 
 /** Null takes a style off. */
-function setStyles(style: string, changes: { [key: string]: string | null }) {
+export function setStyles(style: string, changes: { [key: string]: string | null }) {
     Object.entries(changes).forEach(([key, value]) => {
         if (value === null && getStyles(style)[key] === undefined) return
         style = addStyleString(style, [key, value])
