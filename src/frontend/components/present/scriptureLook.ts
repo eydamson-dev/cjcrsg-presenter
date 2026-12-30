@@ -10,7 +10,7 @@ import { isSlideLocked } from "../helpers/show"
 import { loadAll } from "../library/moveItems"
 import { canChangeShow } from "./setBackground"
 import { canChangeTemplate, changeScripture, getOpenShowIds, startChoice } from "./templateBackgrounds"
-import { isTextItem } from "./textStyles"
+import { changeTextItem, isTextItem, type TextChange } from "./textStyles"
 import { changeItemWithTool, type ToolChange } from "./textTools"
 
 // The look of all scripture: its templates, and the scripture in the open service. What is on the screen waits for "Update screen".
@@ -53,8 +53,9 @@ export function getShowPart(item: Item, slide: Slide): ScripturePart | null {
 // TEXT
 
 /** Changes the text of all verses, or of all references. Moving a slider is one step to undo. Returns false if nothing could be changed. */
-export function changeScriptureText(part: ScripturePart, change: ToolChange, defaultStyle = "") {
-    const key = ["scripture_text", part, change.id, change.key || "", change.valueIndex ?? ""].join("_")
+export function changeScriptureText(part: ScripturePart, change: ToolChange | TextChange, defaultStyle = "") {
+    const isTool = "id" in change
+    const key = ["scripture_text", part, ...(isTool ? [change.id, change.key || "", change.valueIndex ?? ""] : ["text", change.key])].join("_")
 
     return changeScripture({
         isLatest: startChoice(key),
@@ -63,7 +64,8 @@ export function changeScriptureText(part: ScripturePart, change: ToolChange, def
             return parts.includes(part) ? { items: items.map((item, i) => (parts[i] === part ? changeBox(item, change, defaultStyle) : item)) } : null
         },
         changeShow: (show, showId, templateIds) => changeShowText(show, showId, templateIds, part, (item) => changeBox(item, change, defaultStyle)),
-        override: key,
+        // the others are buttons, where each press is a step
+        override: isTool ? key : "",
         sharedMessage: "toast.text_shared_template"
     })
 }
@@ -90,11 +92,12 @@ function changeShowText(show: Show, showId: string, templateIds: string[], part:
 }
 
 /** Verse numbers and the words of Jesus have their own color, and the numbers their own size. */
-function changeBox(item: Item, change: ToolChange, defaultStyle: string): Item {
-    const changed = changeItemWithTool(item, change, defaultStyle)
+function changeBox(item: Item, change: ToolChange | TextChange, defaultStyle: string): Item {
+    const isTool = "id" in change
+    const changed = isTool ? changeItemWithTool(item, change, defaultStyle) : changeTextItem(item, change)
     // it's measured again
     delete changed.autoFontSize
-    if (change.id !== "style" || (change.key !== "color" && change.key !== "font-size")) return changed
+    if ((isTool && change.id !== "style") || (change.key !== "color" && change.key !== "font-size")) return changed
 
     changed.lines?.forEach((line, i) =>
         line.text?.forEach((text, j) => {

@@ -1,31 +1,30 @@
 <script lang="ts">
-    import type { Item, Show, SlideData } from "../../../types/Show"
+    import type { Item } from "../../../types/Show"
     import { drawerTabsData, outputs, scriptureSettings, styles, templates } from "../../stores"
-    import { getScriptureSlidesNew, getScriptureTemplateId } from "../drawer/bible/scripture"
-    import { getTemplateBackground } from "../helpers/templateBackground"
+    import { getScriptureSlidesNew, getScriptureTemplateId, useOldScriptureSystem } from "../drawer/bible/scripture"
     import T from "../helpers/T.svelte"
     import BackgroundPicture from "../present/BackgroundPicture.svelte"
-    import { canUseBackground } from "../present/backgroundTarget"
-    import BackgroundTools from "../present/BackgroundTools.svelte"
-    import { isScriptureTemplateShared } from "../present/templateBackgrounds"
     import { openedBible } from "./openBible"
+    import { getOutputTemplate, getScripturePreview, useNewTemplates } from "./scriptureTemplate"
 
-    // The background of all scripture, in place of the verses.
+    // A large picture of a verse as it looks for all scripture, in place of the verses.
 
-    /** the words in the large picture */
+    /** the words in the picture */
     export let verse: number | string | undefined
+    /** also what is special about the template */
+    export let withNotes = false
 
-    $: templateId = [$templates, $scriptureSettings] && getScriptureTemplateId()
+    $: templateId = [$templates, $scriptureSettings, $outputs, $styles] && getScriptureTemplateId()
     $: settings = $templates[templateId]?.settings
-    $: disabled = [$templates, $scriptureSettings] && !canUseBackground({ type: "scripture", showId: "" })
 
-    $: isShared = [$templates, $scriptureSettings, $styles, $outputs] && isScriptureTemplateShared()
+    $: hasOutputTemplate = [$outputs, $styles] && !!getOutputTemplate()
+    $: isOld = [$templates] && useOldScriptureSystem(templateId)
 
     // WORDS
 
     let words: { items: Item[]; values: { [key: string]: any } } | null = null
     let latest = 0
-    $: loadWords($openedBible.book, $openedBible.chapter, verse, $drawerTabsData.scripture?.activeSubTab || "", [$templates, $scriptureSettings])
+    $: loadWords($openedBible.book, $openedBible.chapter, verse, $drawerTabsData.scripture?.activeSubTab || "", [templateId, $templates, $scriptureSettings])
     async function loadWords(book: number | string | null, chapter: number | null, number: number | string | undefined, bible: string, _style: unknown) {
         const current = ++latest
         if (book === null || chapter === null || number === undefined) {
@@ -38,29 +37,25 @@
         if (current === latest) words = { items: slides[0] || [], values: slideDynamicValues[0] || {} }
     }
 
-    // drawn like a slide of a show, so the background looks the way it does on the screen
-    $: preview = words ? getPreview(words, settings) : null
-    function getPreview({ items, values }: NonNullable<typeof words>, templateSettings: typeof settings) {
-        const background = getTemplateBackground(templateSettings)
-        const layoutSlides = [{ id: "verse", ...(background ? { background: "background" } : {}) }] as SlideData[]
-        const slide = { group: null, color: null, notes: "", settings: { color: templateSettings?.backgroundColor }, items, customDynamicValues: values }
-        const show = { settings: { activeLayout: "verse" }, reference: { type: "scripture" }, slides: { verse: slide }, layouts: { verse: { slides: layoutSlides } }, media: background ? { background } : {} } as unknown as Show
-
-        return { show, layoutSlides }
-    }
+    $: preview = words ? getScripturePreview(settings, words.items, words.values) : null
 </script>
 
 <div class="background">
-    {#if isShared}
-        <p class="for"><T id="present.shared_template" /></p>
-    {:else}
-        <BackgroundTools isScripture {disabled}>
-            <p class="for"><T id="present.for_scripture" /></p>
-            <div class="big">
-                {#if preview}<BackgroundPicture {preview} />{/if}
-            </div>
-        </BackgroundTools>
-    {/if}
+    <div class="for">
+        <span><T id="present.for_scripture" /></span>
+        {#if withNotes && hasOutputTemplate}
+            <span class="note"><T id="present.scripture_output_template" /></span>
+        {/if}
+        {#if withNotes && isOld}
+            <span class="note"><T id="present.scripture_old_template" /></span>
+            {#if !hasOutputTemplate}
+                <button type="button" class="link" on:click={() => useNewTemplates(true)}><T id="present.scripture_default_template" /></button>
+            {/if}
+        {/if}
+    </div>
+    <div class="big">
+        {#if preview}<BackgroundPicture {preview} />{/if}
+    </div>
 </div>
 
 <style>
@@ -72,10 +67,27 @@
     }
 
     .for {
+        display: flex;
+        flex-wrap: wrap;
         flex-shrink: 0;
+        gap: 2px 14px;
         padding: 9px 14px 7px;
         white-space: normal;
         font-size: 0.85em;
+    }
+    .note {
+        opacity: 0.8;
+    }
+    .link {
+        padding: 0;
+        font: inherit;
+        color: var(--secondary);
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+    .link:hover {
+        text-decoration: underline;
     }
     .big {
         position: relative;

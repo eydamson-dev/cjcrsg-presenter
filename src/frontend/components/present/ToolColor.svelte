@@ -86,7 +86,8 @@
 
     /** "#1862AB", or an older gradient */
     export let color: string
-    export let strength: number
+    /** null when it has none */
+    export let strength: number | null = null
     /** the key of what the color is for */
     export let name: string
     export let disabled = false
@@ -109,9 +110,11 @@
 {#if opened}
     <div class="floatWindow" use:toolWindow={{ anchor: button, close: () => (opened = false) }}>
         <ColorPalette value={color} onlyAll on:change={(e) => dispatch("color", e.detail)}>
-            <div class="strength">
-                <ToolSlider label="present.strength" unit="%" value={strength} min={0} max={100} on:input={(e) => dispatch("strength", e.detail)} />
-            </div>
+            {#if strength !== null}
+                <div class="strength">
+                    <ToolSlider label="present.strength" unit="%" value={strength} min={0} max={100} on:input={(e) => dispatch("strength", e.detail)} />
+                </div>
+            {/if}
         </ColorPalette>
     </div>
 {/if}

@@ -10,6 +10,7 @@
     import type { SlideBackground } from "./slideBackground"
     import { getColorName, toHexColor } from "./textColors"
     import type { TextChange, TextStyles } from "./textStyles"
+    import { toolWindow } from "./ToolColor.svelte"
 
     export let styles: TextStyles
     export let background: SlideBackground
@@ -17,6 +18,9 @@
     export let disabled = false
     /** there is no text to change yet */
     export let isNew = false
+
+    /** the fonts and colors open over the page, for tools that scroll or have a set height */
+    export let floating = false
 
     /** songs only: the most lines any slide has */
     export let linesPerSlide: number | null = null
@@ -67,12 +71,13 @@
 
     $: color = toHexColor(styles.color)
     let paletteOpened = false
+    let colorElem: HTMLButtonElement
     $: styleDisabled = disabled || isNew
     $: if (styleDisabled) paletteOpened = false
 </script>
 
 <div class="controls">
-    <FontPicker value={styles.font} {showFonts} disabled={styleDisabled} on:change={(e) => change("font-family", e.detail)} />
+    <FontPicker value={styles.font} {showFonts} {floating} disabled={styleDisabled} on:change={(e) => change("font-family", e.detail)} />
 
     <div class="control">
         <span class="label"><T id="present.size" /></span>
@@ -85,7 +90,7 @@
 
     <div class="control">
         <span class="label"><T id="edit.color" /></span>
-        <button type="button" class="color" class:paletteOpened aria-expanded={paletteOpened} disabled={styleDisabled} on:mousedown|preventDefault on:click={() => (paletteOpened = !paletteOpened)}>
+        <button type="button" class="color" class:paletteOpened bind:this={colorElem} aria-expanded={paletteOpened} disabled={styleDisabled} on:mousedown|preventDefault on:click={() => (paletteOpened = !paletteOpened)}>
             <span class="swatch" style="background: {styles.color};" />
             <span class="name"
                 >{#if color}<T id="present.color_{getColorName(color)}" />{:else}<T id="present.custom_color" />{/if}</span
@@ -105,7 +110,11 @@
     {/if}
 </div>
 
-{#if paletteOpened}
+{#if paletteOpened && floating}
+    <div class="floatWindow" use:toolWindow={{ anchor: colorElem, close: () => (paletteOpened = false) }}>
+        <ColorPalette value={styles.color} {background} on:change={(e) => change("color", e.detail)} />
+    </div>
+{:else if paletteOpened}
     <ColorPalette value={styles.color} {background} on:change={(e) => change("color", e.detail)} />
 {/if}
 
@@ -206,6 +215,23 @@
         border-top: 5px solid var(--text);
         border-bottom: none;
         opacity: 0.7;
+    }
+
+    .floatWindow {
+        position: fixed;
+        z-index: 20;
+        width: max-content;
+        max-width: calc(100vw - 28px);
+        overflow: hidden auto;
+
+        background-color: var(--primary);
+        border: 1px solid var(--secondary);
+        border-radius: 6px;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
+    }
+    .floatWindow :global(.palette) {
+        background: none;
+        border: none;
     }
 
     @media screen and (max-width: 1150px), (max-height: 720px) {

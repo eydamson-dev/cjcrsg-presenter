@@ -16,7 +16,10 @@ vi.mock("../edit/scripts/textStyle", () => ({ getItemText: (item: any) => (item.
 vi.mock("../library/moveItems", () => ({ loadAll: vi.fn() }))
 vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => Promise.resolve() }))
 vi.mock("../../utils/profile", () => ({ getAccess: () => mocks.access }))
-vi.mock("./textStyles", () => ({ isTextItem: (item: any) => !!item?.lines && (item.type || "text") === "text" }))
+vi.mock("./textStyles", () => ({
+    isTextItem: (item: any) => !!item?.lines && (item.type || "text") === "text",
+    changeTextItem: (item: any, change: any) => ({ ...item, lines: item.lines.map((line: any) => ({ ...line, text: line.text.map((text: any) => ({ ...text, style: `${text.style} ${change.value}` })) })) })
+}))
 vi.mock("./textTools", () => ({
     changeItemWithTool: (item: any, change: any) => ({ ...item, lines: item.lines.map((line: any) => ({ ...line, text: line.text.map((text: any) => ({ ...text, style: `${change.key}: ${change.values.value}` })) })) })
 }))
@@ -66,6 +69,11 @@ describe("the text of all scripture", () => {
         expect(Object.keys(changes().shows)).toEqual(["john"])
         const { slides, settings } = changes().shows.john
         expect([getStyles(slides.a.items), getStyles(slides.b.items), settings]).toEqual([["old,font-size: 90px", "old", "old"], ["old"], { template: "scripture" }])
+    })
+    it("makes each press of a text button its own step, and keeps the size of the numbers", async () => {
+        await changeScriptureText("verse", { key: "font-size", value: 10, relative: true })
+        expect(getStyles(changes().items.scripture)).toEqual(["old,old 10", "old,old", undefined, "old"])
+        expect(mocks.history.mock.calls[0][0].location).toEqual({ page: "none" })
     })
     it("changes only the references", async () => {
         await changeScriptureText("reference", SIZE)

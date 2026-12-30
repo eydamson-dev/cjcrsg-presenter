@@ -14,12 +14,15 @@
     /** the text that the values are shown from */
     export let item: Item
     export let disabled = false
+    /** for text that is no list, like scripture */
+    export let noList = false
 
     const dispatch = createEventDispatcher<{ change: { change: ToolChange; defaultStyle: string } }>()
     showAsButtons()
 
     // these belong to one text box: they would overwrite what is different on the other slides
     const { CSS: _css, special: _special, ...sections } = clone(itemBoxes.text!).sections
+    if (noList) delete sections.list
 
     $: setBoxInputValue(sections, "lines", "specialStyle.lineRadius", "hidden", !item.specialStyle?.lineRadius && !item.specialStyle?.lineBg)
 

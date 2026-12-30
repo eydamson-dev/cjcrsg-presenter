@@ -1,9 +1,10 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { Template } from "../../../../types/Show"
-    import { activeEdit, activePage, activePopup, activeShow, alertMessage, categories, labelsDisabled, mediaOptions, outputs, selected, showsCache, special, styles, templateApplied, templateCategories, templates } from "../../../stores"
+    import { activeEdit, activePage, activePopup, activeShow, alertMessage, categories, labelsDisabled, mediaOptions, outputs, scriptureSettings, selected, showsCache, special, styles, templateApplied, templateCategories, templates } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import { getAccess } from "../../../utils/profile"
+    import { chooseScriptureTemplate } from "../../bible/scriptureTemplate"
     import { clone, keysToID, sortByName } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import Icon from "../../helpers/Icon.svelte"
@@ -18,6 +19,7 @@
     import Center from "../../system/Center.svelte"
     import DropArea from "../../system/DropArea.svelte"
     import SelectElem from "../../system/SelectElem.svelte"
+    import { getScriptureTemplateId } from "../bible/scripture"
     import Card from "../Card.svelte"
     import TemplateSlide from "./TemplateSlide.svelte"
 
@@ -31,6 +33,10 @@
     let filteredTemplates: (Template & { id: string })[] = []
 
     $: activeTemplate = ($activeShow && $activeShow.type === undefined) || $activeShow?.type === "show" ? $showsCache[$activeShow.id]?.settings?.template : null
+
+    // on the Bible page it is for all scripture, and not for the song that is open behind it
+    $: isBiblePage = $activePage === "bible"
+    $: scriptureTemplate = isBiblePage && [$templates, $scriptureSettings, $outputs, $styles] ? getScriptureTemplateId() : null
 
     let fullFilteredTemplates: (Template & { id: string })[] = []
     $: if ($templates || active || $templateCategories) updateTemplates()
@@ -109,6 +115,10 @@
     let alerted = false
     function templateClick(e: MouseEvent | null = null, templateId: string) {
         if (e?.target?.closest?.(".edit") || e?.target?.closest?.(".icons")) return
+        if (isBiblePage) {
+            if (!e?.ctrlKey && !e?.metaKey) chooseScriptureTemplate(templateId)
+            return
+        }
         if (!$activeShow || !isShowActive || e?.ctrlKey || e?.metaKey) return
 
         if ($showsCache[$activeShow.id]?.locked) {
@@ -212,7 +222,7 @@
                     {@const isReadOnly = readOnly || profile[template.category || ""] === "read"}
 
                     <SelectElem id="template" data={template.id} class="context #template_card{template.isDefault && !isReadOnly ? '_default' : ''}{isReadOnly ? '_readonly' : ''}" draggable fill>
-                        <Card width={100} preview={$activePage === "edit" && $activeEdit.type === "template" && $activeEdit.id === template.id} active={template.id === activeTemplate} label={template.name} renameId="template_{template.id}" icon={template.isDefault ? "protected" : null} color={template.color} {resolution} showApplyOnHover={isShowActive} on:click={(e) => templateClick(e, template.id)}>
+                        <Card width={100} preview={$activePage === "edit" && $activeEdit.type === "template" && $activeEdit.id === template.id} active={template.id === (isBiblePage ? scriptureTemplate : activeTemplate)} label={template.name} renameId="template_{template.id}" icon={template.isDefault ? "protected" : null} color={template.color} {resolution} showApplyOnHover={isShowActive || isBiblePage} on:click={(e) => templateClick(e, template.id)}>
                             {#if loaded || i < lazyLoader}
                                 <!-- icons -->
                                 {#if template.settings?.actions?.length}

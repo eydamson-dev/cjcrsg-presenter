@@ -5,7 +5,6 @@
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { formatBibleText } from "../drawer/bible/scripture"
-    import ScriptureInfo from "../drawer/info/ScriptureInfo.svelte"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -56,9 +55,9 @@
     function keydown(e: KeyboardEvent) {
         if ((!e.ctrlKey && !e.metaKey) || e.defaultPrevented || $activePopup || $contextActive || $guideActive) return
 
-        // a field in another part of the app, like the search at the bottom
+        // a field in another part of the app, like the search at the bottom, or in the tools
         const target = e.target as Element
-        if (isTypingTarget(target) && !target.closest(".scripture")) return
+        if (isTypingTarget(target) && (!target.closest(".scripture") || target.closest(".editTools"))) return
 
         if (e.key === "Enter") {
             // also stops the press of a focused button
@@ -159,11 +158,8 @@
                         <T id="bible.click_verse" />
                     {/if}
                 </span>
-                <MaterialButton style="padding: 4px 8px;" icon="options" white on:click={() => bibleSide.set("options")}>
-                    <T id="edit.options" />
-                </MaterialButton>
             {:else}
-                <span class="title"><T id={$bibleSide === "history" ? "popup.history" : "edit.options"} /></span>
+                <span class="title"><T id="popup.history" /></span>
                 <MaterialButton style="padding: 4px 8px;margin-inline-start: auto;" icon="back" white on:click={() => bibleSide.set("verses")}>
                     <T id="actions.back" />
                 </MaterialButton>
@@ -196,7 +192,7 @@
                     </div>
                 </DropArea>
             </div>
-        {:else if $bibleSide === "history"}
+        {:else}
             <div class="list">
                 {#each entries as entry}
                     <!-- a double click shows it, so nothing is shown by mistake -->
@@ -212,11 +208,6 @@
                 {/each}
             </div>
         {/if}
-
-        <!-- always there: it also picks the template for two Bibles together -->
-        <div class="options" class:isHidden={$bibleSide !== "options"}>
-            <ScriptureInfo onBiblePage />
-        </div>
     </div>
 {/if}
 
@@ -407,14 +398,5 @@
         white-space: normal;
         text-align: center;
         opacity: 0.6;
-    }
-
-    .options {
-        flex: 1;
-        min-height: 0;
-        overflow: hidden auto;
-    }
-    .options.isHidden {
-        display: none;
     }
 </style>

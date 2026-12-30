@@ -21,11 +21,10 @@
     import { getShownBackgrounds, type BackgroundChange } from "./slideBackgrounds"
     import { setScriptureBackgroundStyle } from "./templateBackgrounds"
 
-    // The background of a song, of some slides, or of all scripture: two rows of controls and the looks.
-    // The slot is between them, or after them when the looks are at the side. In a presentation the rows have names, and the slot "for" is under the looks.
+    // The background of a song, of some slides, or of all scripture: two rows of controls, with the looks at the side.
+    // The slot is after them. In a presentation the rows have names, and the slot "for" is under the looks.
 
-    /** "page" is the Bible page */
-    export let layout: "page" | "song" | "slides" = "page"
+    export let layout: "song" | "slides" = "song"
 
     /** empty for scripture that is not a show */
     export let showId = ""
@@ -35,7 +34,6 @@
     export let isScripture = false
     export let disabled = false
 
-    const isSide = layout !== "page"
     const isNamed = layout === "slides"
 
     $: show = $showsCache[showId]
@@ -182,11 +180,10 @@
         <MaterialButton variant="contained" icon="image" style="padding: 9px 18px;" {disabled} on:click={openMedia}><T id="present.open_media" /></MaterialButton>
     </div>
 {:else}
-    <!-- without the looks at the side, these two boxes are not there for the layout -->
-    <div class="bar" class:side={isSide} class:named={isNamed} class:editTools={isSide}>
+    <!-- "editTools" keeps the slides that are selected -->
+    <div class="bar editTools" class:named={isNamed}>
         <div class="fit">
-            <!-- "editTools" keeps the slides that are selected -->
-            <div class="rows editTools" class:disabled inert={disabled || undefined}>
+            <div class="rows" class:disabled inert={disabled || undefined}>
                 <div class="row">
                     {#if isNamed}<span class="rowName"><T id="drawer.picture" /></span>{/if}
                     <div class="control fileControl">
@@ -239,20 +236,14 @@
                 </div>
             </div>
 
-            {#if isSide}
-                <div class="sideLooks">
-                    <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
-                    <slot name="for" />
-                </div>
-            {/if}
+            <div class="sideLooks">
+                <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+                <slot name="for" />
+            </div>
         </div>
     </div>
 
     <slot {index} />
-
-    {#if !isSide}
-        <BackgroundLooks {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
-    {/if}
 {/if}
 
 <style>
@@ -271,12 +262,8 @@
         opacity: 0.8;
     }
 
-    .bar,
-    .fit {
-        display: contents;
-    }
     /* it scrolls when the slide under it would get too small */
-    .bar.side {
+    .bar {
         container-type: inline-size;
         display: block;
         flex: 0 1 auto;
@@ -285,7 +272,7 @@
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
     }
-    .side .fit {
+    .fit {
         display: flex;
     }
     .sideLooks {
@@ -300,16 +287,15 @@
         margin: auto 14px 10px;
         text-align: end;
     }
-    .side .rows {
+    .bar .rows {
         flex: 1;
         min-width: 0;
-        border-bottom: none;
     }
     @container (max-width: 1080px) {
-        .side .fit {
+        .fit {
             flex-direction: column;
         }
-        .side .rows {
+        .bar .rows {
             flex: none;
             padding-bottom: 0;
         }
@@ -324,7 +310,6 @@
         flex-shrink: 0;
         padding-bottom: 12px;
         background-color: var(--primary);
-        border-bottom: 1px solid var(--primary-lighter);
     }
     .rows.disabled {
         opacity: 0.5;

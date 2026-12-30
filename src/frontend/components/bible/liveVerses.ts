@@ -3,7 +3,7 @@ import type { BibleVerse } from "./openBible"
 import { isSameVerse, type LiveVerses, sortVerses, type VerseRef } from "./verseList"
 
 /** What the right side of the Bible page shows below the pictures. */
-export const bibleSide = writable<"verses" | "options" | "history">("verses")
+export const bibleSide = writable<"verses" | "history">("verses")
 
 export function toggleHistory() {
     bibleSide.update((a) => (a === "history" ? "verses" : "history"))

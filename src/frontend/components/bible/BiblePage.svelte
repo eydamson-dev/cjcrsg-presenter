@@ -16,6 +16,7 @@
     import BibleBackground from "./BibleBackground.svelte"
     import BibleRow from "./BibleRow.svelte"
     import BibleSearch from "./BibleSearch.svelte"
+    import BibleTools from "./BibleTools.svelte"
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
     import { addVersesToService, clearSelection, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
@@ -59,15 +60,10 @@
         if (await openChapter(book, number)) selectChapter()
     }
 
-    // BACKGROUND
+    // TOOLS
 
-    let isBackgroundOpen = false
-    // another chapter shows its verses
-    $: chapterKey = `${book} ${chapter}`
-    $: closeBackground(chapterKey)
-    function closeBackground(_key: string) {
-        isBackgroundOpen = false
-    }
+    // another chapter, or a picture that is dropped, leaves it open
+    let tab = "verses"
 
     // CHAPTERS, BESIDE THE CHAT
 
@@ -111,89 +107,88 @@
     {#if !$openBibleId}
         <EmptyDrawer title="scripture.empty" tip="scripture.empty_tip" button="scripture.add_bible" disabled={getAccess("scripture").global === "read"} on:click={() => activePopup.set("import_scripture")} />
     {:else}
-        <BibleRow />
+        <BibleTools bind:tab />
 
-        <!-- the results of the search lie over all of this -->
-        <div class="searched">
-            <BibleSearch />
+        <!-- the list of all Bibles lies over this -->
+        <div class="reader">
+            <BibleRow />
 
-            <div class="columns">
-                {#if $isChatOpen}
-                    <div class="chat"><BibleChat /></div>
-                {:else if books.length}
-                    <div class="books" bind:this={booksElem}>
-                        {#each books as item, i}
-                            {#if i === newTestament && i > 0}
-                                <p class="testament"><T id="bible.new_testament" /></p>
-                            {/if}
-                            <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
-                                {bookNames[i]}
-                            </button>
-                        {/each}
-                    </div>
+            <!-- the results of the search lie over all of this -->
+            <div class="searched">
+                <BibleSearch />
 
-                    <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
-                        {#each chapters as number}
-                            <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
-                        {/each}
-                    </div>
-                {/if}
-
-                <div class="text">
+                <div class="columns">
                     {#if $isChatOpen}
-                        <div class="chapterHead">
-                            <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
-                                <Icon id="previous" size={1.2} />
-                            </MaterialButton>
-                            <span class="chapterName" data-title={chapterName}>{chapterName}</span>
-                            <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
-                                <Icon id="next" size={1.2} />
-                            </MaterialButton>
+                        <div class="chat"><BibleChat /></div>
+                    {:else if books.length}
+                        <div class="books" bind:this={booksElem}>
+                            {#each books as item, i}
+                                {#if i === newTestament && i > 0}
+                                    <p class="testament"><T id="bible.new_testament" /></p>
+                                {/if}
+                                <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
+                                    {bookNames[i]}
+                                </button>
+                            {/each}
+                        </div>
+
+                        <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
+                            {#each chapters as number}
+                                <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
+                            {/each}
                         </div>
                     {/if}
 
-                    <div class="chapterText">
-                        <DropArea id="background" title="present.drop_background" subtitle="present.drop_scripture" file>
-                            {#if isBackgroundOpen}
-                                <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} />
-                            {:else if error}
-                                <Center>
-                                    <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
-                                    <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
-                                        <T id="bible.try_again" />
-                                    </MaterialButton>
-                                </Center>
-                            {:else if !verses}
-                                <div class="loading"><Loader /></div>
-                            {:else if verses.length}
-                                <VerseList {verses} {selectedNumbers} {copyright} />
-                            {:else}
-                                <Center faded><T id="empty.general" /></Center>
-                            {/if}
-                        </DropArea>
+                    <div class="text">
+                        {#if $isChatOpen}
+                            <div class="chapterHead">
+                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
+                                    <Icon id="previous" size={1.2} />
+                                </MaterialButton>
+                                <span class="chapterName" data-title={chapterName}>{chapterName}</span>
+                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
+                                    <Icon id="next" size={1.2} />
+                                </MaterialButton>
+                            </div>
+                        {/if}
+
+                        <div class="chapterText">
+                            <DropArea id="background" title="present.drop_background" subtitle="present.drop_scripture" file>
+                                {#if tab !== "verses" && !error}
+                                    <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} withNotes={tab === "text"} />
+                                {:else if error}
+                                    <Center>
+                                        <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
+                                        <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
+                                            <T id="bible.try_again" />
+                                        </MaterialButton>
+                                    </Center>
+                                {:else if !verses}
+                                    <div class="loading"><Loader /></div>
+                                {:else if verses.length}
+                                    <VerseList {verses} {selectedNumbers} {copyright} />
+                                {:else}
+                                    <Center faded><T id="empty.general" /></Center>
+                                {/if}
+                            </DropArea>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="bar">
-                <span class="reference" data-title={selectionName}>{selectionName}</span>
-                {#if selectedCount > 1}
-                    <button class="clear" on:click={clearSelection}><T id="clear.general" /></button>
-                {/if}
+                <div class="bar">
+                    <span class="reference" data-title={selectionName}>{selectionName}</span>
+                    {#if selectedCount > 1}
+                        <button class="clear" on:click={clearSelection}><T id="clear.general" /></button>
+                    {/if}
 
-                <span class="background">
-                    <MaterialButton variant="outlined" style="padding: 6px 14px;min-height: 33px;" isActive={isBackgroundOpen} on:click={() => (isBackgroundOpen = !isBackgroundOpen)}>
-                        <Icon id="image" />
-                        <T id="preview.background" />
-                    </MaterialButton>
-                </span>
-                <!-- a button that is off has no title -->
-                <span class="add" data-title={translateText($canAddToService ? "context.addToProject [Ctrl+N]" : "bible.no_service", $dictionary)}>
-                    <MaterialButton variant="contained" style="padding: 6px 16px;min-height: 33px;" disabled={!selectedCount || !$canAddToService} on:click={add}>
-                        <Icon id={isAdded ? "check" : "add"} white />
-                        <T id="context.addToProject" />
-                    </MaterialButton>
-                </span>
+                    <!-- a button that is off has no title -->
+                    <span class="add" data-title={translateText($canAddToService ? "context.addToProject [Ctrl+N]" : "bible.no_service", $dictionary)}>
+                        <MaterialButton variant="contained" style="padding: 6px 16px;min-height: 33px;" disabled={!selectedCount || !$canAddToService} on:click={add}>
+                            <Icon id={isAdded ? "check" : "add"} white />
+                            <T id="context.addToProject" />
+                        </MaterialButton>
+                    </span>
+                </div>
             </div>
         </div>
     {/if}
@@ -205,6 +200,15 @@
         display: flex;
         flex-direction: column;
         height: 100%;
+    }
+
+    /* the tools give way first, down to one row */
+    .reader {
+        position: relative;
+        display: flex;
+        flex: 1 1 262px;
+        flex-direction: column;
+        min-height: 0;
     }
 
     .searched {
@@ -374,12 +378,9 @@
     .clear:hover {
         text-decoration: underline;
     }
-    .background {
-        flex-shrink: 0;
-        margin-inline-start: auto;
-    }
     .add {
         flex-shrink: 0;
+        margin-inline-start: auto;
     }
 
     @media screen and (max-width: 1150px) {

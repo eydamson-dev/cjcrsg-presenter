@@ -104,8 +104,8 @@ describe("opening the chapter that is on the screen", () => {
 })
 
 describe("the history", () => {
-    it("opens and closes, also from the options", () => {
-        bibleSide.set("options")
+    it("opens and closes", () => {
+        bibleSide.set("verses")
         toggleHistory()
         expect(get(bibleSide)).toBe("history")
         toggleHistory()
