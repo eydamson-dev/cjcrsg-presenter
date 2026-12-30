@@ -392,9 +392,9 @@ export async function playScripture(verses: VersesToPlay | null = null) {
 
     // play template background
     if (!templateBackground) {
-        // the one from the scripture before should not stay, and none at all when a color was chosen
+        // the one from the song or scripture before should not stay, and none at all when a color was chosen
         const oldBackground = getFirstActiveOutput()?.out?.background
-        if (oldBackground && (oldBackground.showId === "temp" || _template.getSetting("clearBackground"))) setOutput("background", null)
+        if (oldBackground && (oldBackground.showId || _template.getSetting("clearBackground"))) setOutput("background", null)
         return true
     }
 

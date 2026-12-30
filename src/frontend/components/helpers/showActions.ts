@@ -23,6 +23,7 @@ import { getCurrentTimerValue, getTimeUntilClock, playPauseGlobal } from "../dra
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
 import { getTextLines } from "../edit/scripts/textStyle"
 import { clearBackground, clearOverlays, clearTimers } from "../output/clear"
+import { isLeftOverBackground } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import {
     activeEdit,
@@ -384,10 +385,9 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
             })
         }
 
-        // the operator can go straight to a slide without any background, then one from another slide of this show should not stay
-        const oldBackground = get(outputs)[outputId]?.out?.background
+        // every slide is shown with the background it has, never with the one from the song before or from another slide
         const backgroundShowId = showId === "active" ? get(activeShow)?.id || "" : showId
-        if (!background && oldBackground?.showId === backgroundShowId && oldBackground.loop !== false && !oldBackground.isStandalone) setOutput("background", null, false, outputId)
+        if (!background && isLeftOverBackground(get(outputs)[outputId]?.out?.background, backgroundShowId)) setOutput("background", null, false, outputId)
 
         // nextTimer - start next slide timer immediately before any awaits
         nextSlideTimers(outputId)
@@ -427,12 +427,18 @@ export function updateOut(showId: string, index: number, layout: LayoutRef[], ex
                     muted,
                     ...mediaStyle,
                     isStandalone,
-                    // the picture of a single slide has never been cleared by the next slide
-                    ...(isSlideBg ? {} : { showId: backgroundShowId }),
+                    showId: backgroundShowId,
                     bindings
                 }
 
                 setOutput("background", bgData, false, outputId)
+            } else if (bg && m && outputBg && outputBg.showId !== backgroundShowId) {
+                // the same picture or video plays on, but it belongs to this show now
+                outputs.update((a) => {
+                    const current = a[outputId]?.out?.background
+                    if (current) a[outputId].out!.background = { ...current, showId: backgroundShowId }
+                    return a
+                })
             }
         }
 
