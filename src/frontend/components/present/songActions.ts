@@ -4,10 +4,11 @@ import { groups, showsCache } from "../../stores"
 import { translateText } from "../../utils/language"
 import { getItemText } from "../edit/scripts/textStyle"
 import { clone } from "../helpers/array"
-import { getGlobalGroup } from "../helpers/show"
+import { getGlobalGroup, isSlideLocked } from "../helpers/show"
 import { getFormattedShow } from "../show/formatTextEditor"
 import { setLinesPerSlide } from "../show/lyrics/lyricsText"
 import { toggleShowLock } from "../show/showOptions"
+import { getBoxChange, getOpenedStyle, getUndoKey, type CommonChange } from "./commonTools"
 import { keepSongBackground } from "./slideBackgrounds"
 import { cleanUpLyrics, getNameLines, readPage, writePage, writeSong, type SongPage } from "./songPage"
 import { storeShow } from "./storeShow"
@@ -95,23 +96,42 @@ export function cleanUpSong(showId: string, song: SongPage) {
     return true
 }
 
-function changeSlides(showId: string, change: (slide: Slide) => void) {
+function changeSlides(showId: string, change: (slide: Slide, id: string) => void) {
     const slides = clone(get(showsCache)[showId]?.slides || {})
-    Object.values(slides).forEach((slide) => slide && !slide.locked && change(slide))
+    Object.entries(slides).forEach(([id, slide]) => slide && !isSlideLocked(showId, id) && change(slide, id))
     return slides
 }
 
 export const changeSongStyle = (showId: string, change: TextChange) => changeSongText(showId, (item) => changeTextItem(item, change), `song_style_${change.key}`)
 export const changeSongWithTool = (showId: string, change: ToolChange, defaultStyle: string) => changeSongText(showId, (item) => changeItemWithTool(item, change, defaultStyle), `song_tool_${change.id}_${change.key || ""}`)
 
-function changeSongText(showId: string, change: (item: Item) => Item, override: string) {
+/** The box that the tools show the values of: the first one that can be changed. */
+export function getSongBox(showId: string, _updater?: Show): Item | undefined {
+    const show = get(showsCache)[showId]
+    const layoutSlides = show?.layouts?.[show.settings?.activeLayout]?.slides || []
+    const slideIds = [...layoutSlides.map(({ id }) => id), ...Object.keys(show?.slides || {})].filter((id) => !isSlideLocked(showId, id))
+    const items = slideIds.flatMap((id) => show.slides[id]?.items || []).filter(isTextItem)
+    return items.find((item) => getItemText(item).trim()) || items[0]
+}
+
+/** Changes the box around the words, on every slide. "opened" has the slides from when the tab was opened, for Size and Reset. */
+export function changeSongBox(showId: string, change: CommonChange, opened?: Show["slides"]) {
+    const first = getSongBox(showId)
+    if (!first || get(showsCache)[showId].locked) return
+
+    const changeBox = getBoxChange(change, first.style)
+    const undoKey = getUndoKey(change)
+    changeSongText(showId, (item, slideId, i) => ({ ...item, style: changeBox(item.style, getOpenedStyle(opened, slideId, i)) }), undoKey && `song_box_${undoKey}`)
+}
+
+function changeSongText(showId: string, change: (item: Item, slideId: string, index: number) => Item, override: string) {
     const show = get(showsCache)[showId]
     if (!show) return
 
-    const slides = changeSlides(showId, (slide) => {
-        slide.items = (slide.items || []).map((item) => {
+    const slides = changeSlides(showId, (slide, slideId) => {
+        slide.items = (slide.items || []).map((item, i) => {
             if (!isTextItem(item)) return item
-            const newItem = change(item)
+            const newItem = change(item, slideId, i)
             // it's measured again
             delete newItem.autoFontSize
             return newItem
