@@ -40,7 +40,14 @@ if (!isNewer(version, last)) stop(`${version} must be higher than the last versi
 console.log(`Testing what is new since ${last}...`)
 const { status } = spawnSync(process.execPath, [".claude/skills/start-build/check.mjs", "--base", last], { cwd: repo, stdio: "inherit" })
 if (status) stop("The tests did not pass, so there is no tag and no release.")
-if (dryRun) stop(`The tests passed. Without --dry-run, ${tag} would be made now.`)
+if (dryRun) {
+    console.log(`The tests passed. Without --dry-run, ${tag} would be made now.`)
+    process.exit(0)
+}
+
+// the job was turned off on GitHub while it still ran at each commit. gh needs the name: without it, it takes the project of the fork
+const project = git("remote", "get-url", "origin").replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")
+execFileSync("gh", ["api", "-X", "PUT", `repos/${project}/actions/workflows/release.yml/enable`], { stdio: "inherit" })
 
 git("tag", "-a", tag, "-m", `CJCRSG Presenter ${version}`)
 git("push", "-q", "origin", `refs/tags/${tag}`)
