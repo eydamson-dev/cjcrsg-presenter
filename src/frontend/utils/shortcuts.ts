@@ -538,7 +538,8 @@ export async function togglePlayingMedia(e: Event | null = null, back = false, a
         const mediaStyle = getMediaStyle(mediaData, outputStyle)
 
         const videoType = getMediaLayerType(item.id, mediaStyle)
-        const projectItem = item.index !== undefined ? get(projects)[get(activeProject) || ""]?.shows?.[item.index] : null
+        // a file that is not in a service has these itself
+        const projectItem = item.index !== undefined ? get(projects)[get(activeProject) || ""]?.shows?.[item.index] : (item as { loop?: boolean; muted?: boolean })
         const shouldLoop = typeof projectItem?.loop === "boolean" ? projectItem.loop : videoType === "background" ? true : false
         const shouldBeMuted = typeof projectItem?.muted === "boolean" ? projectItem.muted : videoType === "background" ? true : false
 

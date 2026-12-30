@@ -17,6 +17,7 @@
     export let path: string
     export let isPlaying = false
     export let canReset = false
+    export let canPlay = true
     export let disabled = false
 
     const dispatch = createEventDispatcher<{ input: Partial<Playing>; change: Partial<Playing>; reset: void; play: void }>()
@@ -39,7 +40,7 @@
 </script>
 
 <ToolRow name="present.playing">
-    <button type="button" class="toggle play" {disabled} on:click={() => dispatch("play")}>
+    <button type="button" class="toggle play" disabled={disabled || !canPlay} on:click={() => dispatch("play")}>
         <Icon id={isPlaying ? "stop" : "play"} size={0.9} white />
         <T id={isPlaying ? "media.stop" : "media.play"} />
     </button>

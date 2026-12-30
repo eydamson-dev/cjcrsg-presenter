@@ -31,16 +31,23 @@
     export let cropOpened = false
     export let canChange = true
     export let canCrop = true
+    export let canRemove = true
+    export let canCamera = true
+    export let hasCrop = true
+    export let hasBlend = true
+    /** "Auto": the size is not chosen here */
+    export let hasAuto = false
     export let disabled = false
 
     type Change = { key: "fit" | "blend" | "filter"; value: string }
-    const dispatch = createEventDispatcher<{ input: Change; change: Change; file: string; camera: NonNullable<Item["device"]>; remove: void; crop: void }>()
+    const dispatch = createEventDispatcher<{ input: Change; change: Change; file: string; camera: NonNullable<Item["device"]>; remove: void; crop: HTMLElement }>()
     const send = (key: Change["key"], value: string) => dispatch("change", { key, value })
 
     const ROW_NAMES = { picture: "drawer.picture", video: "items.video", camera: "items.camera" }
 
     // a camera can't be shown twice for the blurred picture behind it
-    $: sizes = (kind === "camera" ? mediaFitOptionsNoBlur : mediaFitOptions).map(({ value, label }) => ({ value, text: translateText(value === "blur" ? "present.blur_fill" : label, $dictionary) }))
+    $: fits = (kind === "camera" ? mediaFitOptionsNoBlur : mediaFitOptions).map(({ value, label }) => ({ value: String(value), text: translateText(value === "blur" ? "present.blur_fill" : label, $dictionary) }))
+    $: sizes = hasAuto ? [{ value: "", text: translateText("present.size_auto", $dictionary) }, ...fits] : fits
     $: parts = splitLook(filter)
 
     // SMALL PICTURE
@@ -121,25 +128,31 @@
                         {/if}
                     </span>
                     <span class="name" data-title={name}>{name}</span>
-                    <button type="button" class="link" bind:this={anchor} disabled={disabled || !canChange} on:click={() => (choosing = !choosing)}><T id="present.change_picture" /></button>
-                    <button type="button" class="link" {disabled} on:click={() => dispatch("remove")}><T id="actions.remove" /></button>
+                    <button type="button" class="link" bind:this={anchor} disabled={disabled || !canChange} on:click={() => (canCamera ? (choosing = !choosing) : chooseFile())}><T id="present.change_picture" /></button>
+                    <button type="button" class="link" disabled={disabled || !canRemove} on:click={() => dispatch("remove")}><T id="actions.remove" /></button>
                 </div>
 
                 <div class="size">
                     <SegmentedButtons label="present.size" options={sizes} active={[fit]} {disabled} on:select={(e) => send("fit", String(e.detail))} />
                 </div>
 
-                <button type="button" class="toggle" class:active={cropOpened} aria-pressed={cropOpened} disabled={disabled || !canCrop} on:click={() => dispatch("crop")}><T id="present.crop" /></button>
+                {#if hasCrop}
+                    <button type="button" class="toggle" class:active={cropOpened} aria-pressed={cropOpened} disabled={disabled || !canCrop} on:click={(e) => dispatch("crop", e.currentTarget)}><T id="present.crop" /></button>
+                {/if}
 
-                <label class="blend">
-                    <span><T id="media.blend" /></span>
-                    <!-- the arrow keys pick another one, and don't move the item -->
-                    <select value={blend} {disabled} on:change={(e) => send("blend", e.currentTarget.value)} on:keydown|stopPropagation>
-                        {#each mediaBlendOptions as { value, label }}
-                            <option {value}>{translateText(label, $dictionary)}</option>
-                        {/each}
-                    </select>
-                </label>
+                {#if hasBlend}
+                    <label class="blend">
+                        <span><T id="media.blend" /></span>
+                        <!-- the arrow keys pick another one, and don't move the item -->
+                        <select value={blend} {disabled} on:change={(e) => send("blend", e.currentTarget.value)} on:keydown|stopPropagation>
+                            {#each mediaBlendOptions as { value, label }}
+                                <option {value}>{translateText(label, $dictionary)}</option>
+                            {/each}
+                        </select>
+                    </label>
+                {/if}
+
+                <slot name="beside" />
             </ToolRow>
 
             <slot name="playing" />

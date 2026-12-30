@@ -417,7 +417,15 @@
         "timer_looks": "Looks like",
         "timer_numbers": "Numbers",
         "timer_ring": "Ring",
-        "timer_circle": "Circle"
+        "timer_circle": "Circle",
+        "size_auto": "Auto",
+        "with_song": "With a song",
+        "behind_the_words": "Behind the words",
+        "in_place_of_words": "In place of the words",
+        "more_row": "More",
+        "pitch_lower": "Lower",
+        "pitch_higher": "Higher",
+        "smooth_repeat": "Smooth repeat"
     },
     "clear": {
         "general": "Clear",
