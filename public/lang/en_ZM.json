@@ -250,6 +250,8 @@
         "letters_typed": "As typed",
         "letters_upper": "All capital letters",
         "letters_lower": "All small letters",
+        "shrink": "Shrink",
+        "grow": "Grow",
         "lyrics": "Lyrics",
         "type_freely": "Type or paste freely. Leave an empty line to start a new slide.",
         "new_song_tip": "Type or paste the lyrics. Write Verse 1 or Chorus above each part, and leave an empty line to start a new slide.",

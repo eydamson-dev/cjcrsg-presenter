@@ -11,7 +11,7 @@
     import TemplateButton from "../present/TemplateButton.svelte"
     import TextControls from "../present/TextControls.svelte"
     import { readTextStyles, type TextChange } from "../present/textStyles"
-    import type { ToolChange } from "../present/textTools"
+    import { autoSizeChange, type ToolChange } from "../present/textTools"
     import { chooseScriptureTemplate, editScriptureTemplate, getOutputTemplate, getScripturePreview } from "./scriptureTemplate"
 
     // The text of all scripture, and of the scripture in the open service.
@@ -67,7 +67,7 @@
     </div>
     <span class="nextRow" />
 
-    <TextControls styles={readTextStyles(item || undefined)} {background} floating disabled={isLocked || !item} on:change={(e) => change(e.detail)} />
+    <TextControls styles={readTextStyles(item || undefined)} {background} floating disabled={isLocked || !item} autoSize={item?.textFit || "none"} on:autoSize={(e) => change(autoSizeChange(e.detail))} on:change={(e) => change(e.detail)} />
     {#if shownItem}
         <SongTools item={shownItem} noList disabled={isLocked || !item} on:change={(e) => change(e.detail.change, e.detail.defaultStyle)} />
     {/if}

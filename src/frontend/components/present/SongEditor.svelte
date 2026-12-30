@@ -37,6 +37,7 @@
     import TextControls from "./TextControls.svelte"
     import ToolTabs from "./ToolTabs.svelte"
     import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
+    import { autoSizeChange } from "./textTools"
 
     /** a new editor is created for each song */
     export let showId: string
@@ -309,7 +310,7 @@
 {:else}
     <!-- "editTools" keeps the text selected -->
     <div class="tools editTools">
-        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)}>
+        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} autoSize={styleItem?.textFit || "none"} on:autoSize={(e) => changeSong(() => changeSongWithTool(showId, autoSizeChange(e.detail), ""))} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)}>
             <TemplateButton label="info.template" {templateId} disabled={isLocked} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
         </TextControls>
 

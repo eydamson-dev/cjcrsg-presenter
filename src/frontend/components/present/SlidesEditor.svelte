@@ -20,6 +20,7 @@
     import Center from "../system/Center.svelte"
     import AddOther from "./AddOther.svelte"
     import ItemHeader from "./ItemHeader.svelte"
+    import { changeSlideItems } from "./itemActions"
     import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
     import SlideItemTools from "./SlideItemTools.svelte"
@@ -29,6 +30,7 @@
     import TextControls from "./TextControls.svelte"
     import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
     import { trackTextSelection } from "./textSelection"
+    import { autoSizeChange, changeItemWithTool } from "./textTools"
 
     /** a new editor is created for each show */
     export let showId: string
@@ -94,6 +96,20 @@
 
         const { id } = ref
         selection.keep(() => changeSlideText(showId, id, targets, change, targets.length === 1 ? $selection : null))
+    }
+
+    function changeAutoSize(value: string) {
+        if (isLocked || !ref) return
+
+        const { id } = ref
+        selection.keep(() =>
+            changeSlideItems(showId, id, targets, (old) => {
+                const item = changeItemWithTool(old, autoSizeChange(value))
+                // it's measured again
+                delete item.autoFontSize
+                return item
+            })
+        )
     }
 
     // the category or the output can decide what the text looks like
@@ -184,7 +200,7 @@
 
     {#if slide}
         <SlideItemTools {showId} show={currentShow} slideId={ref.id} {index} hasBackground={!!background} {isLocked}>
-            <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} on:change={(e) => changeText(e.detail)} />
+            <TextControls styles={textStyles} background={slideBackground} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || !targets.length} autoSize={items[targets[0]]?.textFit || "none"} on:autoSize={(e) => changeAutoSize(e.detail)} on:change={(e) => changeText(e.detail)} />
         </SlideItemTools>
     {:else}
         <div class="space" />

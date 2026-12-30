@@ -5,7 +5,7 @@ vi.mock("../../show/slides", () => ({ replaceVirtualBreaks: (text: string) => te
 vi.mock("../../utils/language", () => ({ translateText: (text: string) => text }))
 vi.mock("../helpers/historyHelpers", () => ({ setDrawerTabData: () => null }))
 
-import { changeItemWithTool, type ToolChange } from "./textTools"
+import { autoSizeChange, changeItemWithTool, type ToolChange } from "./textTools"
 
 const getItem = (styles: string[], more: Partial<Item> = {}): Item => ({ style: "", align: "", lines: [{ align: "", text: styles.map((style, i) => ({ value: `Word ${i}`, style })) }], ...more }) as Item
 const getStyle = (item: Item, i = 0) => item.lines![0].text[i].style
@@ -73,7 +73,7 @@ describe("changing many text boxes with the edit tools", () => {
     })
 
     it("lets the text grow, and keeps the difference between sizes", () => {
-        const fit = (value: string): ToolChange => ({ id: "textFit", type: "dropdown", value: "none", values: { value } })
+        const fit = autoSizeChange
         const grown = changeItemWithTool(getItem(["font-size: 100px;", "font-size: 50px;"]), fit("growToFit"))
         expect(grown.textFit).toBe("growToFit")
         expect([getStyle(grown), getStyle(grown, 1)]).toEqual(["font-size:800px;", "font-size:400px;"])

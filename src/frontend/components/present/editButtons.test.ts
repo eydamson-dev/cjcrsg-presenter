@@ -28,8 +28,9 @@ const keys = (section: any) => section.inputs.flat().map((a: any) => `${a.key ||
 describe("the edit tools as buttons", () => {
     it("leaves out what is in the text controls", () => {
         const sections = getButtonSections(getTextSections(), "text")
-        expect(Object.keys(sections)).toEqual(["increase_text", "text", "outline", "chords", "CSS"])
-        expect(keys(sections.increase_text)).toEqual(["textFit:none"])
+        expect(Object.keys(sections)).toEqual(["text", "outline", "chords", "CSS"])
+        // auto size is not in a window: it has its own buttons
+        expect(Object.values(sections).flatMap(keys)).not.toContain("textFit:none")
         expect(keys(sections.text)).toEqual(["letter-spacing:", "word-spacing:", "text-decoration:line-through", "text-align:justify"])
     })
 
@@ -49,8 +50,8 @@ describe("the edit tools as buttons", () => {
 
     it("puts the seldom used sections in one window, at the end", () => {
         const buttons = getEditButtons(getButtonSections(getTextSections(), "text"), "text")
-        expect(buttons.map((a) => a.id)).toEqual(["increase_text", "text", "outline", "more"])
-        expect(buttons[3].sections).toEqual(["chords", "CSS"])
+        expect(buttons.map((a) => a.id)).toEqual(["text", "outline", "more"])
+        expect(buttons[2].sections).toEqual(["chords", "CSS"])
     })
 
     it("knows all the parts of a style, in the right order", () => {

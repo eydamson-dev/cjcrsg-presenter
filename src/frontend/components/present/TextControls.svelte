@@ -25,8 +25,10 @@
     /** songs only: the most lines any slide has */
     export let linesPerSlide: number | null = null
     export let canSplit = true
+    /** null where there is no auto size to choose */
+    export let autoSize: string | null = null
 
-    const dispatch = createEventDispatcher<{ change: TextChange; lines: number }>()
+    const dispatch = createEventDispatcher<{ change: TextChange; lines: number; autoSize: string }>()
     const change = (key: TextChange["key"], value: string | number, relative = false) => dispatch("change", { key, value, relative })
 
     const SIZE_STEP = 10
@@ -63,6 +65,12 @@
         { value: "center", icon: "alignMiddle", title: "edit._title_center" },
         { value: "end", icon: "alignBottom", title: "edit._title_bottom" }
     ]
+    const AUTO_SIZES = [
+        { value: "none", key: "main.none", title: "edit.auto_size" },
+        { value: "shrinkToFit", key: "present.shrink", title: "edit.shrink_to_fit" },
+        { value: "growToFit", key: "present.grow", title: "edit.grow_to_fit" }
+    ]
+    $: autoSizes = AUTO_SIZES.map(({ value, key, title }) => ({ value, title, text: translateText(key, $dictionary) }))
     const LETTERS = [
         { value: "", text: "Abc", title: "present.letters_typed" },
         { value: "uppercase", text: "ABC", title: "present.letters_upper" },
@@ -103,6 +111,9 @@
 
 <div class="controls second">
     <SegmentedButtons label="present.style" options={[...styleButtons]} active={styleButtons.filter(({ value }) => styles[value]).map(({ value }) => value)} disabled={styleDisabled} on:select={(e) => toggleStyle(e.detail)} />
+    {#if autoSize !== null}
+        <SegmentedButtons label="edit.auto_size" options={autoSizes} active={[autoSize]} disabled={styleDisabled} on:select={(e) => dispatch("autoSize", String(e.detail))} />
+    {/if}
     <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[styles.horizontal]} disabled={styleDisabled} on:select={(e) => change("text-align", e.detail)} />
     <SegmentedButtons label="present.up_down" options={VERTICAL} active={[styles.vertical]} disabled={styleDisabled} on:select={(e) => change("align-items", e.detail)} />
     <SegmentedButtons label="present.letters" options={LETTERS} active={[styles.letters]} disabled={styleDisabled} on:select={(e) => change("text-transform", e.detail)} />
