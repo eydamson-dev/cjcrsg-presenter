@@ -2,12 +2,14 @@
     import { onDestroy } from "svelte"
     import type { Item, Show } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeDrawerTab, activeEdit, copyPasteEdit, dictionary, drawer, outputs, selected, styles } from "../../stores"
+    import { activeDrawerTab, activeEdit, copyPasteEdit, dictionary, drawer, media, outputs, selected, styles } from "../../stores"
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { addStyleString } from "../edit/scripts/textStyle"
     import { clone } from "../helpers/array"
+    import { getFileName, removeExtension } from "../helpers/media"
     import { getResolution } from "../helpers/output"
+    import { getLayoutRef } from "../helpers/show"
     import T from "../helpers/T.svelte"
     import { getStyles } from "../helpers/style"
     import { getSelectedSlideIndexes } from "./backgroundTarget"
@@ -16,8 +18,11 @@
     import CommonTools from "./CommonTools.svelte"
     import { showAsButtons } from "./editButtons"
     import { getOpenTool, keepOpened } from "./foldedTools"
-    import { copyWholeStyle, deleteItems, duplicateItems, getLayerOrder, hasCopiedStyle, orderItems, pasteWholeStyle, resetWholeStyles, setItemStyles, type ItemAction } from "./itemActions"
+    import { changeSlideItems, copyWholeStyle, deleteItems, duplicateItems, getLayerOrder, hasCopiedStyle, orderItems, pasteWholeStyle, resetWholeStyles, setItemStyles, type ItemAction } from "./itemActions"
     import OtherItemTools from "./OtherItemTools.svelte"
+    import PictureTools from "./PictureTools.svelte"
+    import { changeSource, getPlaying, hasOwnPlaying, openedCrop, PLAYING_KEYS, playingItem, type Playing, type Source } from "./playingTools"
+    import PlayingTools from "./PlayingTools.svelte"
     import { getSelection, lineUp, type LineUpTo } from "./selectedItems"
     import { canChangeShow } from "./setBackground"
     import SeveralItems from "./SeveralItems.svelte"
@@ -58,6 +63,61 @@
         const isLetGo = chosen.includes(index) && (add || !others.length)
         activeEdit.update((a) => ({ ...a, items: isLetGo ? others : add ? [...others, index] : [index] }))
     }
+
+    // PICTURE AND VIDEO
+
+    const PICTURE_KINDS = ["picture", "video", "camera"] as const
+    $: pictureKind = PICTURE_KINDS.find((kind) => kind === selection.kind)
+    $: isOne = selection.indexes.length === 1
+    $: filePath = pictureKind && pictureKind !== "camera" ? item?.src || "" : ""
+    $: playing = pictureKind === "video" ? getPlaying(item, $media[filePath]) : null
+    $: pictureName = !pictureKind ? "" : !isOne ? translateText(selection.tab, $dictionary, [String(selection.indexes.length)]) : item?.device?.name || removeExtension(getFileName(item?.src || "")) || "—"
+
+    // one drag of a slider is one step to undo
+    let dragId = 0
+    function changePictures(change: (item: Item) => Item, isDrag = false) {
+        if (isLocked) return
+        if (isDrag) dragId = dragId || Date.now()
+        changeSlideItems(showId, slideId, selection.indexes, change, dragId ? `item_values_${slideId}_${dragId}` : "")
+        if (!isDrag) dragId = 0
+    }
+    const setValues = (values: Partial<Item>, isDrag = false) => changePictures((old) => ({ ...old, ...values }), isDrag)
+
+    function resetPlaying() {
+        changePictures((old) => {
+            const kept = { ...old }
+            PLAYING_KEYS.forEach((key: keyof Playing) => delete kept[key])
+            return kept
+        })
+    }
+
+    const setSource = (source: Source) => changePictures((old) => changeSource(old, source))
+
+    // both work on the one item that is selected in the editor
+    function toggle(store: typeof openedCrop) {
+        const i = selection.indexes[0]
+        const wasOn = (store === openedCrop ? $openedCrop : $playingItem) === i
+        stopBoth()
+        activeEdit.update((a) => ({ ...a, items: [i] }))
+        if (!wasOn) store.set(i)
+    }
+
+    function stopBoth() {
+        openedCrop.set(null)
+        playingItem.set(null)
+    }
+    // another item or slide is chosen
+    $: chosenKey = JSON.stringify([showId, slideId, chosen])
+    $: if (chosenKey) stopOthers()
+    function stopOthers() {
+        const isOther = (i: number | null) => i !== null && !(chosen.length === 1 && chosen[0] === i)
+        if (isOther($openedCrop)) openedCrop.set(null)
+        if (isOther($playingItem)) playingItem.set(null)
+    }
+    // the slide is put on the screen
+    $: liveKey = JSON.stringify(Object.values($outputs).map(({ out }) => (out?.slide?.id === showId && getLayoutRef(showId)[out.slide.index ?? -1]?.id === slideId ? [out.slide.index, out.refresh] : null)))
+    $: if (liveKey) playingItem.set(null)
+    onDestroy(stopBoth)
 
     // TABS
 
@@ -163,7 +223,34 @@
     <ToolTabs {tabs} active={openTool} on:press={(e) => pressTab(e.detail)} />
 
     {#if openTool === "item" && item}
-        {#if selection.kind}
+        {#if pictureKind}
+            <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
+                <PictureTools
+                    kind={pictureKind}
+                    path={filePath}
+                    name={pictureName}
+                    fit={item.fit || "contain"}
+                    blend={item.blend || "normal"}
+                    filter={item.filter || ""}
+                    cropOpened={$openedCrop === selection.indexes[0]}
+                    canChange={isOne}
+                    canCrop={isOne && !!(item.src || item.device)}
+                    disabled={isLocked}
+                    on:input={(e) => setValues({ [e.detail.key]: e.detail.value }, true)}
+                    on:change={(e) => setValues({ [e.detail.key]: e.detail.value })}
+                    on:file={(e) => setSource({ src: e.detail })}
+                    on:camera={(e) => setSource({ device: e.detail })}
+                    on:remove={() => itemAction("delete")}
+                    on:crop={() => toggle(openedCrop)}
+                >
+                    <svelte:fragment slot="playing">
+                        {#if playing}
+                            <PlayingTools values={playing} path={filePath} isPlaying={$playingItem === selection.indexes[0]} canReset={hasOwnPlaying(kindItems)} disabled={isLocked} on:input={(e) => setValues(e.detail, true)} on:change={(e) => setValues(e.detail)} on:reset={resetPlaying} on:play={() => toggle(playingItem)} />
+                        {/if}
+                    </svelte:fragment>
+                </PictureTools>
+            </div>
+        {:else if selection.kind}
             <div class:isLocked>
                 {#if isTextItem(item)}<slot />{/if}
                 <OtherItemTools {items} {item} customLocalFonts={show.settings?.customFonts || []} isBelow={isTextItem(item)} />
@@ -194,7 +281,7 @@
         </div>
     {:else if openTool === "common"}
         <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-            <CommonTools style={items[firstIndex]?.style} opened={getOpenedStyle(openedSlides, slideId, firstIndex)} kind="slide" isText={selection.kind === "text"} disabled={isLocked || !items.length} {canArrange} canLayer={selection.indexes.length < items.length} hasCopied={hasCopiedStyle($copyPasteEdit, kindItems)} on:change={(e) => changeBox(e.detail)} on:action={(e) => itemAction(e.detail)} />
+            <CommonTools style={items[firstIndex]?.style} opened={getOpenedStyle(openedSlides, slideId, firstIndex)} kind="slide" isText={selection.kind === "text"} disabled={isLocked || !items.length} {canArrange} canLayer={selection.indexes.length < items.length} hasCopied={hasCopiedStyle($copyPasteEdit, kindItems)} {playing} on:playing={(e) => setValues(e.detail)} on:change={(e) => changeBox(e.detail)} on:action={(e) => itemAction(e.detail)} />
         </div>
     {/if}
 </div>

@@ -16,7 +16,7 @@ export type ItemAction = "front" | "back" | "duplicate" | "delete" | "copyStyle"
 type ChangeItems = (items: Item[], slideId: string) => Item[]
 
 /** Returns false when it is locked or gone. */
-function changeItems(showId: string, slideIds: string[], change: ChangeItems, keepTemplate = false) {
+function changeItems(showId: string, slideIds: string[], change: ChangeItems, keepTemplate = false, override = "") {
     const show = get(showsCache)[showId]
     if (!show || show.locked) return false
 
@@ -31,7 +31,7 @@ function changeItems(showId: string, slideIds: string[], change: ChangeItems, ke
 
     // a template would change the items back the next time the show is opened
     const settings: Show["settings"] = keepTemplate ? show.settings : { ...clone(show.settings), template: null }
-    storeShow(showId, { slides, settings })
+    storeShow(showId, { slides, settings }, override)
     return true
 }
 
@@ -84,6 +84,15 @@ export function deleteItems(showId: string, slideId: string, indexes: number[]) 
 
 export function setItemStyles(showId: string, slideId: string, styles: { [index: number]: string }) {
     changeItems(showId, [slideId], (items) => items.map((item, i) => (styles[i] === undefined ? item : { ...item, style: styles[i] })))
+}
+
+/** Changes each of these items. Changes with the same "override" right after each other become one step. */
+export function changeSlideItems(showId: string, slideId: string, indexes: number[], change: (item: Item) => Item, override = "") {
+    const items = get(showsCache)[showId]?.slides?.[slideId]?.items || []
+    // nothing to store, such as when a slider is let go where it already is
+    if (indexes.every((i) => !items[i] || JSON.stringify(change(clone(items[i]))) === JSON.stringify(items[i]))) return
+
+    changeItems(showId, [slideId], (all) => all.map((item, i) => (indexes.includes(i) ? change(item) : item)), false, override)
 }
 
 // WHOLE STYLE

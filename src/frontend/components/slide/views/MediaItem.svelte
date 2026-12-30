@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
-    import type { Unsubscriber } from "svelte/store"
+    import { getContext, onDestroy } from "svelte"
+    import type { Readable, Unsubscriber } from "svelte/store"
     import type { Item } from "../../../../types/Show"
     import { audioChannelsData, currentWindow, media, outputs, styles } from "../../../stores"
     import Image from "../../drawer/media/Image.svelte"
@@ -11,6 +11,7 @@
     import { SoftLoopSync } from "../../media/video/softLoop"
     import { clearVideoSyncState, syncVideoToAudio, videoSync } from "../../media/video/videoSync"
     import { shownMedia } from "../../present/heldEdits"
+    import { getPlaying, playingItem, type Playing } from "../../present/playingTools"
 
     export let item: Item
     export let outputId = ""
@@ -72,6 +73,8 @@
     // LOAD MEDIA ITEM
 
     let mediaPath = ""
+    // the file itself, as the editor shows a small picture of it
+    let filePath = ""
 
     $: bgPath = item?.src
     $: if (bgPath) loadMedia()
@@ -88,6 +91,7 @@
         if (!media) return
 
         mediaPath = media.path
+        filePath = media.path
         thumbnailPath = media.thumbnail
 
         // only load thumbnails in main preview
@@ -111,6 +115,64 @@
 
     // an output keeps the old settings of an edited file until it is updated
     $: file = (outputId ? $shownMedia : $media)[mediaPath]
+
+    // PLAY IN THE EDITOR
+
+    const playingHere = getContext<Readable<boolean> | undefined>("playingHere")
+    $: isTryingOut = edit && !!$playingHere && getMediaType(getExtension(filePath)) === "video"
+    $: tryOut = getPlaying(item, $media[typeof item.src === "string" ? item.src : ""])
+    $: tryOutVolume = Math.min(1, ($audioChannelsData.main?.volume ?? 1) * tryOut.volume)
+
+    let tryOutBlurElem: HTMLVideoElement | null = null
+
+    function playPreview(video: HTMLVideoElement, options: Playing & { level: number }) {
+        let current = options
+
+        function apply() {
+            video.volume = current.level
+            video.muted = !current.level
+            video.playbackRate = current.speed
+            const isOutside = video.currentTime < current.fromTime - 0.5 || (current.toTime > 0 && video.currentTime >= current.toTime)
+            if (isOutside) video.currentTime = current.fromTime
+        }
+        function start() {
+            apply()
+            video.currentTime = current.fromTime
+            video.play()?.catch(() => playingItem.set(null))
+        }
+        function atEnd() {
+            if (!current.loop) return playingItem.set(null)
+            video.currentTime = current.fromTime
+            if (tryOutBlurElem) tryOutBlurElem.currentTime = current.fromTime
+            video.play()?.catch(() => playingItem.set(null))
+        }
+        function moved() {
+            if (current.toTime > 0 && video.currentTime >= current.toTime) return atEnd()
+            if (tryOutBlurElem && Math.abs(tryOutBlurElem.currentTime - video.currentTime) > 0.5) tryOutBlurElem.currentTime = video.currentTime
+        }
+        const failed = () => playingItem.set(null)
+
+        video.addEventListener("loadedmetadata", start)
+        video.addEventListener("timeupdate", moved)
+        video.addEventListener("ended", atEnd)
+        video.addEventListener("error", failed)
+
+        return {
+            update(next: typeof options) {
+                current = next
+                apply()
+            },
+            destroy() {
+                video.removeEventListener("loadedmetadata", start)
+                video.removeEventListener("timeupdate", moved)
+                video.removeEventListener("ended", atEnd)
+                video.removeEventListener("error", failed)
+                video.pause()
+                video.removeAttribute("src")
+                video.load()
+            }
+        }
+    }
 
     // VIDEO UPDATE
 
@@ -200,13 +262,19 @@
     {/if}
 
     <div class="mediaContainer" style={mediaContainerStyle}>
-        {#if ($currentWindow || preview) && getMediaType(getExtension(mediaPath)) === "video"}
+        {#if isTryingOut}
+            {#if item.fit === "blur"}
+                <video bind:this={tryOutBlurElem} src={encodeFilePath(filePath)} style="{mediaStyleBlurString}{mediaStyleCombinedString}" muted autoplay loop />
+            {/if}
+            <!-- svelte-ignore a11y-media-has-caption -->
+            <video use:playPreview={{ ...tryOut, level: tryOutVolume }} src={encodeFilePath(filePath)} style="position: absolute;{mediaStyleString}{mediaStyleCombinedString}" />
+        {:else if ($currentWindow || preview) && getMediaType(getExtension(mediaPath)) === "video"}
             {#if item.fit === "blur"}
                 <video bind:this={videoBlurElem} src={encodeFilePath(mediaPath)} style="{mediaStyleBlurString}{mediaStyleCombinedString}" muted autoplay loop={shouldLoop} />
             {/if}
             {@const itemVol = item.volume ?? file?.volume ?? 1}
             {@const mainVol = ($audioChannelsData.main?.volume ?? 1) * itemVol}
-            <video bind:this={videoElem} src={encodeFilePath(mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString}" muted volume={mainVol} autoplay loop={shouldLoop}>
+            <video bind:this={videoElem} src={encodeFilePath(mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString}" muted volume={Math.min(1, mainVol)} autoplay loop={shouldLoop}>
                 <track kind="captions" />
             </video>
 

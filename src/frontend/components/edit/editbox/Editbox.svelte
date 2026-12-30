@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { setContext } from "svelte"
+    import { writable } from "svelte/store"
     import type { Item, Slide } from "../../../../types/Show"
     import { activeEdit, activeShow, isOptimizedMode, openToolsTab, os, outputs, overlays, showsCache, templates, variables } from "../../../stores"
     import { startResizing } from "../../../utils/cursor"
@@ -10,6 +12,7 @@
     import { getExtension, getFileName, getMediaType } from "../../helpers/media"
     import { getFirstActiveOutput, getOutputResolution, percentageStylePos } from "../../helpers/output"
     import { isSlideLocked } from "../../helpers/show"
+    import { playingItem } from "../../present/playingTools"
     import { createCSSVariables } from "../../helpers/showActions"
     import { getItemStyle, getStyles } from "../../helpers/style"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -42,6 +45,11 @@
     let cropElem: EditboxCropping | undefined
     let cropActive = false
     let cropPreview = { top: 0, right: 0, bottom: 0, left: 0 }
+
+    // "Play" of a presentation: the picture of this box is its video while it plays
+    const playingHere = writable(false)
+    setContext("playingHere", playingHere)
+    $: playingHere.set(!plain && (ref.type || "show") === "show" && $playingItem === index)
 
     // reduce opacity of all items on top, so we can fully see and control the selected item
     function overlapsSelected(elem: HTMLElement | undefined, selectedItems: number[], currentIndex: number, _style?: string, _slideItems?: Item[]) {
@@ -432,6 +440,8 @@
         position: absolute;
         inset: 0;
         overflow: hidden;
+        /* a selected box does not cut what is in it, so this has its round corners too */
+        border-radius: inherit;
     }
     .mediaFrame.showOverflow {
         overflow: visible;

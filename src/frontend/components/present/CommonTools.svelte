@@ -33,8 +33,10 @@
     /** there are other items to be in front of */
     export let canLayer = false
     export let hasCopied = false
+    /** of a video, for the exact numbers */
+    export let playing: { volume: number; speed: number } | null = null
 
-    const dispatch = createEventDispatcher<{ change: CommonChange; action: ItemAction }>()
+    const dispatch = createEventDispatcher<{ change: CommonChange; action: ItemAction; playing: { volume?: number; speed?: number } }>()
     const send = (change: CommonChange) => dispatch("change", change)
     type SliderKey = keyof typeof COMMON_LIMITS
     const slide = (key: SliderKey, value: number) => send({ key, value })
@@ -181,7 +183,7 @@
     </div>
 
     {#if editOpened}
-        <CommonEditWindow anchor={editAnchor} {style} {values} {isText} on:change={(e) => send(e.detail)} on:close={() => (editOpened = false)} />
+        <CommonEditWindow anchor={editAnchor} {style} {values} {isText} {playing} on:playing={(e) => dispatch("playing", e.detail)} on:change={(e) => send(e.detail)} on:close={() => (editOpened = false)} />
     {/if}
 </div>
 

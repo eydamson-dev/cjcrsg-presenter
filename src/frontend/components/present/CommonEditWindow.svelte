@@ -3,6 +3,7 @@
     import { dictionary } from "../../stores"
     import { translateText } from "../../utils/language"
     import { addFilterString } from "../edit/scripts/textStyle"
+    import { itemBoxes } from "../edit/values/boxes"
     import { getShapeOutsideStyle, parseShapeOutsideValue } from "../edit/scripts/shapeOutside"
     import { itemSections } from "../edit/values/item"
     import { getFilters, getStyles } from "../helpers/style"
@@ -21,8 +22,9 @@
     export let values: CommonValues
     /** words can go around something */
     export let isText = false
+    export let playing: { volume: number; speed: number } | null = null
 
-    const dispatch = createEventDispatcher<{ change: CommonChange; close: void }>()
+    const dispatch = createEventDispatcher<{ change: CommonChange; close: void; playing: { volume?: number; speed?: number } }>()
     const send = (change: CommonChange) => dispatch("change", change)
 
     // PLACE AND SIZE
@@ -53,6 +55,21 @@
         // a field also sends its value when it was not changed
         if (value === values[key]) return
         send({ key, value, keepShape: keepShape && (key === "width" || key === "height") })
+    }
+
+    // VIDEO
+
+    const videoInputs = itemBoxes.media!.sections.default.inputs.flat()
+    const getVideoInput = (id: string): any => videoInputs.find((a) => a.id === id)!
+    const volumeInput = getVideoInput("volume")
+    const speedInput = getVideoInput("speed")
+
+    // the volume is shown as percent
+    function setVolume(value: number) {
+        if (playing && value !== Math.round(playing.volume * volumeInput.multiplier)) dispatch("playing", { volume: value / volumeInput.multiplier })
+    }
+    function setSpeed(value: number) {
+        if (playing && value !== playing.speed) dispatch("playing", { speed: value })
     }
 
     // BORDER
@@ -136,6 +153,17 @@
             <MaterialToggleSwitch label="present.keep_shape" checked={keepShape} on:change={(e) => (keepShape = e.detail)} />
         </div>
     </div>
+
+    {#if playing}
+        <div class="part fields">
+            <div class="wide">
+                <MaterialNumberInput label={volumeInput.values.label} value={Math.round(playing.volume * volumeInput.multiplier)} min={volumeInput.values.min} max={volumeInput.values.max} on:change={(e) => setVolume(e.detail)} />
+            </div>
+            <div class="wide">
+                <MaterialNumberInput label={speedInput.values.label} value={playing.speed} min={speedInput.values.min} max={speedInput.values.max} step={speedInput.values.step} on:change={(e) => setSpeed(e.detail)} />
+            </div>
+        </div>
+    {/if}
 
     <div class="part">
         <SegmentedButtons label="present.line" options={lines} active={values.borderWidth ? [values.borderLine] : []} on:select={(e) => send({ key: "borderLine", value: String(e.detail) })} />

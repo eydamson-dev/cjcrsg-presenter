@@ -373,7 +373,19 @@
         "copy_style": "Copy style",
         "reset_style": "Reset style",
         "copied_style": "Copied style",
-        "to_all_slides": "To all slides"
+        "to_all_slides": "To all slides",
+        "playing": "Playing",
+        "repeat": "Repeat",
+        "sound": "Sound",
+        "sound_off": "Off",
+        "sound_quiet": "Quiet",
+        "sound_loud": "Loud",
+        "speed_slow": "Slow",
+        "speed_fast": "Fast",
+        "start_end": "Start and end",
+        "time_range": "$1 to $2",
+        "crop": "Crop",
+        "media_file": "Picture or video"
     },
     "clear": {
         "general": "Clear",
