@@ -2,13 +2,14 @@
     import { onDestroy } from "svelte"
     import { uid } from "uid"
     import type { Show, SlideData } from "../../../types/Show"
-    import { activePopup, cachedShowsData, categories, formatNewShow, groupNumbers, groups, outputs, showsCache, special, splitLines, styles, templates } from "../../stores"
+    import { activePopup, cachedShowsData, categories, formatNewShow, groupNumbers, groups, outputs, selected, showsCache, special, splitLines, styles, templates } from "../../stores"
     import { newToast } from "../../utils/common"
     import { getAccess } from "../../utils/profile"
     import { clone } from "../helpers/array"
     import { allOutputsHasStyleTemplate, getFirstActiveOutput } from "../helpers/output"
     import { getCachedShow } from "../helpers/show"
     import T from "../helpers/T.svelte"
+    import { getDropWords } from "../helpers/templateDrop"
     import DropArea from "../system/DropArea.svelte"
     import MaterialToggleSwitch from "../inputs/MaterialToggleSwitch.svelte"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
@@ -179,6 +180,8 @@
         openTemplateWindow("song", templateId, (value) => changeSong(() => setSongTemplate(showId, value)))
     }
 
+    $: dropWords = getDropWords($selected.id, "song")
+
     // BACKGROUND
 
     $: layoutSlides = currentShow ? getCachedShow(showId, currentShow.settings?.activeLayout || "", $cachedShowsData)?.layout || [] : []
@@ -297,7 +300,7 @@
             </div>
 
             <div class="big">
-                <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isLocked} file>
+                <DropArea id="item" {...dropWords} disabled={isLocked} file>
                     <BackgroundPicture {showId} {index} />
                 </DropArea>
             </div>
@@ -357,7 +360,8 @@
             </div>
         {/if}
 
-        <DropArea id="background" title="present.drop_background" subtitle="present.drop_song" disabled={isEmpty || isLocked} file>
+        <!-- a song without words has no slide for a background, but it can have a template -->
+        <DropArea id="item" {...dropWords} disabled={isLocked || (isEmpty && $selected.id !== "template")} file>
             {#if orderOpened && currentShow}
                 <SongOrder {showId} show={currentShow} disabled={isLocked} />
             {:else if original}

@@ -16,6 +16,7 @@
     import { getLayoutRef, isSlideLocked } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
     import { getStyles } from "../../helpers/style"
+    import { getDropWords } from "../../helpers/templateDrop"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialZoom from "../../inputs/MaterialZoom.svelte"
@@ -257,10 +258,7 @@
 
     $: slideFilter = getSlideFilter(layoutSlide)
 
-    // what a drop does: a color can only be a background, everything else is added to the slide
-    $: isColorDrag = $selected.id === "background_color"
-    $: dropTitle = !embedded ? "" : isColorDrag ? "present.drop_background" : "present.drop_add"
-    $: dropSubtitle = !isColorDrag ? "present.drop_slide" : currentShow?.reference?.type === "scripture" ? "present.drop_scripture" : "present.drop_this_slide"
+    $: dropWords = getDropWords($selected.id, "slide", currentShow?.reference?.type === "scripture" ? "present.drop_scripture" : "")
 
     onMount(() =>
         // timeout to prevent number 2 from getting typed if changing with shortcuts
@@ -366,7 +364,7 @@
 <div class="editArea" class:embedded>
     <div class="parent" class:noOverflow={zoom >= 1} bind:this={scrollElem} bind:offsetWidth={width} bind:offsetHeight={height}>
         {#if Slide}
-            <DropArea id="edit" title={dropTitle} subtitle={dropSubtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
+            <DropArea id="edit" title={embedded ? dropWords.title : ""} subtitle={dropWords.subtitle} boxStyle={zoom <= 1 ? `${widthOrHeight};aspect-ratio: ${resolution.width} / ${resolution.height};` : ""} disabled={embedded && !!isLocked} file>
                 <Zoomed background={(transparentOutput || $special.transparentSlides) && !background ? "transparent" : background && isOpaque ? "black" : Slide?.settings?.color || currentStyle.background || "black"} {checkered} border={checkered} {resolution} style={widthOrHeight} bind:ratio {hideOverflow} center>
                     <!-- background -->
                     {#if !altKeyPressed && background && mediaPath}

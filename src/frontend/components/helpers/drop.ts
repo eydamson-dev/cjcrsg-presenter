@@ -4,14 +4,14 @@ import { Main } from "../../../types/IPC/Main"
 import type { DropData, SelectIds } from "../../../types/Main"
 import type { ProjectShowRef } from "../../../types/Projects"
 import { requestMain } from "../../IPC/main"
-import { activePage, activeProject, playerVideos, projects, selected } from "../../stores"
+import { activeEdit, activePage, activeProject, playerVideos, projects, selected } from "../../stores"
 import { dropActions } from "./dropActions"
 import { history } from "./history"
 import { addToPos } from "./mover"
 import { deselect } from "./select"
 import { getFileName } from "./media"
 
-export type DropAreas = "all_slides" | "slides" | "slide" | "edit" | "background" | "background_live" | "shows" | "project" | "projects" | "overlays" | "templates" | "scenes" | "navigation" | "audio_playlist" | "effects_library"
+export type DropAreas = "all_slides" | "slides" | "slide" | "edit" | "background" | "background_live" | "item" | "verses_live" | "live_song" | "live_slide" | "shows" | "project" | "projects" | "overlays" | "templates" | "scenes" | "navigation" | "audio_playlist" | "effects_library"
 
 const backgrounds = ["media", "player", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "files", "background_color"]
 
@@ -24,11 +24,18 @@ const areas = {
     overlays: ["slide"],
     templates: ["slide"],
     scenes: ["overlay", "camera", "screen", "ndi", "omt", "blackmagic", "vdo"],
-    edit: ["media", "player", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color"],
-    // used as the background of the song or template that is open
+    edit: ["media", "player", "global_timer", "variable", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color", "template"],
+    // used as the background of the template that is open
     background: backgrounds,
+    // the middle of a song and of the Bible page
+    item: [...backgrounds, "template"],
     // used for what is on the screen
     background_live: backgrounds,
+    // the verses beside it
+    verses_live: [...backgrounds, "template"],
+    // the words of a song, and each small slide of a presentation, on the right
+    live_song: ["template"],
+    live_slide: ["template"],
     effects_library: ["audio", "audio_effect", "media"]
     // media_drawer: ["file"],
 }
@@ -46,12 +53,20 @@ export function validateDrop(id: string, selectedId: SelectIds | null, children 
     if (selectedId === "player") {
         const isWebsite = get(playerVideos)[get(selected).data?.[0]]?.type === "website"
         // global websites can only be dropped into project or edit (converted to a web item), or be a background
-        if (isWebsite && id !== "project" && id !== "edit" && id !== "background" && id !== "background_live") return false
+        if (isWebsite && !["project", "edit", "background", "background_live", "item", "verses_live"].includes(id)) return false
         // non-website player items (youtube, vimeo) cannot be dropped into edit
         if (!isWebsite && id === "edit") return false
     }
 
+    // overlays, templates and the stage use the same area, but have no template
+    if (selectedId === "template" && id === "edit" && !isSlideOpen()) return false
+
     return areas[id]?.includes(selectedId) || (children && areaChildren[id]?.includes(selectedId))
+}
+
+function isSlideOpen() {
+    if (get(activePage) === "show") return true
+    return get(activePage) === "edit" && (get(activeEdit).type || "show") === "show"
 }
 
 export async function ondrop(e: any, id: string) {
@@ -72,6 +87,12 @@ export async function ondrop(e: any, id: string) {
     let center = false
     if (trigger?.includes("center")) center = true
     if (index !== undefined && trigger?.includes("end") && areaChildren[id]?.includes(sel.id || "")) index++
+
+    // these have no "selectElem"
+    if (id === "live_slide") {
+        const slideIndex = e?.target.closest("[data-live-index]")?.getAttribute("data-live-index")
+        index = slideIndex ? Number(slideIndex) : undefined
+    }
 
     const dropdata: DropData = { id, data, trigger, center, index }
 

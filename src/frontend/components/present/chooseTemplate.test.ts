@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({ history: vi.fn() }))
 vi.mock("../../stores", () => Object.fromEntries(["activeEdit", "activePage", "activePopup", "activeShow", "popupData", "showsCache"].map((id) => [id, writable({})])))
 vi.mock("../helpers/history", () => ({ history: mocks.history }))
+vi.mock("../helpers/show", () => ({ getLayoutRef: () => [{ id: "first" }, { id: "a" }] }))
 vi.mock("../../utils/language", () => ({ translateText: (text: string) => text }))
 
 import * as stores from "../../stores"
@@ -48,6 +49,14 @@ describe("the template of a slide", () => {
     it("is changed, and the other settings stay", () => {
         setSlideTemplate("x", "a", "")
         expect(mocks.history.mock.calls[0][0]).toMatchObject({ id: "slideStyle", newData: { style: { color: "#ff0000", template: "" } }, location: { slide: "a" } })
+    })
+    it("gives only this slide its look", () => {
+        setSlideTemplate("x", "a", "small")
+        expect(mocks.history.mock.calls[1][0]).toMatchObject({ id: "TEMPLATE", save: false, newData: { id: "", indexes: [1] } })
+    })
+    it("leaves the look when it is taken off", () => {
+        setSlideTemplate("x", "a", "")
+        expect(mocks.history).toHaveBeenCalledTimes(1)
     })
     it("is not changed when it is the same, or the slide is removed", () => {
         setSlideTemplate("x", "a", "header")

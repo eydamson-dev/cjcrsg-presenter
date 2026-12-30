@@ -8,6 +8,7 @@
     import { getVerseIdParts } from "../drawer/bible/scripture"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
+    import { getDropWords } from "../helpers/templateDrop"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
     import { canAddToService } from "../service/openService"
@@ -153,7 +154,7 @@
                         {/if}
 
                         <div class="chapterText">
-                            <DropArea id="background" title="present.drop_background" subtitle="present.drop_scripture" file>
+                            <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>
                                 {#if tab !== "verses" && !error}
                                     <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} withNotes={tab === "text"} />
                                 {:else if error}

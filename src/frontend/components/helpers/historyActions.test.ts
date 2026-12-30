@@ -64,6 +64,20 @@ describe("a template without a text box", () => {
     })
 })
 
+describe("the template of one slide", () => {
+    it("changes only that slide", () => {
+        const slides = Object.fromEntries(["a", "b", "c"].map((id) => [id, { settings: { template: "plain" }, items: structuredClone(ITEMS) }]))
+        mocks.slides = slides
+        showsCache.set({ song: { settings: { activeLayout: "x", template: "plain" }, slides, layouts: { x: { slides: [{ id: "a" }, { id: "b" }, { id: "c" }] } }, media: {} } })
+        templates.set({ plain: { items: [], settings: { backgroundColor: "#000000" } } })
+        historyActions({ obj: { id: "TEMPLATE", save: false, newData: { id: "", indexes: [1] }, location: {} } as any, undo: null }).TEMPLATE()
+
+        const { song } = get<any, any>(showsCache)
+        expect(["a", "b", "c"].map((id) => song.slides[id].settings.color)).toEqual([undefined, "#000000", undefined])
+        expect(song.settings.template).toBe("plain")
+    })
+})
+
 describe("a template without a color", () => {
     it("leaves the color of the slide when the show is opened", () => {
         mocks.slide.mockImplementation((slide: any) => ({ ...slide, settings: { ...slide.settings, color: "" } }))

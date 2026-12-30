@@ -13,6 +13,8 @@
     export let title = ""
     export let subtitle = ""
     export let boxStyle = ""
+    // the box is only over the element under the mouse that matches this, and not over all of the content
+    export let boxOver = ""
     export let disabled = false
     let active = false
     let hover = false
@@ -25,7 +27,8 @@
     let cardDrag = false
     let otherDrag = false
     let fileDrag = false
-    $: showBox = !!title && ((cardDrag && active) || fileDrag)
+    let place = ""
+    $: showBox = !!title && ((cardDrag && active) || fileDrag) && (!boxOver || !!place)
 
     function startDrag(e: DragEvent) {
         cardDrag = e.target instanceof Element && !!e.target.closest(".selectElem")
@@ -39,8 +42,30 @@
         if (title && !disabled && !cardDrag && !otherDrag && e.dataTransfer?.types.includes("Files")) fileDrag = validateDrop(id, "files")
     }
 
+    function findPlace(e: DragEvent) {
+        if (!boxOver) return
+
+        const area = e.currentTarget as Element
+        const elem = e.target instanceof Element ? e.target.closest(boxOver) : null
+        if (!elem || !area.contains(elem)) {
+            place = ""
+            return
+        }
+
+        // only the part that can be seen, as more would make the area scroll
+        const outer = area.getBoundingClientRect()
+        const inner = elem.getBoundingClientRect()
+        const top = Math.max(inner.top, outer.top)
+        const left = Math.max(inner.left, outer.left)
+        const height = Math.min(inner.bottom, outer.bottom) - top
+        const width = Math.min(inner.right, outer.right) - left
+        place = `inset: auto;top: ${top - outer.top}px;left: ${left - outer.left}px;width: ${width}px;height: ${height}px;`
+    }
+
     function leftBox(e: DragEvent) {
-        if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) fileDrag = false
+        if ((e.currentTarget as Element).contains(e.relatedTarget as Node | null)) return
+        fileDrag = false
+        place = ""
     }
 
     function drop(e: DragEvent) {
@@ -57,6 +82,7 @@
         cardDrag = false
         otherDrag = false
         fileDrag = false
+        place = ""
     }
 
     let count = 0
@@ -250,13 +276,13 @@
     on:dragstart={startDrag}
 />
 
-<div class="droparea" class:hover={hover && !title} on:drop={drop} on:dragover|preventDefault={overFile} on:dragenter={enter} on:dragleave={leave} on:dragleave={leftBox} on:touchstart={onTouchStart} on:touchend={onTouchEnd}>
+<div class="droparea" class:hover={hover && !title} on:drop={drop} on:dragover|preventDefault={overFile} on:dragover={findPlace} on:dragenter={enter} on:dragleave={leave} on:dragleave={leftBox} on:touchstart={onTouchStart} on:touchend={onTouchEnd}>
     <span class="ParentBlock">
         <slot {fileOver} />
     </span>
 
     {#if showBox}
-        <div class="boxArea">
+        <div class="boxArea" class:small={!!boxOver} style={place}>
             <div class="box" style={boxStyle || "width: 100%;height: 100%;"}>
                 <b><T id={title} /></b>
                 <span><T id={subtitle} /></span>
@@ -321,6 +347,19 @@
     .box b {
         font-size: 1.3em;
         white-space: normal;
+    }
+    /* the words get smaller with the slide */
+    .boxArea.small {
+        container-type: inline-size;
+    }
+    .small .box {
+        gap: 2px;
+        padding: 2px 4px;
+        font-size: clamp(0.65em, 7cqw, 1em);
+        line-height: 1.15;
+    }
+    .small .box b {
+        font-size: 1.1em;
     }
 
     .text {

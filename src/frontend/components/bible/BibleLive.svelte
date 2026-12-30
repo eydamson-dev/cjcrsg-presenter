@@ -1,12 +1,13 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte"
-    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptureHistory, scriptures, scriptureSettings } from "../../stores"
+    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptureHistory, scriptures, scriptureSettings, selected as dragged } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
     import { formatBibleText } from "../drawer/bible/scripture"
     import { setDrawerTabData } from "../helpers/historyHelpers"
     import T from "../helpers/T.svelte"
+    import { getDropWords } from "../helpers/templateDrop"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { liveDropSubtitle } from "../present/liveBackground"
     import DropArea from "../system/DropArea.svelte"
@@ -168,7 +169,7 @@
 
         {#if $bibleSide === "verses"}
             <div class="liveList">
-                <DropArea id="background_live" title="present.drop_background" subtitle={$liveDropSubtitle} file>
+                <DropArea id="verses_live" {...getDropWords($dragged.id, "scripture", $liveDropSubtitle)} file>
                     <div class="list" bind:this={listElem}>
                         {#each rows as row}
                             {#if row.heading}
