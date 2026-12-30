@@ -6,8 +6,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, parsePlan, parseReport, planProblems, readCode, reportProblems } from "./plan.mjs"
+import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -178,8 +178,6 @@ test("a session gets its step, its rows and its code, and the rules without thos
     const text = builderText(plan, plan.steps[0], { folder, repo: folder, rules: "RULES", agents })
     for (const part of ["RULES", "Service", "make it simple", "Make the window", "**A1**", "export function second", "Keep the old one"]) assert.ok(text.includes(part), part)
     assert.ok(!text.includes("long"))
-    const check = checkerText(plan, plan.rows, { folder, out: "/out", repo: folder, rules: "node {app} {out}", agents, app: "/app.mjs", diff: "+new" })
-    assert.ok(check.includes("node /app.mjs /out") && check.includes("+new") && !check.includes("Make the window"))
 })
 
 test("a report counts only with every row and its picture", () => {
@@ -246,4 +244,36 @@ test("a step that was built in another way needs only its rows and its commit", 
     assert.deepEqual(planProblems(plan, folder, folder), [])
     assert.match(builderText(plan, plan.steps[1], { folder, repo: folder, rules: "", agents: "" }), /The base \(built before, in 2b77a9c0\)/)
     assert.match(planProblems(parsePlan(text.replace("covers: A1\n", "covers: A7\n")), folder, folder).join(), /A7 is not in/)
+})
+
+test("only the session that reads the change gets it, and every place is filled in", () => {
+    const plan = parsePlan(PLAN)
+    const rules = readFileSync(new URL("./checker.md", import.meta.url), "utf8")
+    const places = { folder: "/plan", out: "/out", repo: "/repo", rules, agents: "", app: "/app.mjs", report: "/out/report-1.md", review: "/out/review-1.md" }
+    const look = checkerText("Look", plan, plan.rows, places)
+    const again = checkerText("Look again", plan, plan.rows.slice(1), { ...places, mistakes: "- A2: X does nothing" })
+    const read = checkerText("Read the change", plan, [], { ...places, diff: "+new" })
+
+    for (const text of [look, again, read]) assert.doesNotMatch(text, /\{(app|out|repo|report|review|mistakes)\}|undefined/)
+    assert.ok(look.includes("node /app.mjs run") && look.includes("**A1**") && look.includes("| Row | Result |") && !look.includes("## Look again"))
+    assert.ok(again.includes("- A2: X does nothing") && !again.includes("**A1**") && !again.includes("## Look\n"))
+    assert.ok(read.includes("+new") && !read.includes("node /app.mjs"))
+})
+
+test("a second plan on the same branch adds its part to the pull request", () => {
+    const first = putPart("", "The page", "one")
+    const both = putPart(first, "The chat", "two")
+    const changed = putPart(both, "The page", "one, better")
+    assert.ok(changed.indexOf("one, better") < changed.indexOf("two") && changed.match(/one/g).length === 1)
+    assert.ok(putPart("Written by hand", "The page", "one").startsWith("Written by hand\n\n"))
+})
+
+test("the pull request names no rows and no pictures", () => {
+    const report = "| A1 | fixed | a1.png | |\n\n- fixed: A1, A2: it was gray (a1.png). Now it is red.\n- open: A3: it stays\n- differs: lower than the sketch"
+    assert.deepEqual(forReader(report), ["- fixed: it was gray. Now it is red.", "- open: it stays", "- differs: lower than the sketch"])
+})
+
+test("a word that is in no language file is found, in new lines only", () => {
+    const diff = ['+    <T id={mode ? "actions.options" : "actions.close"} />', "+    translateText('actions.close', $dictionary)", '-    <T id="actions.gone" />', '+    { label: "context.star" }', '+    load("media.png")'].join("\n")
+    assert.deepEqual(missingWords(diff, { actions: { close: "Close" }, context: {}, media: {} }), ["actions.options is not in public/lang/en.json", "context.star is not in public/lang/en.json"])
 })

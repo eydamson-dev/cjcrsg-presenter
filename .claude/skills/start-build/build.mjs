@@ -26,9 +26,9 @@ const value = (name) => (flag(name) ? argv[argv.indexOf(name) + 1] : undefined)
 const EXIT = { done: 0, question: 2, checks: 3, blocked: 4, plan: 5 }
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXES = 2 // how often a session gets its mistakes back
-const CHECKER = { model: value("--checker") || "opus", effort: "medium" } // looks at the app, and again after the repairs
+const CHECKER = { model: value("--checker") || "sonnet", effort: "medium" } // looks at the app, and again after the repairs
 const READER = { model: value("--reader") || "opus", effort: "medium" } // reads the change once, without the app
-const ROWS = 25 // for one look at the app: a long session costs more for each row
+const ROWS = 12 // for one session that looks at the app: a longer one costs more for each row, and looks less well
 const MAX_COST = "8" // dollars for one session, against one that runs in circles
 
 const folder = argv[0] && !argv[0].startsWith("--") ? resolve(argv[0]) : null
@@ -241,7 +241,7 @@ const diffSince = (commit) => git(state.tree, "diff", "-M", "--irreversible-dele
 
 /** The report of all looks at the app, for the owner and the pull request. */
 function joinReports() {
-    const all = state.sessions.map((session) => session.report).filter((path) => path && existsSync(path)) // prettier-ignore
+    const all = (state.looks || []).map((one) => one.report).filter((path) => path && existsSync(path)) // prettier-ignore
     writeFileSync(join(out, "report.md"), all.map((path) => readFileSync(path, "utf8").trim()).join("\n\n") + "\n")
 }
 
@@ -254,7 +254,8 @@ async function startApp() {
 
 /** One session finds, a cheap one repairs everything at once, and a new small one looks at the repairs. No session does two of these: its conversation would only get longer. */
 async function look(plan, rows) {
-    const round = state.sessions.filter((session) => session.id.startsWith("check-") && session.done).length + 1
+    const round = (state.looks ||= []).filter((one) => one.done).length + 1
+    const looked = (state.looks[round - 1] ||= {})
     const name = round > 1 ? ` (${round})` : ""
     const report = join(out, `report-${round}.md`)
     const review = join(out, `review-${round}.md`)
@@ -273,37 +274,45 @@ async function look(plan, rows) {
         save()
     }
 
-    const checker = getSession(`check-${round}`, `Look at the app${name}`, CHECKER)
-    checker.report = report
-    const promptFile = join(out, `${checker.id}.md`)
-    const getProblems = () => (existsSync(report) ? reportProblems(parseReport(readFileSync(report, "utf8")), rows, out) : ["there is no report"])
-    const complete = async (session, file) => {
+    const complete = async (session, file, path, wanted) => {
+        const getProblems = () => (existsSync(path) ? reportProblems(parseReport(readFileSync(path, "utf8")), wanted, out) : ["there is no report"])
         for (let i = 0; getProblems().length; i++) {
             if (i === FIXES) throw new Stop("blocked", `The report is not complete: ${getProblems().join("; ")}`)
             await ask(session, `The report is not complete:\n- ${getProblems().join("\n- ")}`, file)
         }
     }
-    const getOpen = (path) => (existsSync(path) ? parseReport(readFileSync(path, "utf8")).open : [])
-    if (!checker.found) {
+
+    // each group of rows gets its own session and fresh data, and all mistakes are repaired together
+    const size = Math.ceil(rows.length / Math.ceil(rows.length / ROWS))
+    const groups = Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size))
+    const parts = groups.map((_, i) => join(out, `report-${round}-${i + 1}.md`))
+    for (const [i, group] of groups.entries()) {
+        const checker = getSession(`check-${round}-${i + 1}`, `Look at the app${name}, ${group[0].id} to ${group.at(-1).id}`, CHECKER)
+        if (checker.done) continue
+        const promptFile = join(out, `${checker.id}.md`)
         await startApp()
-        if (!checker.sessionId) writeFileSync(promptFile, checkerText("Look", plan, rows, files))
-        say(`${checker.name}: ${rows.length} rows (${checker.model}, ${checker.effort})`)
+        if (!checker.sessionId) writeFileSync(promptFile, checkerText("Look", plan, group, { ...files, report: parts[i] }))
+        say(`${checker.name} (${checker.model}, ${checker.effort})`)
         await begin(checker, "Check the finished work.", promptFile)
-        await complete(checker, promptFile)
-        checker.found = [...getOpen(report), ...getOpen(review)]
-        checker.repaired = 0
-        writeFileSync(join(out, `found-${round}.md`), readFileSync(report)) // what it said before the repairs
+        await complete(checker, promptFile, parts[i], group)
+        checker.done = true
         save()
     }
-    if (flag("--find")) throw new Stop("done", `Found:\n- ${checker.found.join("\n- ")}`)
+    const getOpen = (path) => (existsSync(path) ? parseReport(readFileSync(path, "utf8")).open : [])
+    if (!looked.found) {
+        writeFileSync(report, parts.map((path) => readFileSync(path, "utf8").trim()).join("\n\n") + "\n") // prettier-ignore
+        Object.assign(looked, { report, found: [...getOpen(report), ...getOpen(review)], repaired: 0 })
+        save()
+    }
+    if (flag("--find")) throw new Stop("done", `Found:\n- ${looked.found.join("\n- ")}`)
 
     const repairer = getRepairer(plan)
     const repairerFile = join(out, `${repairer.id}.md`)
-    for (let open = checker.found; open.length && checker.repaired < FIXES; open = checker.found = getOpen(report)) {
-        const again = getSession(`again-${round}-${checker.repaired + 1}`, `Look at the repairs${name}`, CHECKER)
-        const mistakes = `- ${open.join("\n- ")}`
+    while (looked.found.length && looked.repaired < FIXES) {
+        const again = getSession(`again-${round}-${looked.repaired + 1}`, `Look at the repairs${name}`, CHECKER)
+        const mistakes = `- ${looked.found.join("\n- ")}`
         if (!again.started) {
-            say(`To repair: ${open.length} mistakes`)
+            say(`To repair: ${looked.found.length} mistakes`)
             repairer.fixes++
             await ask(repairer, `Somebody checked the finished work and found these mistakes. Find the cause of each and repair it, with a test where it is logic. If one is not a mistake, leave it and say why. End with DONE.\n\n${mistakes}`, repairerFile) // prettier-ignore
             again.started = true
@@ -314,15 +323,16 @@ async function look(plan, rows) {
         const touched = rows.filter((row) => new RegExp(`\\b${row.id}\\b`).test(mistakes))
         if (!again.sessionId) writeFileSync(againFile, checkerText("Look again", plan, touched, { ...files, mistakes }))
         await begin(again, "Look at the repairs.", againFile)
-        await complete(again, againFile)
-        checker.repaired++
+        await complete(again, againFile, report, rows)
+        looked.found = getOpen(report)
+        looked.repaired++
         save()
     }
     await stop()
     await checksPass(repairer, repairerFile)
     commit("fix: what was found in the finished app")
     joinReports()
-    checker.done = true
+    looked.done = true
     state.checked.push(...rows.map((row) => row.id))
     save()
 }

@@ -27,21 +27,24 @@ EOF
 - `node {app} start --repo {repo}` starts again with fresh data, with `--empty` without any. `run <file>` runs steps you saved.
 - These helpers are all there is: do not read `app.mjs`. Never start the app in another way, and never use other data.
 
-**Every message costs all that came before it.** So: one script for several rows, and in the same message the Read of every picture it makes.
-A picture of only the part you need costs less and shows more. Do not take a picture again that you have. About 25 messages are enough.
+**Every message costs all that came before it.** So write one script for several rows, and put the Read of every picture that it makes in the
+same message, right after it: they run one after the other, so the pictures are there. A picture of only the part you need costs less and
+shows more. About 20 messages are enough.
 
 ## Look
 
 1. Open the sketches, once each, together with the first `outline()`. Then go through every row in the app, with a picture for each.
 2. Compare each picture with its sketch from the outside in: the outer size and shape, each column and its width, each button, each word.
    Name the differences to yourself before you decide that there are none. Look for empty space that the sketch does not have, text that
-   is cut off or covered, things that do not line up, a wrong size or color, a picture that does not load.
-3. Use it as the owner would, with real content, from start to end, with different items: also what a row does not say. Undo and redo. The
-   same thing twice. Another item, and back. Close halfway, Escape. Close the app and open it again when something must be kept
+   is cut off or covered, things that do not line up, a wrong size, color or icon, a picture that is dark, broken or does not load.
+   The same slide in different places (small pictures, big slide, the audience's screen) must look the same.
+3. Use it as the owner would, with real content, from start to end, with different items: also what a row does not say. Undo and redo, and
+   look at the whole window after it. The same thing twice. Right-click also beside the middle: on a name, on an empty place. Another item, and back. Close halfway, Escape. Close the app and open it again when something must be kept
    (`page.reload()`). Is every word, name, label and order right, and is anything lost? Where the app guesses or fills in something by
    itself, compare each guess with the real thing: a wrong guess is a mistake.
 4. Then the edges: an empty list, a long list, a long name, no result, a window of 1000x640.
-5. Is there a button or choice that makes no sense for this item, or a word that a volunteer does not understand?
+5. Is there a button or choice that makes no sense for this item, or a word that a volunteer does not understand? When the work replaces an
+   old way: is the old way gone everywhere, in every tab and menu?
 6. Editing must never change what is on the audience's screen.
 
 A mistake that was there before this work is not yours, except when the new work brings the user to it.

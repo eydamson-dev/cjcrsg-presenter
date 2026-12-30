@@ -68,8 +68,8 @@ export const readPrettier = (output) =>
 export function missingWords(diff, words) {
     const found = diff
         .split("\n")
-        .filter((line) => /^\+(?!\+\+ )/.test(line))
-        .flatMap((line) => [...line.matchAll(/(?:translateText\(|\b(?:id|label|title|name|text|placeholder|tooltip)(?:=|: ))\{?["'`]([a-z_]+)\.([a-z0-9_]+)["'`:]/gi)])
+        .filter((line) => /^\+(?!\+\+ )/.test(line) && /translateText\(|\b(id|label|title|name|text|placeholder|tooltip)(=|: )/.test(line))
+        .flatMap((line) => [...line.matchAll(/["'`]([a-z_]+)\.([a-z0-9_]+)["'`:]/gi)])
         .filter(([, group, name]) => typeof words[group] === "object" && !(name in words[group]))
     return [...new Set(found.map(([, group, name]) => `${group}.${name} is not in public/lang/en.json`))]
 }

@@ -13,6 +13,13 @@ Item named by the owner, if any: $ARGUMENTS
 A script does the build, not you: one small session per step, all checks after each step, then a session with fresh eyes that goes
 through the real app next to the sketches. Do not read code, do not start subagents, do not watch it. That is what made it expensive.
 
+**One build is one branch and one pull request**, however big it is and whatever happens on the way:
+
+- Big work is one plan with more steps, never a second plan for the second half.
+- Several items at once: give their plans the same `branch`. The script goes on in the same folder and adds each to the same pull request.
+- It needs work that still waits for the owner's test: use that branch, so it comes in that pull request. Never one on top of another.
+- What must be repaired for the build, also in these scripts, goes in it too. The only exception is an urgent bug in the app (section 3).
+
 ## 1. Find the work
 
 - In the `## Unfinished` list (`AGENTS.md` says where) take the items marked **Ready to build**, or only the one the owner named. Never
@@ -57,7 +64,8 @@ Sort what the owner says, and tell them in one line what you did with it:
 
 ## 4. Show the result
 
-- Read `<folder>/build/report.md` and look at its pictures next to the sketches. A report is not proof: if a picture and its sketch
+- Read `<folder>/build/report.md` and look at its pictures next to the sketches. When the pull request has more than one plan, give it a
+  title that says all of it. A report is not proof: if a picture and its sketch
   differ and the report does not say so, that is a new step. Ask the owner what is under `choose`; the answer is a new step.
 - Send the owner the pictures. Say in plain words what works, what was not checked, what differs from the sketch, the pull request, and
   the models and the cost that the script printed.
