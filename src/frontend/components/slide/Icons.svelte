@@ -23,6 +23,7 @@
     export let columns: number
     export let index: number
     export let style: string
+    export let still = false
 
     $: videoDuration = duration ? joinTime(secondsToTime(duration)) : null
     $: isVideo = background?.path ? videoExtensions.includes(getExtension(background.path)) : false
@@ -108,7 +109,7 @@
     $: zoom = 4 / columns
 </script>
 
-<div class="icons" style="zoom: {zoom};{style}">
+<div class="icons" style="zoom: {zoom};{style}" inert={still || undefined}>
     {#if layoutSlide.disabled}
         <div>
             <div class="button">

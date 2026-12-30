@@ -370,7 +370,7 @@ export const previewShortcuts = {
         if (e?.repeat) return false
         // return if "rename" is selected
         // a click on something in the Media tab selects it, and F2 has to clear the slide after that too
-        const canRename = !["scripture", "media", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color", null].includes(get(selected).id)
+        const canRename = !["scripture", "media", "player", "camera", "screen", "ndi", "omt", "blackmagic", "vdo", "background_color", null].includes(get(selected).id)
         if (get(outLocked) || (canRename && !get(focusMode))) return false
         if (presentationControllersKeysDisabled()) return false
 

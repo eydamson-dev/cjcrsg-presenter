@@ -90,6 +90,8 @@ const getProjectIndex = {
 }
 
 export function checkInput(e: any) {
+    // a list or a field has used the key, or the arrows move the cursor in it
+    if (e.defaultPrevented || e.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return
     if (e.target?.closest?.(".edit") || e.ctrlKey || e.metaKey) return
     // TODO: combine with ShowButton.svelte click()
 

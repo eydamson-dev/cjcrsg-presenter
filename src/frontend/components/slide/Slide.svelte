@@ -49,6 +49,8 @@
     export let centerPreview = false
     /** no live pictures of inputs, only their name */
     export let stillBackground = false
+    /** the marks are only pictures, a click on one goes to the slide under it */
+    export let still = false
 
     $: isLessons = show?.reference?.type === "lessons"
 
@@ -293,8 +295,8 @@
     {/if}
     <!-- icons -->
     {#if icons && !altKeyPressed && viewMode !== "simple" && !$focusMode}
-        <Icons {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} columns={iconColumns || columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
-        <Actions {slide} columns={iconColumns || columns} {index} actions={layoutSlide.actions || {}} />
+        <Icons {still} {slide} {timer} {layoutSlide} {background} {backgroundCount} {duration} columns={iconColumns || columns} {index} style={viewMode === "lyrics" ? "padding-top: 23px;" : ""} />
+        <Actions {still} {slide} columns={iconColumns || columns} {index} actions={layoutSlide.actions || {}} />
     {/if}
     <!-- content -->
     <div class="slide context #{isFake ? 'slideFake' : isLocked ? 'default' : $focusMode ? 'slideFocus' : name === null ? 'slideChild' : 'slide'}" class:disabled={layoutSlide.disabled} class:afterEnd={endIndex !== null && index > endIndex} class:isDeleteHighlighted style="{style};{isDeleteHighlighted ? `--highlight-color: ${highlightColor};--highlight-bg: ${fadeColor(highlightColor, 0.35)};` : ''}" role="none" on:click>
