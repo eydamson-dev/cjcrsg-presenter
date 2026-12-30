@@ -64,9 +64,9 @@ Sort what the owner says, and tell them in one line what you did with it:
 
 ## 4. Show the result
 
-- Read `<folder>/build/report.md` and look at its pictures next to the sketches. When the pull request has more than one plan, give it a
-  title that says all of it. A report is not proof: if a picture and its sketch
-  differ and the report does not say so, that is a new step. Ask the owner what is under `choose`; the answer is a new step.
+- Read `<folder>/build/report.md` and look at its pictures next to the sketches. A report is not proof: if a picture and its sketch differ and
+  the report does not say so, that is a new step. Ask the owner what is under `choose`; the answer is a new step.
+- A pull request with more than one plan: give it a title that says all of it.
 - Send the owner the pictures. Say in plain words what works, what was not checked, what differs from the sketch, the pull request, and
   the models and the cost that the script printed.
 - The owner tests it before the merge: offer to open the app from the branch, with a copy of the data, next to their own app. What they
