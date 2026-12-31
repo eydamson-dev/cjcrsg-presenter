@@ -306,15 +306,21 @@ Chosen by Claude, not by the owner: a change shows without a transition, and a p
 ![Import](59-add-to-service-import.png)
 ![Right-click](60-add-to-service-right-click.png)
 ![Bigger rows](61-service-list-bigger-rows.png)
+![The window to pick a song](62-pick-a-song-window.png)
+![Right-click makes a new one](63-right-click-new-song.png)
 
 - **Five choices:** Song, Presentation, Bible verse, Import, Link. "i want it simpler fewer items but gets the job done."
-  A right-click on an empty place in the service list has the same five.
+- **Song and Presentation open a window** (62, picked in the demo): the list with a plus or a check on the left, the words on the
+  right, and a small line "In the service" with thin dividers. It stays open while songs are added; the X or a click beside it
+  closes it. Not wanted: a big "Add to service" button ("cloud scare the user that it will close"), a column for the service.
+- **Right-click** on an empty place in the service list (63): New song, New presentation, Bible verse, Import, Link. It replaces 60.
 - **Import has no window of its own.** It opens the file window of the computer, for every kind of file. Only a PowerPoint asks a
   question. Dragging files onto the service list does the same.
 - **"Link"**, not "YouTube or website": "instead of youtube just say link".
 - **No "New section"** in both menus: "drop the "new section" item". Sections that are in a service already keep working.
 - **Bigger rows in the service list:** column A of the last picture, 38 pixels high. Not wanted: B, 48 pixels.
 
-Chosen by Claude, not by the owner: "Song" and "Presentation" open their tab with the cursor in the search; imported files go to the end
+Chosen by Claude, not by the owner: pressing a check takes the song out again; a presentation shows pictures of its slides in the
+window; the last added is first in the line, at most 4 names; imported files go to the end
 of the service, dropped files to the place where they are dropped; a thin line between the rows, and all names start at the same place;
 "Placeholder" stays in service templates only.
