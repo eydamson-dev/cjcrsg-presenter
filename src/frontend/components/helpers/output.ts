@@ -66,6 +66,7 @@ import { VideoPlayer } from "../media/video/videoPlayer"
 import { clearBackground, clearSlide } from "../output/clear"
 import { getStyledSpeed, isSameStyle } from "../present/backgroundStyle"
 import { releaseShownAgain, shownMedia } from "../present/heldEdits"
+import { stopReplacedPowerPoint } from "../show/ppt/playPowerPoint"
 import { areObjectsEqual, clone, keysToID, removeDuplicates, sortByName, sortObject } from "./array"
 import { getExtension, getFileName, getMediaLayerType, getMediaType, removeExtension } from "./media"
 import { createDestination, hasStreamableDestination } from "./rtmpDestinations"
@@ -260,10 +261,6 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
                 data = wasArray ? allowedIds : allowedIds[0]
             }
 
-            if (type === "slide" && data === null && output.out?.slide?.type === "ppt") {
-                sendMain(Main.PRESENTATION_CONTROL, { action: "stop" })
-            }
-
             if (type === "background") {
                 // clear if PDF/PPT is active
                 const slideContent = getOutputContent(id)
@@ -321,6 +318,7 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
         return a
     })
 
+    stopReplacedPowerPoint(type, inputData)
     customActionActivation("output_changed")
 }
 

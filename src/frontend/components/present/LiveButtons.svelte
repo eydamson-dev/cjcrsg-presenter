@@ -1,12 +1,13 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { activePage, activeProject, activeScripture, activeShow, cachedShowsData, outLocked, outputCache, outputs, outputSlideCache, playingAudio, playingMetronome, projects } from "../../stores"
+    import { activePage, activeProject, activeScripture, activeShow, cachedShowsData, outLocked, outputCache, outputs, outputSlideCache, playingAudio, playingMetronome, presentationData, projects } from "../../stores"
     import { getLiveVerses } from "../bible/showVerses"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import { clearAll, restoreOutput } from "../output/clear"
+    import { canGoBack as canPowerPointStepBack, canGoNext as canPowerPointStep, openingPowerPoint } from "../show/ppt/playPowerPoint"
 
     export let inOneRow = false
 
@@ -18,9 +19,18 @@
     $: hasSelectedVerses = !!$activeScripture.reference?.verses.some((a) => a.length)
 
     $: hasNextItem = ($activeShow?.index ?? -1) + 1 < ($projects[$activeProject || ""]?.shows?.length || 0)
-    $: canGoNext = isBible ? !!liveVerses || hasSelectedVerses : [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && (hasNextItem || outputIds.some((id) => OutputHelper.getUpcoming(id)))
+    $: hasPreviousItem = ($activeShow?.index ?? 0) > 0
+
+    $: powerPointIds = outputIds.filter((id) => $outputs[id]?.out?.slide?.type === "ppt")
+    $: canPowerPointGoNext = [$presentationData] && !!powerPointIds.length && canPowerPointStep()
+    $: canPowerPointGoBack = [$presentationData] && !!powerPointIds.length && canPowerPointStepBack()
+    $: canPowerPointStart = $activeShow?.type === "ppt" && !powerPointIds.some((id) => $outputs[id].out?.slide?.id === $activeShow?.id)
+    // until it is on the screen, a press does nothing
+    $: isPowerPointOpening = !!$openingPowerPoint && $openingPowerPoint.id === $activeShow?.id
+
+    $: canGoNext = isBible ? !!liveVerses || hasSelectedVerses : [outputIds, $activeShow, $cachedShowsData, $outputSlideCache] && !isPowerPointOpening && (hasNextItem || canPowerPointGoNext || canPowerPointStart || outputIds.some((id) => OutputHelper.getUpcoming(id)))
     // without any slide on screen, "Back" would show the last one
-    $: canGoBack = isBible ? !!liveVerses : outputIds.some((id) => $outputs[id]?.out?.slide || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
+    $: canGoBack = isBible ? !!liveVerses : !isPowerPointOpening && outputIds.some((id) => ($outputs[id]?.out?.slide?.type === "ppt" ? canPowerPointGoBack || hasPreviousItem : $outputs[id]?.out?.slide) || (!!$activeShow && $outputSlideCache[id]?.id === $activeShow.id))
 
     $: isCleared = isOutCleared(null, $outputs) && !Object.values($playingAudio).some((a) => !a.isMic) && !$playingMetronome
     $: if (!isCleared) outputCache.set(null)
@@ -47,7 +57,7 @@
             <span>‹ <T id="present.back" /></span>
         </MaterialButton>
 
-        {#if isCleared && $outputCache && $outputCache?.slide?.type !== "ppt"}
+        {#if isCleared && $outputCache}
             <MaterialButton variant="outlined" style="flex: 1;min-width: max-content;padding: 8px;" title="preview.restore_output" disabled={$outLocked || !enableRestore} on:click={restoreOutput}>
                 <T id="present.show_again" />
             </MaterialButton>

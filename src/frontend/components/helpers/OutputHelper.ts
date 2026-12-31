@@ -1,13 +1,12 @@
 import { get } from "svelte/store"
-import { Main } from "../../../types/IPC/Main"
 import type { OutData } from "../../../types/Output"
 import type { ProjectShowRef, ShowRef } from "../../../types/Projects"
 import type { LayoutRef, OutSlide, Slide } from "../../../types/Show"
 import { AudioPlayer } from "../../audio/audioPlayer"
-import { sendMain } from "../../IPC/main"
 import { activeFocus, activePage, activeProject, activeShow, focusMode, outLocked, outputs, outputSlideCache, playerVideos, projects, showsCache, special } from "../../stores"
 import { playFolder, togglePlayingMedia } from "../../utils/shortcuts"
 import { stepVerses } from "../bible/showVerses"
+import { canGoBack, canGoNext, goToEdge, stepPowerPoint } from "../show/ppt/playPowerPoint"
 import { openProjectItem } from "../show/project"
 import { clone } from "./array"
 import { getAllActiveOutputIds, isOutputBound, setOutput } from "./output"
@@ -51,6 +50,8 @@ export class OutputHelper {
             playNext: options.playNext === true
         }
 
+        const isEdge = triggerKey === "Home" || triggerKey === "End"
+        if (isEdge && this.getOut(outputId).slide?.type === "ppt") return goToEdge(triggerKey === "Home")
         if (triggerKey === "Home") return this.playFirstSlide(outputId)
         if (triggerKey === "End") return this.playLastSlide(outputId)
         if (triggerKey === "ArrowLeft" || triggerKey === "PageUp") return this.playPrevious(outputId, opts)
@@ -277,6 +278,8 @@ export class OutputHelper {
 
         const outSlide = this.getOut(outputId).slide || null
 
+        if (nextCheck !== null && this.getMovingPowerPoint(outputId, nextCheck, options)) return null
+
         // force active show if it's not the same as outputted
         if (options.isSpace && !this.outShowIsSameAsActive(outSlide, activeOutShow)) return activeOutShow
 
@@ -296,12 +299,25 @@ export class OutputHelper {
         return activeOutShow
     }
 
+    // as with a song, it goes on until its end when another item is open, and only space shows the open item
+    private static getMovingPowerPoint(outputId: string, next: boolean, options: Partial<Options>): OutSlide | null {
+        const outSlide = this.getOut(outputId).slide
+        if (outSlide?.type !== "ppt" || options.playNext) return null
+
+        const activeItem = this.getActiveItem()
+        if (options.isSpace && activeItem && activeItem.id !== outSlide.id) return null
+        return (next ? canGoNext() : canGoBack()) ? outSlide : null
+    }
+
     private static isShow(data: OutSlide | ShowRef | null) {
         return data && (data.type || "show") === "show"
     }
 
     private static getItem(outputId: string, next: boolean, options: Options) {
         if (options.playNext) return this.getOut(outputId).slide || null // auto timer with looping (pdf)
+
+        const powerPoint = this.getMovingPowerPoint(outputId, next, options)
+        if (powerPoint) return powerPoint
 
         const activeItem = this.getActiveItem()
         if (!activeItem) return null
@@ -315,7 +331,7 @@ export class OutputHelper {
     private static previousOutputted: OutData | null = null
     private static pendingSlides: Record<string, OutSlide> = {}
 
-    private static isOutputted(outputId: string, item: ShowRef, next: boolean, options: Options) {
+    private static isOutputted(outputId: string, item: ShowRef | OutSlide, next: boolean, options: Options) {
         const out = this.getOut(outputId)
 
         if (item.type === "image" || item.type === "video" || item.type === "player") {
@@ -343,6 +359,11 @@ export class OutputHelper {
             if (!outSlide?.pages || typeof outSlide.page !== "number") return false
             if (options.playNext) return false // auto timer (might loop)
             return next ? outSlide.page + 1 >= outSlide.pages : outSlide.page <= 0
+        }
+
+        if (item.type === "ppt") {
+            if (outSlide?.id !== item.id) return false
+            return next ? !canGoNext() : !canGoBack()
         }
 
         // if (item.type === "folder") return false
@@ -596,9 +617,9 @@ export class OutputHelper {
             return
         }
 
-        // PPT (deprecated)
+        // PPT
         if (item.type === "ppt") {
-            sendMain(Main.PRESENTATION_CONTROL, { action: next ? "next" : "previous" }) // e?.key === "PageDown" ? "last" :
+            stepPowerPoint(outputId, item, next)
             return
         }
     }
