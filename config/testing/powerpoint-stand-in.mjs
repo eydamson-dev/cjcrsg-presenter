@@ -85,21 +85,23 @@ const goTo = (position, click = 0) => Object.assign(show, { position, click })
 
 const COMMANDS = {
     CHECK: () => ({ installed: true }),
-    READ({ path, folder }) {
+    READ({ path, folder, from = 1 }) {
         open(path)
         mkdirSync(folder, { recursive: true })
         const width = 960
         const height = has(path, "4x3") ? 720 : 540
 
-        const slides = Array.from({ length: count(path) }, (_, i) => {
-            const number = i + 1
+        // in parts of 3, as the real one answers after a while
+        const length = Math.min(3, count(path) - from + 1)
+        const slides = Array.from({ length }, (_, i) => {
+            const number = from + i
             const [title, , , notes] = slideAt(number)
             const image = join(folder, `${number}.svg`)
             writeFileSync(image, draw(number, width, height))
             const isLong = number === 2 && has(path, "long")
             return { image, title, notes: isLong ? Array(60).fill(SLIDES[2][3]).join("\n\n") : notes, hidden: isHidden(path, number) }
         })
-        return { slides, width, height }
+        return { slides, width, height, more: from + length <= count(path) }
     },
     START({ path }) {
         show = null
@@ -120,10 +122,10 @@ const COMMANDS = {
             if (show.click) show.click--
             else if (before) goTo(before, EFFECTS[before] || 0)
         }),
-    GOTO: ({ slide }) =>
+    GOTO: ({ slide, click = 0 }) =>
         move(() => {
             if (!(slide >= 1 && slide <= count(show.path))) throw problem("failed")
-            goTo(slide)
+            goTo(slide, click)
         }),
     FIRST: () => move(() => goTo(1)),
     STATE: state,

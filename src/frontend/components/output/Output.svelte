@@ -511,6 +511,9 @@
                 {/if}
             {:else if actualSlide?.screen?.id}
                 <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
+            {:else}
+                <!-- until the window is found, and after the lock took PowerPoint away -->
+                <SlidePicture picture={actualSlide.powerPoint?.picture || ""} />
             {/if}
         </span>
     {:else if actualSlide && actualSlide?.type !== "pdf"}

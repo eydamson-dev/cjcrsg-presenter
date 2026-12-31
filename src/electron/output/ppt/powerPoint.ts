@@ -121,8 +121,14 @@ async function readInto(filePath: string, parent: string, name: string, file: st
 
     try {
         await fs.promises.mkdir(folder, { recursive: true })
-        const answer = await connector().send({ command: "READ", path: filePath, folder }, READ_TIME)
-        const result = readSlides(answer)
+        // in parts: a press goes before the next one
+        let answer: Answer
+        const parts: any[] = []
+        do {
+            answer = await connector().send({ command: "READ", path: filePath, folder, from: parts.length + 1 }, READ_TIME)
+            if (Array.isArray(answer.slides)) parts.push(...answer.slides)
+        } while (!answer.error && answer.more === true && answer.slides?.length)
+        const result = readSlides(answer.error ? answer : { ...answer, slides: parts })
         if (result.error) {
             console.error("Could not read the PowerPoint:", answer.error, answer.message)
             await fs.promises.rm(folder, { recursive: true, force: true })
@@ -146,13 +152,14 @@ async function removeOlder(parent: string, name: string, file: string) {
 
 // ---- the show ----
 
-type Show = { id: string; screen: boolean; windowName: string; hasStarted: boolean; sent: Promise<void> }
+type Show = { id: string; screen: boolean; monitor: string; position: number; click: number; windowName: string; hasStarted: boolean; sent: Promise<void> }
 let playing: Show | null = null
 // asked for, but the file is still looked up: that takes long on a network folder
 let asked: { id: string; file: ReturnType<typeof getFile> } | null = null
 let nextLook: NodeJS.Timeout | null = null
 
-export async function startPowerPoint(data: { path: string; slide?: number }) {
+export async function startPowerPoint(data: { path: string; slide?: number; click?: number }) {
+    OutputHelper.Visibility.shownChanged = followOutputs
     const mine = { id: data.path, file: getFile(data.path) }
     asked = mine
     const file = await mine.file
@@ -166,12 +173,13 @@ export async function startPowerPoint(data: { path: string; slide?: number }) {
     queue?.dropSteps()
 
     let isSent: () => void = () => null
-    const show: Show = { id: data.path, screen: false, windowName: "", hasStarted: false, sent: new Promise((resolve) => (isSent = resolve)) }
+    const show: Show = { id: data.path, screen: false, monitor: "", position: data.slide || 1, click: data.click || 0, windowName: "", hasStarted: false, sent: new Promise((resolve) => (isSent = resolve)) }
     playing = show
 
     const { way, outputs } = await chooseWay()
     if (show !== playing) return isSent()
     show.screen = way.mode === "screen"
+    show.monitor = way.mode === "screen" ? way.monitor : ""
     // the show before ends first when this one starts
     placeOutputs(outputs)
     await covered
@@ -179,7 +187,7 @@ export async function startPowerPoint(data: { path: string; slide?: number }) {
 
     // both at once, so a press meanwhile comes after them
     const starting = move({ command: "START", path: data.path, ...way })
-    const going = (data.slide || 1) > 1 ? move({ command: "GOTO", slide: data.slide }) : null
+    const going = show.position > 1 || show.click ? move({ command: "GOTO", slide: show.position, click: show.click }) : null
     isSent()
 
     const started = await starting
@@ -239,6 +247,8 @@ function received(show: Show, stat: PowerPointStat | null, answer: Answer) {
     if (stat.state === "closed") return ended(show)
 
     show.hasStarted = true
+    show.position = stat.position
+    show.click = stat.click || 0
     if (typeof answer.name === "string") show.windowName = answer.name
     sendToMain(ToMain.PRESENTATION_STATE, { id: show.id, stat, screen: show.screen, windowName: show.windowName })
 }
@@ -249,8 +259,8 @@ function lookAgain(show: Show) {
     if (nextLook) clearTimeout(nextLook)
 
     nextLook = setTimeout(async () => {
-        // when it is busy, the answer to that command tells the same
-        if (queue?.isIdle) {
+        // it goes before the parts of a file that is being read
+        if (queue) {
             const answer = await queue.send({ command: "STATE" })
             received(show, readState(answer), answer)
         }
@@ -286,6 +296,35 @@ function finish() {
 }
 
 // ---- the way it is shown ----
+
+let following: Promise<void> = Promise.resolve()
+/** An output was turned on or off: PowerPoint must never be left on a monitor without it. */
+function followOutputs() {
+    following = following.then(follow).catch((err) => console.error("Could not move the PowerPoint:", err))
+}
+
+async function follow() {
+    const show = playing
+    if (!show) return
+    await show.sent
+    if (show !== playing) return
+
+    const { way, outputs } = await chooseWay()
+    const file = await getFile(show.id)
+    // another one that was asked for chooses its own way
+    if (show !== playing || asked) return
+
+    if ((way.mode === "screen" ? way.monitor : "") === show.monitor) {
+        const above = outputs.filter((a) => !a.isStage)
+        if (above.length === behind.length && above.every((a) => behind.includes(a.id))) return
+        placeOutputs(outputs)
+        return uncover()
+    }
+
+    // a show cannot change its window: it starts again where it was
+    if ("error" in file) return ended(show, file.error)
+    await startPowerPoint({ path: show.id, slide: show.position, click: show.click })
+}
 
 type Way = { mode: "screen"; monitor: string } | { mode: "window"; bounds?: Electron.Rectangle }
 

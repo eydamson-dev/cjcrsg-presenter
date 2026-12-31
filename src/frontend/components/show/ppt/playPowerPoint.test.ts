@@ -152,6 +152,53 @@ describe("start", () => {
     })
 })
 
+describe("locked while one is opening", () => {
+    it("does not come on the screen", async () => {
+        setOutput("slide", { id: "hymn", layout: "one", index: 0 })
+        startPowerPoint(items[1])
+        asked()
+        outLocked.set(true)
+        expect(asked()).toEqual(["stop"])
+        expect(get(openingPowerPoint)).toBe(null)
+
+        tell(1)
+        expect(slide().id).toBe("hymn")
+    })
+    it("leaves the picture of the one before, and the next press brings it back", async () => {
+        await play(2)
+        outputs.update((a: any) => ((a.a.out.slide.screen = { id: "window" }), a))
+        startPowerPoint(items[2])
+        asked()
+        outLocked.set(true)
+        expect(asked()).toEqual(["stop"])
+        tell(3)
+        expect(slide()).toMatchObject({ id: FILE, page: 1 })
+        expect(slide().screen).toBeUndefined()
+
+        outLocked.set(false)
+        expect(await press("next")).toEqual([`start ${FILE} 2`])
+        tell(2)
+        expect(await press("next")).toEqual(["next"])
+    })
+})
+
+describe("the window of PowerPoint", () => {
+    it("is looked for again when it is shown in another way", async () => {
+        const windows = [{ id: "full", name: "PowerPoint - News" }]
+        mocks.request.mockImplementation(async (channel: Main) => (channel === Main.POWERPOINT_READ ? { slides } : windows))
+        await play(2, {})
+        const state = (screen: boolean) => receivePowerPoint({ id: FILE, screen, windowName: "News", stat: { state: "running", position: 2, slides: 4, click: 0, clicks: 0 } })
+        state(true)
+        await settle()
+        expect(slide().screen.id).toBe("full")
+
+        windows[0] = { id: "window", name: "PowerPoint - News" }
+        state(false)
+        await settle()
+        expect(slide().screen.id).toBe("window")
+    })
+})
+
 describe("Next and Back", () => {
     it("is one step for two outputs, and no press is lost", async () => {
         await play(2)

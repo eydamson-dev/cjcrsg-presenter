@@ -4,6 +4,7 @@ import { Main } from "../../types/IPC/Main"
 import type { ProjectShowRef } from "../../types/Projects"
 import type { Show, ShowType } from "../../types/Show"
 import { keysToID } from "../components/helpers/array"
+import { addToPos } from "../components/helpers/mover"
 import { history } from "../components/helpers/history"
 import { getExtension, getFileName, getMediaType, removeExtension } from "../components/helpers/media"
 import { checkName } from "../components/helpers/show"
@@ -124,7 +125,7 @@ export function importProject(files: { content: string; path?: string; name?: st
     }
 }
 
-export function addToProject(type: ShowType | null, filePaths: string[]) {
+export function addToProject(type: ShowType | null, filePaths: string[], index?: number) {
     const isTemplate = !!get(editingProjectTemplate)
     let projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
     if (!isTemplate && !projectId) {
@@ -153,7 +154,7 @@ export function addToProject(type: ShowType | null, filePaths: string[]) {
         return { name: removeExtension(name), id: filePath, type: type || getMediaType(getExtension(filePath)) }
     })
 
-    const project = { key: "shows", data: [...projectShows, ...newProjectItems] }
+    const project = { key: "shows", data: addToPos(projectShows, newProjectItems, index ?? projectShows.length) }
     history({ id: "UPDATE", newData: project, oldData: { id: projectId }, location: { page: "show", id: isTemplate ? "project_template" : "project_ref" } })
 
     // open project item

@@ -26,6 +26,7 @@ vi.mock("../OutputHelper", () => ({
     }
 }))
 
+import { OutputHelper } from "../OutputHelper"
 import { checkPowerPoint, controlPowerPoint, readPowerPoint, startPowerPoint } from "./powerPoint"
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "powerpoint-test-"))
@@ -232,6 +233,41 @@ describe("the church's screen", () => {
         mocks.outputs.church.isOn = false
         await startPowerPoint({ path: file("a.pptx") })
         expect(last().screen).toBe(false)
+    })
+})
+
+describe("a PowerPoint while something else happens", () => {
+    it("does not wait for another file that is read", async () => {
+        await startPowerPoint({ path: file("a.pptx") })
+        let isRead = false
+        const read = readPowerPoint({ path: file("many-slow.pptx") }).then(() => (isRead = true))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        await press("next")
+        expect(last().stat.position).toBe(2)
+        expect(isRead).toBe(false)
+        mocks.quit[0]()
+        await read
+    }, 20000)
+
+    it("goes to the window behind the app when the output is turned off, at the same effect, and back", async () => {
+        await startPowerPoint({ path: file("a.pptx"), slide: 3 })
+        await press("next")
+        const changed = () => (OutputHelper.Visibility as any).shownChanged()
+
+        mocks.outputs.church.isOn = false
+        changed()
+        await vi.waitFor(() => expect(last()).toMatchObject({ screen: false, stat: { position: 3, click: 1 } }), 3000)
+        expect(mocks.outputs.church.behind.at(-1)).toBe("")
+
+        mocks.outputs.church.isOn = true
+        changed()
+        await vi.waitFor(() => expect(last()).toMatchObject({ screen: true, stat: { position: 3, click: 1 } }), 3000)
+        expect(mocks.outputs.church.behind.at(-1)).toBe("visible")
+
+        const told = states().length
+        changed()
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(states()).toHaveLength(told)
     })
 })
 

@@ -239,7 +239,7 @@ export const dropActions = {
             const { powerPoints, others } = splitPowerPointFiles(pptFiles)
             // one question for all of them: play, or turn into presentation
             if (powerPoints.length) {
-                popupData.set({ paths: powerPoints })
+                popupData.set({ paths: powerPoints, index: drop.index })
                 activePopup.set("import_powerpoint")
             }
             // auto convert other presentation files to slides

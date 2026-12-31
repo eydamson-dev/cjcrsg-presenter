@@ -6,9 +6,9 @@ answers with one line, in the same order. Only ASCII goes through: write every o
 | Command | Answer |
 | --- | --- |
 | `{"command":"CHECK"}` | `installed`. PowerPoint is not started |
-| `READ` + `path`, `folder` | `slides` (`image`, `title`, `notes`, `hidden`), `width`, `height`. A running show is not touched |
+| `READ` + `path`, `folder`, `from` | `slides` (`image`, `title`, `notes`, `hidden`) from that number, `width`, `height`, `more`. About a second of slides each time. A running show is not touched |
 | `START` + `path`, `mode` (`screen`, `window`), `monitor` (`\\.\DISPLAY2`), `bounds` | the state |
-| `NEXT`, `PREV`, `FIRST`, `GOTO` + `slide`, `STATE` | the state: `running`, `name`, `state`, `slides`, `position`, `click`, `clicks`, `atEnd` |
+| `NEXT`, `PREV`, `FIRST`, `GOTO` + `slide` (+ `click`), `STATE` | the state: `running`, `name`, `state`, `slides`, `position`, `click`, `clicks`, `atEnd` |
 | `STOP` | `running: false`. Closing the input does the same, so nothing stays on the screen when the app crashes |
 
 An error is `error` (`no-powerpoint`, `no-file`, `cannot-open`, `no-slides`, `not-running`, `bad-command`, `failed`) and `message`. The message is in the
@@ -56,6 +56,8 @@ window with a text field, not this app: A11 is still to be looked at in the fini
 - **The window to mirror** has `name` in its title. PowerPoint has no window handle to ask for. Take the mirror away before `STOP`: the window
   becomes an empty PowerPoint for about 3 seconds.
 - **Focus.** `START` brings PowerPoint to the front: give the focus back to the app after it, and after each step.
+- **Read in parts.** One command at a time, so the app asks for the next part only when the presses before it are done. Opening the file is in the first part.
+- **The way is chosen again** when an output is turned on or off: the show starts again at the same slide and effect. `GotoClick` was not tried.
 - **Presses.** `clicks - click` is what is left on the slide. While an effect still plays, one `NEXT` only finishes it and the numbers stay the same.
 - **`atEnd`**: the last slide that is not hidden has no press left. `NEXT` then does nothing, as one more is the black "End of slide show" page.
 - **Slow answers.** In the VM, without a graphics card, `START` took 2 to 5 seconds and a step up to 4 seconds while an effect played.

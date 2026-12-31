@@ -14,7 +14,8 @@ import { getAllActiveOutputIds, setOutput } from "../../helpers/output"
 import { clearBackground, clearTimers } from "../../output/clear"
 
 type Item = { id: string; name?: string }
-type Playing = Item & { stat: PowerPointStat; screen?: OutSlide["screen"]; searches: number; isSearching?: boolean }
+// isGone: PowerPoint does not run it any more, and its picture is left on the screen
+type Playing = Item & { stat: PowerPointStat; screen?: OutSlide["screen"]; searches: number; isSearching?: boolean; onMonitor?: boolean; isGone?: boolean }
 
 /** The one that was asked for, until PowerPoint shows it. That takes some seconds. */
 export const openingPowerPoint: Writable<Item | null> = writable(null)
@@ -22,6 +23,10 @@ export const openingPowerPoint: Writable<Item | null> = writable(null)
 export const powerPointSlides: Writable<{ [path: string]: PowerPointSlides }> = writable({})
 
 let playing: Playing | null = null
+
+outLocked.subscribe((locked) => {
+    if (locked) cancelOpening()
+})
 
 // ---- the slides of a file ----
 
@@ -61,13 +66,26 @@ function getLastSlide(path: string) {
 
 // ---- start and move ----
 
+/** Nothing may come on the screen while it is locked, also not what was asked for before. */
+function cancelOpening() {
+    if (!get(openingPowerPoint)) return
+    openingPowerPoint.set(null)
+    // without an id: the one before can have ended already, to make place for this one
+    sendMain(Main.PRESENTATION_CONTROL, { action: "stop" })
+
+    if (!playing) return
+    playing = { ...playing, screen: undefined, isGone: true }
+    // its picture stays
+    removeWindow(playing.id)
+}
+
 /** Shows this slide, 1 is the first. What is on the screen stays there until PowerPoint has started. */
-export function startPowerPoint(item: Item, slide = 1) {
+export function startPowerPoint(item: Item, slide = 1): void {
     if (get(outLocked) || !item.id || get(presentationApps)?.length === 0) return
 
     const opening = get(openingPowerPoint)
     if (opening?.id === item.id) return goToSlide(slide)
-    if (!opening && playing?.id === item.id) {
+    if (!opening && playing?.id === item.id && !playing.isGone) {
         const shown = getOutSlide(playing)
         // the outputs that were selected since
         getAllActiveOutputIds()
@@ -82,8 +100,9 @@ export function startPowerPoint(item: Item, slide = 1) {
     sendMain(Main.START_SLIDESHOW, { path: item.id, program: get(special).presentationApp || "PowerPoint", slide })
 }
 
-export function goToSlide(slide: number) {
+export function goToSlide(slide: number): void {
     if (get(outLocked) || !(get(openingPowerPoint) || playing)) return
+    if (!get(openingPowerPoint) && playing!.isGone) return startPowerPoint(playing!, slide)
     // a Mac only knows "first"
     sendMain(Main.PRESENTATION_CONTROL, slide <= 1 ? { action: "first" } : { action: "goto", slide })
 }
@@ -110,7 +129,9 @@ export function stepPowerPoint(outputId: string, item: Item, next: boolean) {
     if (playing?.id === item.id && !getShowing(item.id).includes(outputId)) return setOutput("slide", getOutSlide(playing), false, outputId)
 
     if (isSamePress()) return
-    if (playing?.id === item.id) sendMain(Main.PRESENTATION_CONTROL, { action: next ? "next" : "previous" })
+    // only its picture is there: the first press brings the same slide back
+    if (playing?.id === item.id && playing.isGone) startPowerPoint(item, playing.stat.position)
+    else if (playing?.id === item.id) sendMain(Main.PRESENTATION_CONTROL, { action: next ? "next" : "previous" })
     else startPowerPoint(item, next ? 1 : getLastSlide(item.id))
 }
 
@@ -129,7 +150,7 @@ export function receivePowerPoint(state: PowerPointState) {
     const opening = get(openingPowerPoint)
     const isOpening = opening?.id === state.id
     // a late answer of one that was stopped
-    if (!isOpening && !getShowing(state.id).length) return
+    if (!isOpening && (!getShowing(state.id).length || (playing?.id === state.id && playing.isGone))) return
 
     if (state.stat?.state === "closed") {
         if (isOpening) openingPowerPoint.set(null)
@@ -146,6 +167,13 @@ export function receivePowerPoint(state: PowerPointState) {
     const isNew = playing?.id !== state.id
     if (isNew) playing = { id: state.id, name: (isOpening && opening?.name) || getOutputSlide(getShowing(state.id)[0])?.name, stat: state.stat, searches: 0 }
     playing!.stat = state.stat
+    playing!.isGone = false
+    // the output was turned off or on: PowerPoint shows it in another window now
+    if (!isNew && playing!.onMonitor !== undefined && playing!.onMonitor !== state.screen) {
+        playing = { ...playing!, screen: undefined, searches: 0, isSearching: false }
+        removeWindow(state.id)
+    }
+    playing!.onMonitor = state.screen
 
     if (isOpening) {
         openingPowerPoint.set(null)
@@ -179,6 +207,19 @@ export function stopReplacedPowerPoint(type: string, data: any) {
     // PowerPoint replaces the one before by itself
     if (data?.type !== "ppt") stop(id)
     takeOff(getShowing(id))
+}
+
+function removeWindow(path: string) {
+    const ids = getShowing(path).filter((id) => getOutputSlide(id)?.screen)
+    if (!ids.length) return
+
+    outputs.update((a) => {
+        ids.forEach((id) => {
+            const { screen: _, ...slide } = a[id].out!.slide!
+            a[id].out!.slide = slide
+        })
+        return a
+    })
 }
 
 const stop = (id: string) => sendMain(Main.PRESENTATION_CONTROL, { action: "stop", id })

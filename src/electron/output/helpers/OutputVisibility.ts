@@ -14,6 +14,9 @@ type OutputPlace = { id?: string; bounds: Rectangle; boundsLocked?: boolean; inv
 const FIRST_BOUNDS = { x: 0, y: 0, width: 1920, height: 1080 }
 
 export class OutputVisibility {
+    /** set by whoever depends on which outputs are on a monitor */
+    static shownChanged: (() => void) | null = null
+
     static async toggleOutputs(data: { outputs: (Output & { id: string })[]; state: boolean; force?: boolean; autoStartup?: boolean; autoPosition?: boolean }) {
         const newStates: { id: string; active: boolean | "invisible" }[] = []
 
@@ -34,6 +37,7 @@ export class OutputVisibility {
         })
 
         toApp(OUTPUT, { channel: "OUTPUT_STATE", data: newStates })
+        this.shownChanged?.()
     }
 
     static toggleOutput(output: Output & { id: string }, state: boolean, autoStartup?: boolean, autoPosition?: boolean, force?: boolean) {
@@ -194,6 +198,7 @@ export class OutputVisibility {
 
         ids.forEach((id) => this.hideWindow(OutputHelper.getOutput(id).window))
         toApp(OUTPUT, { channel: "OUTPUT_STATE", data: ids.map((id) => ({ id, active: false })) })
+        this.shownChanged?.()
     }
 
     static amountCovered(displayBounds: Rectangle, windowBounds: Rectangle | null) {

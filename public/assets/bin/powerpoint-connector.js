@@ -94,6 +94,7 @@ function powerPoint() {
 
     app = null
     playing = null
+    reading = {}
     if (!installed()) throw problem("no-powerpoint", "PowerPoint is not installed")
 
     // the one that was told to quit needs some seconds, and must not be used again
@@ -188,24 +189,51 @@ function placeholderText(shapes, types) {
     return ""
 }
 
-function readSlides(path, folder) {
-    // a file that is read never touches the show that is running
-    var file = openFile(path)
+// A file is read in parts, so a press never waits for all of it. By the folder for the pictures: { file }, open between the parts.
+var reading = {}
+var PART_TIME = 1000
+
+function readSlides(data) {
+    powerPoint()
+    var part = reading[data.folder] || (reading[data.folder] = { file: null })
+    var answer
     try {
-        return exportSlides(file.presentation, folder)
-    } finally {
+        if (!part.file) part.file = openFile(data.path)
+        answer = exportSlides(part.file.presentation, data.folder, data.from || 1)
+    } catch (e) {
+        endReading(data.folder)
+        throw e
+    }
+    if (!answer.more) endReading(data.folder)
+    return answer
+}
+
+function endReading(folder) {
+    if (reading[folder] && reading[folder].file) closeFile(reading[folder].file)
+    delete reading[folder]
+}
+
+// Or the show would take the file that is being read for one the user has open, and play a copy. The next part opens it again.
+function releaseRead(path) {
+    for (var folder in reading) {
+        var file = reading[folder].file
+        if (!file || !samePath(file.path, files.GetAbsolutePathName(path))) continue
         closeFile(file)
+        reading[folder].file = null
     }
 }
 
-function exportSlides(presentation, folder) {
+function exportSlides(presentation, folder, from) {
     if (!files.FolderExists(folder)) files.CreateFolder(folder)
 
     var width = 960
     var height = Math.round((width * presentation.PageSetup.SlideHeight) / presentation.PageSetup.SlideWidth)
     var list = []
+    var count = presentation.Slides.Count
+    var started = new Date().getTime()
 
-    for (var i = 1; i <= presentation.Slides.Count; i++) {
+    for (var i = from; i <= count; i++) {
+        if (list.length && new Date().getTime() - started >= PART_TIME) break
         var slide = presentation.Slides.Item(i)
         var image = files.BuildPath(folder, i + ".png")
         slide.Export(image, "PNG", width, height)
@@ -220,7 +248,7 @@ function exportSlides(presentation, folder) {
         })
     }
 
-    return { slides: list, width: width, height: height }
+    return { slides: list, width: width, height: height, more: from + list.length <= count }
 }
 
 // ---- the show ----
@@ -276,6 +304,7 @@ function writeOption(name, value) {
 
 function startShow(data) {
     endShow()
+    releaseRead(data.path)
     playing = openFile(data.path)
     try {
         runShow(data)
@@ -372,7 +401,7 @@ var commands = {
         return { installed: installed() }
     },
     READ: function (data) {
-        return readSlides(data.path, data.folder)
+        return readSlides(data)
     },
     START: function (data) {
         return startShow(data)
@@ -394,6 +423,8 @@ var commands = {
     GOTO: function (data) {
         return move(function (view) {
             view.GotoSlide(data.slide, TRUE)
+            // the effects that were done, when the show was started again
+            if (data.click) view.GotoClick(data.click)
         })
     },
     FIRST: function () {
@@ -423,4 +454,5 @@ while (!WScript.StdIn.AtEndOfStream) {
 }
 
 // the app was closed, or it crashed: nothing may stay on the screen
+for (var folder in reading) endReading(folder)
 stopShow()

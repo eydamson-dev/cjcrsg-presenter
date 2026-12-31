@@ -6,11 +6,13 @@
     import PowerPointChoice from "./PowerPointChoice.svelte"
 
     const paths: string[] = $popupData.paths || []
+    // where they were dropped on the service
+    const index: number | undefined = $popupData.index
     popupData.set({})
 
     function play() {
         activePopup.set(null)
-        addToProject("ppt", paths)
+        addToProject("ppt", paths, index)
     }
     function convert() {
         activePopup.set(null)

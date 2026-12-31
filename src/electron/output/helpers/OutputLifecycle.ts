@@ -1635,6 +1635,7 @@ export class OutputLifecycle {
             output.window.removeAllListeners("close")
             output.window.close()
             await wait(80)
+            if (!reopen) OutputVisibility.shownChanged?.()
         } catch (err) {
             console.error(err)
         }
