@@ -8,13 +8,16 @@
     import { customIconsColors } from "../../values/customIcons"
     import VirtualList from "../drawer/VirtualList.svelte"
     import Icon from "../helpers/Icon.svelte"
+    import T from "../helpers/T.svelte"
     import { loadShows } from "../helpers/setShow"
     import { getCachedShow } from "../helpers/show"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import type { ItemKind } from "../library/kinds"
     import { createFromButton } from "../main/popups/createShow/newItem"
+    import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import LiveLyrics from "../present/LiveLyrics.svelte"
     import LiveThumbnails from "../present/LiveThumbnails.svelte"
+    import { createSongWithLyrics } from "../show/lyrics/foundLyrics"
     import { addToOpenService, canAddToService, openService, removeFromOpenService } from "./openService"
     import { getPickList, getServiceItems, getServiceLine, isSearch } from "./pickItems"
 
@@ -119,6 +122,13 @@
                 </VirtualList>
             {:else if isSearch(search)}
                 <p class="empty">{translateText(isSong ? "show.nothing_in_songs" : "show.nothing_in_presentations", $dictionary)} "{search.trim()}"</p>
+                {#if isSong && canCreate}
+                    <!-- the same line as in the drawer -->
+                    <MaterialButton class="online" style="width: 100%;min-height: 40px;padding: 8px 12px;border-radius: 12px;justify-content: flex-start;font-size: 0.9em;font-weight: normal;background-color: rgb(255 255 255 / 0.05);" on:click={() => openLyricsSearch(search.trim(), createSongWithLyrics)}>
+                        <Icon id="web" size={0.9} />
+                        <span class="onlineText"><T id="drawer.search_lyrics" index={0} /><b>{search.trim()}</b><T id="drawer.search_lyrics" index={1} /></span>
+                    </MaterialButton>
+                {/if}
             {:else}
                 <p class="empty">{translateText(isSong ? "show.no_songs" : "show.no_presentations", $dictionary)}</p>
             {/if}
@@ -158,15 +168,19 @@
         {#if inService.length}
             <div class="line">
                 <span class="faded label">{translateText("start.in_the_service", $dictionary)}</span>
-                {#each line.shown as item, i (item.id)}
-                    <span class="entry">
-                        <span class="entryName">{item.name}</span>
-                        {#if i < line.shown.length - 1}<span class="divider" />{/if}
-                    </span>
-                {/each}
-                {#if line.more}
-                    <span class="faded more">{translateText("start.and_more", $dictionary).replace("{}", String(line.more))}</span>
-                {/if}
+                <div class="names">
+                    <div class="entries">
+                        {#each line.shown as item (item.id)}
+                            <span class="entry">
+                                <span class="divider" />
+                                <span class="entryName">{item.name}</span>
+                            </span>
+                        {/each}
+                        {#if line.more}
+                            <span class="faded more">{translateText("start.and_more", $dictionary).replace("{}", String(line.more))}</span>
+                        {/if}
+                    </div>
+                </div>
             </div>
         {/if}
     </div>
@@ -340,11 +354,15 @@
         opacity: 0.6;
     }
 
+    .onlineText {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: pre;
+    }
+
     .line {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        row-gap: 4px;
+        align-items: flex-start;
         padding-top: 12px;
         border-top: 1px solid var(--primary-lighter);
         font-size: 13px;
@@ -355,10 +373,23 @@
     .label {
         margin-inline-end: 10px;
     }
+    .names {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+    }
+    /* the divider before the first name of each line is outside, so it is not seen */
+    .entries {
+        display: flex;
+        flex-wrap: wrap;
+        row-gap: 4px;
+        margin-inline-start: -11px;
+    }
     .entry {
         display: flex;
         align-items: center;
         min-width: 0;
+        margin-inline-end: 10px;
     }
     .entryName {
         max-width: 190px;
@@ -369,10 +400,11 @@
     .divider {
         width: 1px;
         height: 12px;
-        margin: 0 10px;
+        flex-shrink: 0;
+        margin-inline-end: 10px;
         background-color: rgb(255 255 255 / 0.3);
     }
     .more {
-        margin-inline-start: 10px;
+        margin-inline-start: 11px;
     }
 </style>

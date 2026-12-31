@@ -308,11 +308,14 @@ Chosen by Claude, not by the owner: a change shows without a transition, and a p
 ![Bigger rows](61-service-list-bigger-rows.png)
 ![The window to pick a song](62-pick-a-song-window.png)
 ![Right-click makes a new one](63-right-click-new-song.png)
+![Nothing found: look for the lyrics online](64-look-for-lyrics-online.png)
 
 - **Five choices:** Song, Presentation, Bible verse, Import, Link. "i want it simpler fewer items but gets the job done."
 - **Song and Presentation open a window** (62, picked in the demo): the list with a plus or a check on the left, the words on the
   right, and a small line "In the service" with thin dividers. It stays open while songs are added; the X or a click beside it
   closes it. Not wanted: a big "Add to service" button ("cloud scare the user that it will close"), a column for the service.
+- **Nothing found in the window** (64): the same line as in the bottom panel, "so that the ui are seemless or have unity". It opens
+  the lyrics window with the results. Only for songs. Not wanted: a link that only says "Search lyrics online".
 - **Right-click** on an empty place in the service list (63): New song, New presentation, Bible verse, Import, Link. It replaces 60.
 - **Import has no window of its own.** It opens the file window of the computer, for every kind of file. Only a PowerPoint asks a
   question. Dragging files onto the service list does the same.
