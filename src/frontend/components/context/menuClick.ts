@@ -957,8 +957,8 @@ const clickActions = {
     // new
     newShowPopup: () => activePopup.set("show"),
 
-    service_song: () => runAddChoice("song"),
-    service_presentation: () => runAddChoice("presentation"),
+    service_new_song: () => runAddChoice("new_song"),
+    service_new_presentation: () => runAddChoice("new_presentation"),
     service_scripture: () => runAddChoice("scripture"),
     service_import: () => runAddChoice("import"),
     service_link: () => runAddChoice("link"),

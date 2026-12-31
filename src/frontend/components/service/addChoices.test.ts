@@ -5,12 +5,14 @@ vi.mock("../../stores", async (original) => Object.fromEntries(Object.keys(await
 vi.mock("../bible/openBible", () => ({ openBiblePage: vi.fn() }))
 vi.mock("../edit/scripts/edit", () => ({ openDrawer: vi.fn() }))
 vi.mock("../helpers/history", () => ({ history: vi.fn() }))
+vi.mock("../main/popups/createShow/newItem", () => ({ createFromButton: vi.fn() }))
 vi.mock("./addFiles", () => ({ addFilesToService: vi.fn() }))
 
 import * as stores from "../../stores"
 import { contextMenuItems, contextMenuLayouts } from "../context/contextMenus"
 import { openDrawer } from "../edit/scripts/edit"
-import { addChoices, getAddChoices, runAddChoice } from "./addChoices"
+import { createFromButton } from "../main/popups/createShow/newItem"
+import { addChoices, getAddChoices, rightClickChoices, runAddChoice } from "./addChoices"
 
 const { activePopup, popupData } = stores as any
 
@@ -39,9 +41,17 @@ describe("add to service", () => {
         expect(openDrawer).not.toHaveBeenCalled()
     })
 
-    it("has the same choices on right-click, and no new section", () => {
-        expect(contextMenuLayouts.project).toEqual(addChoices.map((a) => `service_${a.id}`))
-        expect(contextMenuLayouts.project.map((id) => contextMenuItems[id].label)).toEqual(addChoices.map((a) => a.label))
+    it("makes them right away from the right-click", () => {
+        runAddChoice("new_song")
+        runAddChoice("new_presentation")
+        expect(vi.mocked(createFromButton).mock.calls).toEqual([["song"], ["presentation"]])
+    })
+
+    it("makes a new song or presentation on right-click, and no new section", () => {
+        expect(contextMenuLayouts.project).toEqual(["new_song", "new_presentation", "scripture", "import", "link", "placeholder"].map((id) => `service_${id}`))
+        expect(contextMenuLayouts.project.map((id) => contextMenuItems[id].label)).toEqual(["new.song", "new.presentation", "start.bible_verse", "popup.import", "start.link", "new.placeholder"])
+        // the rest are the choices of the button, not copies
+        rightClickChoices.slice(2).forEach((choice) => expect(addChoices).toContain(choice))
         expect(contextMenuItems.section).toBeUndefined()
     })
 })

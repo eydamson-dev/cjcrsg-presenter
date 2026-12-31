@@ -1,4 +1,4 @@
-import { addChoices } from "../service/addChoices"
+import { rightClickChoices } from "../service/addChoices"
 
 export interface ContextMenuItem {
     id?: string
@@ -117,8 +117,8 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     make_unique: { label: "actions.make_unique", icon: "make_unique", iconColor: "#97c7ff" },
     mark_played: { label: "actions.mark_played", icon: "check", iconColor: "var(--text)" },
     copy_to_template: { label: "actions.convert_to_template", icon: "templates", iconColor: "#97c7ff" },
-    // "Add to service", the same choices as the button
-    ...Object.fromEntries(addChoices.map(({ id, icon, label }) => [`service_${id}`, { label, icon, iconColor: "var(--secondary)" }])),
+    // right-click in the service list
+    ...Object.fromEntries(rightClickChoices.map(({ id, icon, label }) => [`service_${id}`, { label, icon, iconColor: "var(--secondary)" }])),
     // SORT
     sort_shows_by: { label: "sort.sort_by", icon: "sort", iconColor: "#979aff", items: ["LOAD_sort_shows"] },
     sort_projects_by: { label: "sort.sort_by", icon: "sort", iconColor: "#979aff", items: ["LOAD_sort_projects"] },
@@ -359,7 +359,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     // PROJECT
     projects: ["newProject", "newFolder", "SEPARATOR", "sort_projects_by"],
     projectTab: ["close"],
-    project: addChoices.map(({ id }) => `service_${id}`),
+    project: rightClickChoices.map(({ id }) => `service_${id}`),
     project_button: ["GROUP_rename_only", "duplicate", "delete", "SEPARATOR", "copy_to_template", "SEPARATOR", "archive"], // "open", // "GROUP_rename"
     project_button_readonly: [],
     project_template: ["GROUP_edit", "rename", "delete"],

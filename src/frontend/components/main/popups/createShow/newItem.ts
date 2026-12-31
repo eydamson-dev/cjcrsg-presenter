@@ -9,6 +9,7 @@ import { history } from "../../../helpers/history"
 import { checkName } from "../../../helpers/show"
 import { getItemKind, getKindSettings, type ItemKind } from "../../../library/kinds"
 import { makeRoomForItem } from "../../../service/drawerSpace"
+import { addToOpenService, openService } from "../../../service/openService"
 import { findCategory } from "./itemCategory"
 
 let lastCreated = 0
@@ -50,11 +51,14 @@ function newShow(kind: ItemKind, name: string) {
 
 /** The Present page has an editor for the open item. */
 function openShow(show: ShowObj) {
+    // a template is not a service that "remember" can add to, so it is added after the show is made
+    const isTemplate = !!get(openService)?.isTemplate
     // add to the open service, after the selected item
     const selectedIndex = get(activeShow)?.index
     const index = selectedIndex === undefined ? undefined : selectedIndex + 1
     const id = uid()
-    history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index } }, oldData: { id }, location: { page: "show", id: "show" } })
+    history({ id: "UPDATE", newData: { data: show, remember: isTemplate ? undefined : { project: get(activeProject), index } }, oldData: { id }, location: { page: "show", id: "show" } })
+    if (isTemplate) addToOpenService({ id })
 
     if (!get(focusMode)) activePage.set("show")
     return id

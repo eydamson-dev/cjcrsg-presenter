@@ -3,11 +3,12 @@ import { activePopup, activeShow, editingProjectTemplate, popupData, projectTemp
 import { openBiblePage } from "../bible/openBible"
 import { history } from "../helpers/history"
 import type { ItemKind } from "../library/kinds"
+import { createFromButton } from "../main/popups/createShow/newItem"
 import { addFilesToService } from "./addFiles"
 
-// What can be added to a service. The "Add to service" button and the right-click menu both show this list.
+// What can be added to a service. For the "Add to service" button and the right-click menu.
 
-export type AddChoice = { id: "song" | "presentation" | "scripture" | "import" | "link" | "placeholder"; icon: string; label: string; tip?: string; add: () => void }
+export type AddChoice = { id: "song" | "presentation" | "new_song" | "new_presentation" | "scripture" | "import" | "link" | "placeholder"; icon: string; label: string; tip?: string; add: () => void }
 
 function pickItem(kind: ItemKind) {
     popupData.set({ kind })
@@ -32,6 +33,9 @@ export const addChoices: AddChoice[] = [
     { id: "placeholder", icon: "slide", label: "new.placeholder", add: addShowPlaceholder }
 ]
 
+// right-click makes a new one right away, the button picks one that exists
+export const rightClickChoices: AddChoice[] = [{ id: "new_song", icon: "song", label: "new.song", add: () => createFromButton("song") }, { id: "new_presentation", icon: "presentation", label: "new.presentation", add: () => createFromButton("presentation") }, ...addChoices.filter(({ id }) => id !== "song" && id !== "presentation")]
+
 export function isChoiceShown(id: AddChoice["id"], isTemplate: boolean, bibleOn: boolean) {
     if (id === "scripture") return bibleOn
     if (id === "placeholder") return isTemplate
@@ -40,4 +44,4 @@ export function isChoiceShown(id: AddChoice["id"], isTemplate: boolean, bibleOn:
 
 export const getAddChoices = (isTemplate: boolean, bibleOn: boolean) => addChoices.filter(({ id }) => isChoiceShown(id, isTemplate, bibleOn))
 
-export const runAddChoice = (id: AddChoice["id"]) => addChoices.find((a) => a.id === id)?.add()
+export const runAddChoice = (id: AddChoice["id"]) => [...addChoices, ...rightClickChoices].find((a) => a.id === id)?.add()
