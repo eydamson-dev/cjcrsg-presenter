@@ -239,17 +239,20 @@
         position: relative;
         overflow: hidden auto;
     }
+    /* short of room, the chapters give way first, then the books, then the verses */
     .books,
     .chapterColumn {
-        flex-shrink: 0;
+        min-width: 126px;
         border-inline-end: 2px solid var(--primary-lighter);
     }
     .books {
+        flex-shrink: 1000;
         width: 158px;
     }
 
     .chapterColumn {
         display: flex;
+        flex-shrink: 1000000;
         flex-direction: column;
         width: 226px;
     }
@@ -266,7 +269,8 @@
     .chapterList {
         display: grid;
         flex: 1;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        /* as many in a row as there is room for: four, three or two */
+        grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
         grid-auto-rows: 44px;
         align-content: start;
         gap: 5px;
@@ -275,6 +279,7 @@
         padding: 8px;
     }
     .chapterColumn.isList {
+        min-width: 92px;
         width: 92px;
     }
     .isList .chapterList {
@@ -327,8 +332,9 @@
         background-color: var(--secondary);
     }
 
+    /* no room at the end, so it fits the narrow books */
     .testament {
-        padding: 5px 8px 5px 12px;
+        padding: 5px 0 5px 12px;
 
         font-size: 0.75em;
         font-weight: bold;
@@ -349,6 +355,10 @@
         flex-direction: column;
         min-width: 220px;
         background-color: var(--primary-darkest);
+    }
+    .chapterColumn + .text {
+        flex-basis: 220px;
+        min-width: 0;
     }
     /* as high as the head of the chat */
     .chapterHead {
@@ -439,9 +449,6 @@
         .chapterColumn {
             width: 176px;
         }
-        .chapterList {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
     }
 
     @media screen and (max-width: 1150px) {
@@ -451,15 +458,9 @@
         .chapterColumn {
             width: 126px;
         }
-        .chapterList {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
         /* the verses give way, so nothing is pushed out of the page */
         .text {
             min-width: 0;
-        }
-        .testament {
-            padding-inline-end: 0;
         }
     }
 </style>
