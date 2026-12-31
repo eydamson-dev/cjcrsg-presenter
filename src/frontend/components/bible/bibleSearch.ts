@@ -3,7 +3,8 @@ import type { BibleInstance } from "../drawer/bible/scripture"
 import type { Place as AiPlace } from "./chat/askBible"
 import { formatVerses, type VerseRef } from "./verseList"
 
-export type SearchBook = { number: number | string; names: string[]; abbreviations?: string[] }
+/** "otherNames" are the ones in English and in other Bibles, so "John" is also found when the open Bible says "Juan". */
+export type SearchBook = { number: number | string; names: string[]; otherNames?: string[]; abbreviations?: string[] }
 
 /** A whole chapter has no verse. "toChapter" is the end of a range like "1:1-2:10". */
 export type PlacePart = { chapter: number; verse?: number; toVerse?: number; toChapter?: number }
@@ -24,6 +25,8 @@ export type SearchAnswer = {
 export type SearchOptions = {
     /** own book names, in the order of the books */
     names?: string[]
+    /** what each book is called in English and in other Bibles, in the order of the books */
+    otherNames?: string[][]
     divider?: string
     /** the book for a place without one, like "3:16" */
     openBook?: number | string | null
@@ -124,7 +127,7 @@ export function findBooks<T extends SearchBook>(books: T[], text: string, hasCha
     if (!typed.rest) return []
 
     const scored = books.map((book) => {
-        const scores = book.names.map((name) => {
+        const getScore = (name: string) => {
             const own = splitName(name)
             if (typed.number && own.number !== typed.number) return Infinity
 
@@ -132,7 +135,9 @@ export function findBooks<T extends SearchBook>(books: T[], text: string, hasCha
             if (own.rest.startsWith(typed.rest)) return 1
             const mistakes = getMistakes(typed.rest, own.rest, hasChapter)
             return mistakes ? 1 + mistakes : Infinity
-        })
+        }
+        // the name in the open Bible comes first, when both fit as well
+        const scores = [...book.names.map(getScore), ...(book.otherNames || []).map((name) => getScore(name) + 0.2)]
         const isAbbreviation = (book.abbreviations || []).some((a) => {
             const own = splitName(a)
             return own.number === typed.number && own.rest === typed.rest
@@ -332,12 +337,12 @@ async function findWords(bible: BibleInstance, books: Book[], text: string, { di
 
 /** One search: a place with verses is one result, then books and chapters, or else the verses with the words. */
 export async function searchBible(bible: BibleInstance, text: string, options: SearchOptions = {}): Promise<SearchAnswer> {
-    const { names = [], divider = ":", openBook, isOnline } = options
+    const { names = [], otherNames = [], divider = ":", openBook, isOnline } = options
     const answer: SearchAnswer = { groups: [] }
     const value = text.trim()
     if (!value) return answer
 
-    const books = getBooks(bible, names)
+    const books = getBooks(bible, names).map((book, i) => ({ ...book, otherNames: otherNames[i] }))
     const read = createReader(bible)
     const place = parsePlace(value)
     const hasVerses = !!place?.parts.some((a) => a.verse !== undefined)

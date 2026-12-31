@@ -82,6 +82,42 @@ describe("searching", () => {
         expect(names((await groups("jo 3"))[0])?.slice(0, 2)).toEqual(["John 3", "Job 3"])
     })
 
+    it("finds a book by its name in English or in another Bible", async () => {
+        const tagalog = {
+            6: "Josue",
+            7: "Mga Hukom",
+            18: "Job",
+            43: "Juan",
+            62: "1 Juan",
+            65: "Judas"
+        }
+        const english = {
+            6: "Joshua",
+            7: "Judges",
+            18: "Job",
+            43: "John",
+            62: "1 John",
+            65: "Jude"
+        }
+        const search = async (own: { [key: number]: string }, other: { [key: number]: string }, text: string) =>
+            names(
+                (
+                    await searchBible(await createBible(own), text, {
+                        otherNames: Object.values(other).map((a) => [a])
+                    })
+                ).groups[0]
+            )?.[0]
+
+        expect(await search(tagalog, english, "John 3 16")).toBe("Juan 3:16")
+        expect(await search(tagalog, english, "jhon 3 16")).toBe("Juan 3:16")
+        expect(await search(tagalog, english, "1 John 3 16")).toBe("1 Juan 3:16")
+        expect(await search(tagalog, english, "Joshua 3 16")).toBe("Josue 3:16")
+        expect(await search(tagalog, english, "Juan 3 16")).toBe("Juan 3:16")
+        expect(await search(english, tagalog, "Juan 3 16")).toBe("John 3:16")
+        // both begin like this: the name in the open Bible goes first
+        expect(await search(tagalog, english, "jos 3 16")).toBe("Josue 3:16")
+    })
+
     it("gives a range as one result", async () => {
         const result = await groups("John 3:16-20")
         expect(result).toHaveLength(1)

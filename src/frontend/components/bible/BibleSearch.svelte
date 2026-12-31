@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte"
-    import { activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, guideActive, scriptures, scriptureSettings, selected } from "../../stores"
+    import { activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, guideActive, scriptures, scriptureSettings, selected, special } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
@@ -13,7 +13,7 @@
     import { chatDraft, isChatOpen, openChat, sendQuestion } from "./chat/bibleChats"
     import { type Found, type SearchAnswer, searchBible } from "./bibleSearch"
     import BookMode from "./BookMode.svelte"
-    import { rememberBookNames } from "./bookMode"
+    import { listBooks, loadOtherBookNames, rememberBookNames } from "./bookMode"
     import { bibleSide, toggleHistory } from "./liveVerses"
     import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
     import { showVerses } from "./showVerses"
@@ -90,7 +90,7 @@
     let timeout: NodeJS.Timeout | null = null
     let startSearch: () => Promise<void> = () => Promise.resolve()
 
-    $: key = JSON.stringify([id, $searchText.trim(), names, divider, openBook])
+    $: key = JSON.stringify([id, $searchText.trim(), names, divider, openBook, Object.keys($special.bibleBookNames || {})])
     $: queryChanged(key)
     function queryChanged(_key: string) {
         if (timeout) clearTimeout(timeout)
@@ -103,6 +103,9 @@
             return
         }
 
+        // only the first time, and the search runs again when they are there
+        loadOtherBookNames()
+
         isPending = true
         let running: Promise<void> | null = null
         startSearch = () => (running ??= search(searchId, query))
@@ -110,10 +113,13 @@
     }
 
     async function search(searchId: number, query: string) {
-        const options = { names, divider, openBook, isOnline }
         const load = async () => {
             const bible = await loadJsonBible(id)
-            return bible?.data.books?.length ? searchBible(bible, query, options) : null
+            const bibleBooks = bible?.data.books
+            if (!bible || !bibleBooks?.length) return null
+
+            const otherNames = listBooks(bibleBooks, names, $special.bibleBookNames, id, $scriptures).map((a) => a.names.slice(1))
+            return searchBible(bible, query, { names, otherNames, divider, openBook, isOnline })
         }
         const tooLong = wait(LOAD_TIMEOUT).then(() => {
             throw new Error("It took too long")

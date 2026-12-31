@@ -5,6 +5,7 @@ import protobufjs from "protobufjs"
 import MDBReader from "mdb-reader"
 // @ts-ignore
 import WordExtractor from "word-extractor"
+import type { ServiceImport } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
 import { pptToShow } from "../output/ppt/pptToShow"
@@ -92,7 +93,7 @@ const specialImports = {
     }
 }
 
-export async function importShow(id: string, files: string[] | null) {
+export async function importShow(id: string, files: string[] | null, service?: ServiceImport) {
     if (!files?.length) return
 
     let importId = id
@@ -127,7 +128,7 @@ export async function importShow(id: string, files: string[] | null) {
                 const customContent = await checkSpecial(fileData as FileData)
                 if (customContent) (fileData as FileData).content = customContent
             }
-            sendToMain(ToMain.IMPORT2, { channel: id, data })
+            sendToMain(ToMain.IMPORT2, { channel: id, data, service })
         }
         return
     }
@@ -135,20 +136,24 @@ export async function importShow(id: string, files: string[] | null) {
     if (importId in specialImports) data = await specialImports[importId as keyof typeof specialImports](files)
     else {
         // TXT | FreeShow | ProPresenter | VidoePsalm | OpenLP | OpenSong | XML Bible | Lessons.church
-        await asyncPool(20, files, async (file) => {
-            const batchData = await readFile(file, "utf8", id)
-            data.push(batchData)
+        // in the order of the files, not as they are ready
+        const paths = files
+        const read: FileData[] = []
+        await asyncPool(20, [...paths.keys()], async (i) => {
+            read[i] = await readFile(paths[i], "utf8", id)
         })
+        data = read
     }
 
-    if (!data.length) return
+    // a service import is answered also when nothing could be read, as other files can be waiting for it
+    if (!data.length && !service) return
 
     // auto detect version
     if (id === "BIBLE") {
         data = (data as FileData[]).map((file) => ({ ...file, type: detectFileType(file.content as string) }))
     }
 
-    sendToMain(ToMain.IMPORT2, { channel: id, data })
+    sendToMain(ToMain.IMPORT2, { channel: id, data, service })
 }
 
 async function readFile(filePath: string, encoding: BufferEncoding = "utf8", id?: string) {

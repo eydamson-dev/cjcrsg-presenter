@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
+import type { ServiceImport } from "../../types/IPC/Main"
 import type { Chords, Item, Show, Slide, SlideData } from "../../types/Show"
 import { ShowObj } from "../classes/Show"
 import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
@@ -13,7 +14,7 @@ import { linesToTextboxes } from "../components/show/formatTextEditor"
 import { VIRTUAL_BREAK_CHAR } from "../show/slides"
 import { activePopup, activeProject, activeShow, alertMessage, dictionary, formatNewShow, groups, special, splitLines } from "../stores"
 import { translateText } from "../utils/language"
-import { setTempShows } from "./importHelpers"
+import { forEachFile, makeSong, setTempShows } from "./importHelpers"
 import { findPatterns } from "./txtAutoSections"
 
 export function getQuickExample() {
@@ -27,7 +28,7 @@ export function getQuickExample() {
 }
 
 // convert .txt files to shows
-export function convertTexts(files: { content: string; name?: string; extension?: string }[]) {
+export function convertTexts(files: { content: string; name?: string; extension?: string }[], service?: ServiceImport) {
     if (files.length > 1) {
         alertMessage.set("popup.importing")
         activePopup.set("alert")
@@ -36,13 +37,14 @@ export function convertTexts(files: { content: string; name?: string; extension?
     const tempShows: { id: string; show: Show }[] = []
 
     setTimeout(() => {
-        files?.forEach(({ content, name }) => {
+        forEachFile(files || [], ({ content, name }) => {
             const showData = convertText({ name, text: content, noFormatting: true, returnData: true })
-            showData.show.category = getOpenCategoryForShow(showData.show)
+            if (service) makeSong(showData.show)
+            else showData.show.category = getOpenCategoryForShow(showData.show)
             tempShows.push(showData)
         })
 
-        setTempShows(tempShows)
+        setTempShows(tempShows, { service })
     }, 50)
 }
 

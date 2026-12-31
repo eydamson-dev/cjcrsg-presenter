@@ -227,8 +227,8 @@ describe("favorites, sound effects and playlists", () => {
     it("are after the files in the folders, each file once", async () => {
         addThem()
         await search("calendar", "grace")
-        expect(rows("media")).toEqual(["Grace testimony.mp4 [media, items.video]", "grace-background.jpg [star, drawer.picture_favorite]", "grace sunset.jpg [star, drawer.picture_favorite]", "grace.mp4?size=1 [star, drawer.video_favorite]"])
-        expect(rows("audio")).toEqual(["Amazing grace.mp3 [audio, tabs.audio]", "grace song.mp3 [star, drawer.audio_favorite]", "grace.mp3 [star, drawer.audio_favorite]", "Grace drum [effect, drawer.sound_effect]", "Grace empty [playlist, drawer.playlist_songs]", "Grace one [playlist, drawer.playlist_song]", "Grace worship [playlist, drawer.playlist_songs]"])
+        expect(rows("media")).toEqual(["Grace testimony.mp4 [video, items.video]", "grace-background.jpg [image, drawer.picture_favorite]", "grace sunset.jpg [image, drawer.picture_favorite]", "grace.mp4?size=1 [video, drawer.video_favorite]"])
+        expect(rows("audio")).toEqual(["Amazing grace.mp3 [music, tabs.audio]", "grace song.mp3 [music, drawer.audio_favorite]", "grace.mp3 [music, drawer.audio_favorite]", "Grace drum [effect, drawer.sound_effect]", "Grace empty [playlist, drawer.playlist_songs]", "Grace one [playlist, drawer.playlist_song]", "Grace worship [playlist, drawer.playlist_songs]"])
         const items = get(alsoFound).groups.find((group) => group.tab === "audio")!.items
         expect(items.find((item) => item.name === "Grace worship")).toMatchObject({ id: "p2", type: "playlist", replace: ["2"] })
         expect(items.find((item) => item.name === "Grace drum")).toMatchObject({ id: "/x/drum.mp3", type: "audio" })
@@ -242,7 +242,7 @@ describe("favorites, sound effects and playlists", () => {
 
     it("keep a favorite in a folder in its place, before and after the folders are read", async () => {
         stores.media.set({ "/f/grace-background.jpg": { favourite: true } } as any)
-        const names = ["Grace testimony.mp4 [media, items.video]", "grace-background.jpg [star, drawer.picture_favorite]"]
+        const names = ["Grace testimony.mp4 [video, items.video]", "grace-background.jpg [image, drawer.picture_favorite]"]
         await search("calendar", "grace")
         expect(rows("media")).toEqual(names)
 

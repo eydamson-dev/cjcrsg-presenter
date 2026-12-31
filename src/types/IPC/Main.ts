@@ -28,6 +28,12 @@ import type { SaveData, SaveListSyncedSettings } from "./../Save"
 
 export const MAIN = "MAIN"
 
+/**
+ * Files on their way into a service. "id" is the service, or the service template, that was open when they were chosen or dropped.
+ * Without "index" they go to the end. "run" tells who waits for them that they have arrived, or never will.
+ */
+export type ServiceImport = { id?: string; template?: boolean; index?: number; run?: string }
+
 export enum Main {
     // DEV
     LOG = "LOG",
@@ -223,7 +229,7 @@ export interface MainSendPayloads {
     /////
     [Main.GET_CONFIG_DATA]: { key: string }
     [Main.IMPORT]: { channel: string; format: { name: string; extensions: string[] } }
-    [Main.IMPORT_FILES]: { id: string; paths: string[] }
+    [Main.IMPORT_FILES]: { id: string; paths: string[]; service?: ServiceImport }
     [Main.BIBLE]: { id: string; name: string }
     [Main.SHOW]: { id: string; name: string }
     [Main.SAVE]: SaveData

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ShowList } from "../../../types/Show"
 import type { Categories } from "../../../types/Tabs"
-import { canPutInCategory, getCategoryKind, getCounts, getItemKind, getItems, getOwnCategories, isKindKnown, mayBeWrongKind } from "./kinds"
+import { canPutInCategory, getCategoryKind, getCounts, getItemIcon, getItemKind, getItems, getKindIcon, getOwnCategories, getShownName, isKindKnown, mayBeWrongKind } from "./kinds"
 
 const categories: Categories = {
     song: { name: "category.song", icon: "song", default: true },
@@ -12,6 +12,25 @@ const categories: Categories = {
     archive: { name: "Archive", icon: "fire", kind: "song", isArchive: true }
 }
 const item = (id: string, category: string | null, data: Partial<ShowList> = {}): ShowList => ({ id, name: id, category, timestamps: { created: 0, modified: null, used: null }, hasSongParts: false, ...data })
+
+describe("a Bible verse", () => {
+    const verse = (name: string, data: Partial<ShowList> = {}) => ({ ...item("a", "scripture", { editor: "slides", ...data }), name })
+
+    it("is shown with a colon, also before it is loaded", () => {
+        expect(getShownName(verse("Juan 3,16 - ASnD"))).toBe("Juan 3:16 - ASnD")
+        expect(getShownName(verse("Juan 3,16", { category: null }), "scripture")).toBe("Juan 3:16")
+        expect(getShownName(verse("Juan 3,7, 14, 16"))).toBe("Juan 3:7, 14, 16")
+        expect(getShownName(verse("Juan 3,16-17 ; 4,1"))).toBe("Juan 3:16-17 ; 4:1")
+        expect(getShownName(verse("Juan 3,16"), "scripture", ",")).toBe("Juan 3,16")
+        expect(getItemIcon(verse("Juan 3,16"), categories)).toBe("scripture")
+    })
+
+    it("is the only item that changes", () => {
+        expect(getShownName({ ...item("a", "hymns"), name: "10,000 Reasons" })).toBe("10,000 Reasons")
+        expect(getShownName(verse("Hymn 3,16", { editor: "lyrics" }))).toBe("Hymn 3,16")
+        expect(getShownName(undefined)).toBe("")
+    })
+})
 
 describe("the kind of a category", () => {
     it("is its own kind before its icon", () => {
@@ -25,6 +44,36 @@ describe("the kind of a category", () => {
     })
     it("is the name for the two that are always there", () => {
         expect(getCategoryKind("presentation", { presentation: { name: "", icon: "song" } })).toBe("presentation")
+    })
+})
+
+describe("the icon of an item", () => {
+    it("is always the same for a presentation, whatever its category is", () => {
+        expect(getItemIcon(item("a", "news"), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", "old"), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", null), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", "hymns", { editor: "slides" }), categories)).toBe("presentation")
+    })
+    it("is always the same for a song", () => {
+        expect(getItemIcon(item("a", "hymns"), categories)).toBe("song")
+        expect(getItemIcon(item("a", null, { hasSongParts: true }), categories)).toBe("song")
+    })
+    it("is its own for a Bible verse and a calendar event", () => {
+        expect(getItemIcon(item("a", "news"), categories, "scripture")).toBe("scripture")
+        expect(getItemIcon(item("a", null), categories, "calendar")).toBe("event")
+    })
+})
+
+describe("the icon of a category", () => {
+    it("is never the one of the other kind", () => {
+        expect(getKindIcon("song", "presentation")).toBe("presentation")
+        expect(getKindIcon("presentation", "song")).toBe("song")
+        expect(getKindIcon("song", "song")).toBe("song")
+    })
+    it("is the one the user chose for the category", () => {
+        expect(getKindIcon("star", "presentation")).toBe("star")
+        expect(getKindIcon("song", null)).toBe("song")
+        expect(getKindIcon(null, "song")).toBe("")
     })
 })
 

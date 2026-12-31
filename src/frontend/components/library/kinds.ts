@@ -97,6 +97,30 @@ export function getKindSource(show: Show, categories: Categories) {
     return JSON.stringify([getKindInfo(show).editor, show.category, getCategoryKind(show.category, categories)])
 }
 
+/** The icon of a category in the list of this kind. A second category has the icon of the first one, that can be the one of the other kind. */
+export function getKindIcon(icon: string | null | undefined, kind: ItemKind | null): string {
+    return kind && KINDS.includes(icon as ItemKind) ? kind : icon || ""
+}
+
+/** "reference" is only known when the item is loaded. Before that, a verse is known by the category all verses are put in. */
+function isBibleVerse(item: Show | TrimmedShow, reference?: string) {
+    if (reference) return reference === "scripture"
+    return item.category === "scripture" && !("slides" in item) && item.editor === EDITORS.presentation
+}
+
+/** The name is also the name of the file, where ":" is not allowed. So "Juan 3,16" is shown as "Juan 3:16". */
+export function getShownName(item: Show | TrimmedShow | undefined, reference?: string, divider = ":"): string {
+    const name = item?.name || ""
+    return item && isBibleVerse(item, reference) ? name.replace(/(\d),(?=\d)/g, (_, digit) => digit + divider) : name
+}
+
+/** Every item of a kind has the same icon, whatever its category is. A Bible verse and a calendar event are known by their reference. */
+export function getItemIcon(item: Show | TrimmedShow, categories: Categories, reference?: string): string {
+    if (isBibleVerse(item, reference)) return "scripture"
+    if (reference === "calendar") return "event"
+    return getItemKind(item, categories)
+}
+
 /** The settings that make it an item of this kind, whatever its category and content are. */
 export function getKindSettings(show: Show, kind: ItemKind): Show["settings"] {
     return { ...show.settings, editor: EDITORS[kind] }

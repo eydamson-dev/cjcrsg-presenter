@@ -670,10 +670,10 @@ export const mainResponses: MainResponses = {
             freeshow_action: () => importAction(data),
             freeshow_stage: () => importStage(data),
             // Text
-            txt: () => convertTexts(data),
-            chordpro: () => convertChordPro(data),
+            txt: () => convertTexts(data, a.service),
+            chordpro: () => convertChordPro(data, a.service),
             csv: () => convertCSV(data),
-            powerpoint: () => convertPowerpoint(data),
+            powerpoint: () => convertPowerpoint(data, a.service),
             word: () => convertTexts(data),
             // Other programs
             propresenter: () => convertProPresenter(data as { content: any; name: string; extension: string }[]),

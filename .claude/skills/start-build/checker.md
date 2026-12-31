@@ -42,7 +42,7 @@ shows more. About 20 messages are enough.
    look at the whole window after it. The same thing twice. Right-click also beside the middle: on a name, on an empty place. Another item, and back. Close halfway, Escape. Close the app and open it again when something must be kept
    (`page.reload()`). Is every word, name, label and order right, and is anything lost? Where the app guesses or fills in something by
    itself, compare each guess with the real thing: a wrong guess is a mistake.
-4. Then the edges: an empty list, a long list, a long name, no result, a window of 1000x640.
+4. Then the edges: an empty list, a long list, a long name, no result, a window of 1000x640, and a wide one of 2560x1300.
 5. Is there a button or choice that makes no sense for this item, or a word that a volunteer does not understand? When the work replaces an
    old way: is the old way gone everywhere, in every tab and menu?
 6. Editing must never change what is on the audience's screen.

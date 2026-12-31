@@ -1,3 +1,4 @@
+import type { ServiceImport } from "../../types/IPC/Main"
 import * as Sentry from "@sentry/electron/main"
 import type { BrowserWindow, DesktopCapturerSource } from "electron"
 import { app, desktopCapturer, screen, shell, systemPreferences } from "electron"
@@ -333,8 +334,8 @@ export async function startImport(data: { channel: string; format: { name: strin
     lazy.importer().importShow(data.channel, files || null)
 }
 
-function importFiles(data: { id: string; paths: string[] }) {
-    lazy.importer().importShow(data.id, data.paths)
+function importFiles(data: { id: string; paths: string[]; service?: ServiceImport }) {
+    lazy.importer().importShow(data.id, data.paths, data.service)
 }
 
 // BIBLE

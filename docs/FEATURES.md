@@ -10,8 +10,15 @@ Add a line here when a change people can see is merged.
 
 - Type a name and press "Create service". The name is filled in with the next Sunday that has no service yet. ([#3], [#4])
 - "New service" is one press. ([#4])
-- "Add to service" is one button for songs, presentations, files from the computer (many at once) and pasted YouTube, Vimeo
-  or website links. ([#4], [#8])
+- "Add to service" is one button with five choices: Song, Presentation, Bible verse, Import and Link. Song and
+  Presentation open a window with a search, a plus for each one and its words beside it. Import takes every kind of file
+  from the computer, many at once. ([#4], [#28])
+- When the song window finds nothing, it offers to look for the lyrics online. ([#28])
+- Right-click on an empty place in the service list makes a new song or presentation, and has Bible verse, Import and Link
+  too. ([#28])
+- Drag files from the computer onto the service list, and they land where you drop them. ([#28])
+- The rows of the service list are big and easy to read, with a thin line between them. ([#28])
+- Every kind of item has its own icon: a song, a presentation, a Bible verse and so on. ([#28])
 - "New song" and "New presentation" open the editor at once, with no window to fill in. ([#8])
 - Songs, presentations, media, audio and overlays have a plus button that adds them to the service. The Bible page has "Add to
   service". ([#3], [#4])
@@ -108,6 +115,7 @@ Add a line here when a change people can see is merged.
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- The names of the books work in English too, whatever language the open Bible has. ([#28])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
 - Big chapter buttons on the Bible page, side by side or in one list, changed with one click. ([#26])
@@ -169,3 +177,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#20]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/20
 [#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21
 [#26]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/26
+[#28]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/28

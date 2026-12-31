@@ -73,6 +73,7 @@ import NowPlaying from "../components/main/popups/NowPlaying.svelte"
 import OutputSelector from "../components/main/popups/OutputSelector.svelte"
 import OutputSetup from "../components/main/popups/OutputSetup.svelte"
 import PcoServicePicker from "../components/main/popups/PcoServicePicker.svelte"
+import PickItems from "../components/service/PickItems.svelte"
 import RegexManager from "../components/main/popups/RegexManager.svelte"
 import Rename from "../components/main/popups/Rename.svelte"
 import ResetAll from "../components/main/popups/ResetAll.svelte"
@@ -111,6 +112,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     search_lyrics: SearchLyrics,
     delete_show: DeleteShow,
     select_show: SelectShow,
+    pick_items: PickItems,
     select_template: SelectTemplate,
     select_overlay: SelectOverlay,
     select_style: SelectStyle,

@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
-import { Main } from "../../types/IPC/Main"
+import { Main, type ServiceImport } from "../../types/IPC/Main"
 import type { ProjectShowRef } from "../../types/Projects"
 import type { Show, ShowType } from "../../types/Show"
 import { keysToID } from "../components/helpers/array"
@@ -125,9 +125,12 @@ export function importProject(files: { content: string; path?: string; name?: st
     }
 }
 
-export function addToProject(type: ShowType | null, filePaths: string[], index?: number) {
-    const isTemplate = !!get(editingProjectTemplate)
-    let projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
+// "service" is for when another one can be open by now
+export function addToProject(type: ShowType | null, filePaths: string[], index?: number, service?: ServiceImport) {
+    const openTemplate = get(editingProjectTemplate)
+    const isTemplate = service?.id ? !!service.template : !!openTemplate
+    let projectId = service?.id || (isTemplate ? openTemplate : get(activeProject))
+    const isOpen = isTemplate === !!openTemplate && projectId === (openTemplate || get(activeProject))
     if (!isTemplate && !projectId) {
         // get the latest empty project
         projectId =
@@ -147,6 +150,7 @@ export function addToProject(type: ShowType | null, filePaths: string[], index?:
     if (!projectId) return
 
     const currentProject = isTemplate ? get(projectTemplates)[projectId] : get(projects)[projectId]
+    if (service?.id && !currentProject) return
     const projectShows = currentProject?.shows || []
 
     const newProjectItems = filePaths.map((filePath) => {
@@ -156,6 +160,8 @@ export function addToProject(type: ShowType | null, filePaths: string[], index?:
 
     const project = { key: "shows", data: addToPos(projectShows, newProjectItems, index ?? projectShows.length) }
     history({ id: "UPDATE", newData: project, oldData: { id: projectId }, location: { page: "show", id: isTemplate ? "project_template" : "project_ref" } })
+
+    if (service?.id && !isOpen) return
 
     // open project item
     const lastItem = newProjectItems[newProjectItems.length - 1]

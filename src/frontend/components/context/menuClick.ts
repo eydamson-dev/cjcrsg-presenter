@@ -119,6 +119,7 @@ import { changeSingleOutputStyle, sendMidi, swichProjectItem } from "../helpers/
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
 import { clearSlide } from "../output/clear"
+import { runAddChoice } from "../service/addChoices"
 import { openChooseMonitor, openOutputSettings, showMonitorNumbers } from "../main/outputButton"
 import { makeRoomForItem } from "../service/drawerSpace"
 import { isEditingSlides, presentScreen } from "../present/presentScreen"
@@ -956,6 +957,13 @@ const clickActions = {
     // new
     newShowPopup: () => activePopup.set("show"),
 
+    service_new_song: () => runAddChoice("new_song"),
+    service_new_presentation: () => runAddChoice("new_presentation"),
+    service_scripture: () => runAddChoice("scripture"),
+    service_import: () => runAddChoice("import"),
+    service_link: () => runAddChoice("link"),
+    service_placeholder: () => runAddChoice("placeholder"),
+
     newShow: () => history({ id: "UPDATE", newData: { remember: { project: get(activeProject) } }, location: { page: "show", id: "show" } }),
     newPrivateShow: () => history({ id: "UPDATE", newData: { replace: { private: true }, remember: { project: get(activeProject) } }, location: { page: "show", id: "show" } }),
     newProject: (obj: ObjData) => {
@@ -1161,18 +1169,6 @@ const clickActions = {
     },
     unlink_provider: (obj: ObjData) => {
         if (obj.sel) unlinkProjectItems(obj.sel.data)
-    },
-    section: (obj: ObjData) => {
-        if (get(projects)[get(activeProject)!]?.sectionsLocked) {
-            newToast("output.state_locked")
-            return
-        }
-
-        const isTemplate = !!get(editingProjectTemplate)
-        const projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
-        const currentProject = isTemplate ? get(projectTemplates)[projectId || ""] : get(projects)[projectId || ""]
-        const index: number = obj.sel?.data[0] ? obj.sel.data[0].index + 1 : currentProject?.shows?.length || 0
-        history({ id: "UPDATE", newData: { key: "shows", index }, oldData: { id: projectId }, location: { page: "show", id: "section" } })
     },
     scripture_edit_slides: (obj: ObjData) => {
         const item = obj.sel?.data[0]

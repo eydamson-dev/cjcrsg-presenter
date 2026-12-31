@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, textCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, scriptureSettings, shows, showsCache, special, textCache } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
@@ -15,6 +15,7 @@
     import { playPdf, swichProjectItem, updateOut } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
+    import { getItemIcon, getShownName } from "../library/kinds"
     import { showMedia } from "../present/showItem"
     import { makeRoomForItem } from "../service/drawerSpace"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
@@ -29,7 +30,7 @@
     export let isFirst: boolean = false
     export let isProject: boolean = false
     $: type = show.type || "show"
-    $: name = type === "show" ? $shows[show.id]?.name : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? ($playerVideos[id] || show.data?.id ? $playerVideos[id]?.name || show.data?.name || show.data?.id : setNotFound(id)) : show.name
+    $: name = type === "show" ? $shows[show.id] && getShownName($shows[show.id], $showsCache[show.id]?.reference?.type, $scriptureSettings.referenceDivider) : type === "overlay" ? $overlays[show.id]?.name : type === "effect" ? $effects[show.id]?.name : type === "player" ? ($playerVideos[id] || show.data?.id ? $playerVideos[id]?.name || show.data?.name || show.data?.id : setNotFound(id)) : show.name
     // export let page: "side" | "drawer" = "drawer"
     export let match: null | number = null
     export let searchValue = ""
@@ -64,29 +65,15 @@
             custom = false
             subicon = ""
             if (type === "show") {
-                if ($shows[show.id]?.private) iconID = "private"
-                else if ($shows[show.id]?.category && $categories[$shows[show.id].category || ""]) {
-                    custom = true
-                    iconID = $categories[$shows[show.id].category || ""].icon || null
-                } else if ($showsCache[show.id]?.reference?.type === "scripture") {
-                    custom = true
-                    iconID = "scripture"
-                } else if ($showsCache[show.id]?.reference?.type === "calendar") {
-                    custom = true
-                    iconID = "event"
-                } else iconID = "noIcon"
+                custom = !!$shows[show.id]
+                iconID = custom ? getItemIcon($shows[show.id], $categories, $showsCache[show.id]?.reference?.type) : "noIcon"
 
                 if (show.locked) subicon = "locked"
+                else if ($shows[show.id]?.private) subicon = "private"
             } else if (type === "audio") {
                 iconID = "music"
             } else if (type === "overlay") {
-                if ($overlays[show.id]?.category && $overlayCategories[$overlays[show.id].category || ""]) {
-                    custom = true
-                    iconID = $overlayCategories[$overlays[show.id].category || ""].icon || null
-                    subicon = "overlays"
-                } else {
-                    iconID = "overlays"
-                }
+                iconID = "overlays"
                 // } else if (type === "image" || type === "video") {
                 //     subicon = type
             } else if (type === "effect") {
@@ -281,11 +268,11 @@
             <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
                 <div class="icon" class:isMedia style="position: relative;">
                     {#if type === "show_placeholder"}
-                        <Icon id="swap" white right />
+                        <Icon id="swap" size={isProject ? 1.17 : 1} white right={!isProject} />
                     {:else if thumbnailPath}
                         <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
                     {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={icon || !show.locked} />
+                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} size={isProject ? 1.17 : 1} white right={!isMedia && !isProject} boxed={icon || !show.locked} />
                     {/if}
 
                     {#if duration}
@@ -378,6 +365,15 @@
         border-left: 0 !important;
     }
 
+    /* rows of the service list: bigger than in the library, which uses the same button */
+    .main.isProject :global(button) {
+        min-height: 38px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        justify-content: center;
+        font-size: 1rem;
+    }
+
     .row {
         display: flex;
         justify-content: space-between;
@@ -445,6 +441,25 @@
         margin-right: 10px;
     }
 
+    /* one place for icons and pictures, so all names start at the same spot */
+    .main.isProject .icon {
+        flex-shrink: 0;
+        width: 34px;
+        min-width: 34px;
+        margin-inline-end: 8px;
+    }
+    .main.isProject .icon.isMedia {
+        height: 34px;
+        min-height: 34px;
+    }
+    .main.isProject :global(button p) {
+        margin-inline-start: 0;
+    }
+    /* keeps the arrow of the open item off the end of a long name */
+    .main.isProject :global(button.isActive .cell) {
+        padding-inline-end: 12px;
+    }
+
     .thumbnail {
         width: 100%;
         height: 100%;
@@ -470,6 +485,10 @@
 
         background-color: rgb(0 0 0 / 0.5);
         color: white;
+    }
+    /* has to fit on the picture, so it does not grow with the row */
+    .main.isProject .duration {
+        font-size: 0.75rem;
     }
 
     .arrow {

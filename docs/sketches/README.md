@@ -71,6 +71,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
 
 - "New song" and "New presentation" are two buttons on the start screen and in "Add to service". A press opens the
   editor at once, with no window. Ctrl+N still asks which one.
+  (In "Add to service" they are replaced by "Song" and "Presentation", see "Simpler Add to service".)
 - The library keeps one "New" button. When it is empty, or a search finds nothing, the two buttons are in the middle and
   "New" is hidden. After a search, the typed words are the name.
 - The search field is always open, right after "More…", also when the library is closed.
@@ -183,6 +184,7 @@ The owner asked for the app to be made easier while away. These are the choices 
 - **One button to show it.** A picture, video, website, overlay or camera has "Show on screen" where a song has its words.
 - **Bring things in from one place.** "Add to service" opens a file window for pictures, videos and sound, and takes a
   pasted YouTube, Vimeo or website link. The Media tab names its parts "Cameras, NDI, screens" and "YouTube, online".
+  (The menu has five choices now, see "Simpler Add to service".)
 - **Empty tabs say what they are for**, with the button that fills them.
 - **Overlays change at once too (changed 2026-12-31).** An edited overlay that is live changes on the screen at once, the same as a slide.
 - **Small windows.** Below 1150 px wide or 720 px high the controls lose their labels, and the side panels get narrower.
@@ -297,3 +299,31 @@ Chosen by Claude, not by the owner: a change shows without a transition, and a p
 - **While it plays:** the slide of now, the next one and the notes. Not wanted: the layout with big notes and no picture of the current slide.
 - **The screen for singers** is a layout that the owner makes on the Stage page: "so we can compose a stage out put for it".
 - **Changes in PowerPoint show while it plays:** "i prefer even if not saving it wilol update". After a save is fine too, where that is not possible.
+
+## Simpler "Add to service" (accepted 2026-12-31)
+
+![The menu with five choices](58-add-to-service-five-choices.png)
+![Import](59-add-to-service-import.png)
+![Right-click](60-add-to-service-right-click.png)
+![Bigger rows](61-service-list-bigger-rows.png)
+![The window to pick a song](62-pick-a-song-window.png)
+![Right-click makes a new one](63-right-click-new-song.png)
+![Nothing found: look for the lyrics online](64-look-for-lyrics-online.png)
+
+- **Five choices:** Song, Presentation, Bible verse, Import, Link. "i want it simpler fewer items but gets the job done."
+- **Song and Presentation open a window** (62, picked in the demo): the list with a plus or a check on the left, the words on the
+  right, and a small line "In the service" with thin dividers. It stays open while songs are added; the X or a click beside it
+  closes it. Not wanted: a big "Add to service" button ("cloud scare the user that it will close"), a column for the service.
+- **Nothing found in the window** (64): the same line as in the bottom panel, "so that the ui are seemless or have unity". It opens
+  the lyrics window with the results. Only for songs. Not wanted: a link that only says "Search lyrics online".
+- **Right-click** on an empty place in the service list (63): New song, New presentation, Bible verse, Import, Link. It replaces 60.
+- **Import has no window of its own.** It opens the file window of the computer, for every kind of file. Only a PowerPoint asks a
+  question. Dragging files onto the service list does the same.
+- **"Link"**, not "YouTube or website": "instead of youtube just say link".
+- **No "New section"** in both menus: "drop the "new section" item". Sections that are in a service already keep working.
+- **Bigger rows in the service list:** column A of the last picture, 38 pixels high. Not wanted: B, 48 pixels.
+
+Chosen by Claude, not by the owner: pressing a check takes the song out again; a presentation shows pictures of its slides in the
+window; the last added is first in the line, at most 4 names; imported files go to the end
+of the service, dropped files to the place where they are dropped; a thin line between the rows, and all names start at the same place;
+"Placeholder" stays in service templates only.

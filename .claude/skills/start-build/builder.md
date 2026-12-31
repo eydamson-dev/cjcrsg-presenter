@@ -11,7 +11,7 @@ nobody reads along, and the script runs all checks and makes the commit after yo
   step. If another file must change too, change it and say why at the end.
 - Use the controls, icons, theme colors and words that the app already has. Look for an existing helper before you write one. Match the
   code around it. Comments only where the reason is not obvious. Class names in styles, never bare tags.
-- Think of what real use brings: long names, an empty list, a list that scrolls, no internet, a late answer, a window of 1000x640,
+- Think of what real use brings: long names, an empty list, a list that scrolls, no internet, a late answer, a window of 1000x640, a wide one of 2560x1300 (a pop-up is at least half of the app: a fixed width in it leaves a gap, see `isNarrow` in `Popup.svelte`),
   something that was removed or locked meanwhile, real content in every form it comes in.
 - Write tests for the logic, next to the code, like the tests that are there. Run only your own:
   `npx vitest run --config config/testing/vitest.config.ts <file>`. Do not run the other checks, do not start the app, do not commit.

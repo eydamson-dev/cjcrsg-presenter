@@ -8,21 +8,21 @@ import type { DropData, Selected } from "../../../types/Main"
 import type { Item, Slide, SlideAction } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
 import { changeLayout, changeSlideGroups } from "../../show/slides"
-import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, popupData, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
+import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
 import { newToast } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
-import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
+import { audioExtensions, imageExtensions, mediaExtensions, videoExtensions } from "../../values/extensions"
 import { actionData } from "../actions/actionData"
 import { addSlideAction, getActionTriggerId, isMatchingSlideAction } from "../actions/actions"
 import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScriptureSlidesNew } from "../drawer/bible/scripture"
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
-import { splitPowerPointFiles } from "../main/popups/powerPointFiles"
 import { getBackgroundSource } from "../present/backgroundSource"
 import { applyBackground } from "../present/backgroundTarget"
 import { applyLiveBackground, applyScriptureBackground } from "../present/liveBackground"
 import { getDroppedPictureBox } from "../present/pictureSize"
+import { importDocuments, sortServiceFiles } from "../service/importToService"
 import { addStageItem } from "../stage/stage"
 import { clone, removeDuplicates } from "./array"
 import { projectDropFolders } from "./drop"
@@ -193,7 +193,8 @@ export const dropActions = {
         let data = drag.data
         if (drag.id === "media" || drag.id === "files") {
             const extraFiles: string[] = []
-            const pptFiles: string[] = []
+            // text, ChordPro, PowerPoint and Keynote files
+            const documents: string[] = []
             const projectFiles: string[] = []
 
             data = data
@@ -212,6 +213,12 @@ export const dropActions = {
                         return
                     }
 
+                    const { powerPoints, presentations, songs } = sortServiceFiles([path || a.name])
+                    if (powerPoints.length || presentations.length || songs.length) {
+                        documents.push(path)
+                        return null
+                    }
+
                     if (drag.id === "files" && !files[drop.id].includes(extension)) {
                         extraFiles.push(path)
                         return null
@@ -224,11 +231,6 @@ export const dropActions = {
 
                     const type: string = getMediaType(extension)
 
-                    if (type === "ppt") {
-                        pptFiles.push(path)
-                        return null
-                    }
-
                     const name: string = a.name || getFileName(path)
                     return { name: removeExtension(name), id: path, type }
                 })
@@ -236,16 +238,12 @@ export const dropActions = {
 
             // add folders
             if (extraFiles.length) projectDropFolders(extraFiles, drop.index)
-            const { powerPoints, others } = splitPowerPointFiles(pptFiles)
-            // one question for all of them: play, or turn into presentation
-            if (powerPoints.length) {
-                popupData.set({ paths: powerPoints, index: drop.index })
-                activePopup.set("import_powerpoint")
-            }
-            // auto convert other presentation files to slides
-            if (others.length) sendMain(Main.IMPORT_FILES, { id: "powerpoint", paths: others })
+            // after the pictures etc. that were dropped with them
+            if (documents.length) importDocuments(sortServiceFiles(documents), drop.index + data.length)
             // iport projects
             if (projectFiles.length) sendMain(Main.IMPORT_FILES, { id: "freeshow_project", paths: projectFiles })
+            // nothing to add now, and a placeholder that was dropped on must stay
+            if (!data.length) return
         } else if (drag.id === "urls") {
             data = await Promise.all(
                 data.map(async (url) => {
@@ -696,7 +694,7 @@ export function addDrawerFolder(file: any, type: "media" | "audio") {
 }
 
 // "show", "project"
-const projectExtra = ["pdf", ...presentationExtensions]
+const projectExtra = ["pdf"]
 const fileDropExtensions = [...imageExtensions, ...videoExtensions, ...audioExtensions]
 
 const files = {

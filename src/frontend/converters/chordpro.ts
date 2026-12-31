@@ -3,6 +3,7 @@
 
 import { get } from "svelte/store"
 import { uid } from "uid"
+import type { ServiceImport } from "../../types/IPC/Main"
 import type { Slide } from "../../types/Show"
 import { ShowObj } from "../classes/Show"
 import { clone } from "../components/helpers/array"
@@ -10,7 +11,7 @@ import { setQuickAccessMetadata } from "../components/helpers/setShow"
 import { checkName, getGlobalGroup } from "../components/helpers/show"
 import { getOpenCategoryFor } from "../components/library/openKind"
 import { activePopup, alertMessage, dictionary, groups } from "../stores"
-import { setTempShows } from "./importHelpers"
+import { forEachFile, makeSong, setTempShows } from "./importHelpers"
 import { DEFAULT_ITEM_STYLE } from "../components/edit/scripts/itemHelpers"
 
 const metaKeys = ["number", "title", "artist", "composer", "lyricist", "copyright", "year", "notes", "ccli", "t", "su", "k", "key", "f"]
@@ -20,14 +21,14 @@ const chorus = ["start_of_chorus", "soc"]
 
 const defaultSlide = { group: "", color: "", globalGroup: "verse", settings: {}, notes: "", items: [] }
 
-export function convertChordPro(data: any) {
+export function convertChordPro(data: any, service?: ServiceImport) {
     alertMessage.set("popup.importing")
     activePopup.set("alert")
 
     const tempShows: any[] = []
 
     setTimeout(() => {
-        data.forEach((file) => {
+        forEachFile(data as any[], (file) => {
             let name: string = file.name
             const content = file.content
 
@@ -214,10 +215,11 @@ export function convertChordPro(data: any) {
             })
 
             const show = createShow({ slides: newSlides, metadata, name, notes })
+            if (service) makeSong(show)
             tempShows.push({ id: uid(), show })
         })
 
-        setTempShows(tempShows)
+        setTempShows(tempShows, { service })
     }, 10)
 }
 

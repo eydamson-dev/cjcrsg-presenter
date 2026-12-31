@@ -1,18 +1,19 @@
 import { uid } from "uid"
+import type { ServiceImport } from "../../../types/IPC/Main"
 import type { Show, Slide, SlideData } from "../../../types/Show"
 import { ShowObj } from "../../classes/Show"
 import { checkName } from "../../components/helpers/show"
 import { getOpenCategoryFor } from "../../components/library/openKind"
 import { activePopup, alertMessage } from "../../stores"
 import { translateText } from "../../utils/language"
-import { createCategory, setTempShows } from "../importHelpers"
+import { createCategory, forEachFile, setTempShows } from "../importHelpers"
 import { PowerPointPackage } from "./PowerPointHelper"
 
 // missing charts/SmartArt
 // item/line background, some text color incorrect
 // extract embedded videos/audio
 
-export function convertPowerpoint(files: any[]) {
+export function convertPowerpoint(files: any[], service?: ServiceImport) {
     activePopup.set("alert")
     alertMessage.set("popup.importing")
 
@@ -22,7 +23,7 @@ export function convertPowerpoint(files: any[]) {
     const tempShows: any[] = []
 
     setTimeout(() => {
-        files.forEach(({ name, content }: any) => {
+        forEachFile(files, ({ name, content }: any) => {
             // console.log("PPT", content)
 
             let pkg: PowerPointPackage
@@ -92,7 +93,7 @@ export function convertPowerpoint(files: any[]) {
             tempShows.push({ id: uid(), show })
         })
 
-        setTempShows(tempShows)
+        setTempShows(tempShows, { service })
     }, 10)
 }
 

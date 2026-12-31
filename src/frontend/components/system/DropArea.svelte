@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { selected } from "../../stores"
+    import { activeDropId, selected } from "../../stores"
     import { mediaExtensions } from "../../values/extensions"
     import { type DropAreas, ondrop, validateDrop } from "../helpers/drop"
     import { deselect } from "../helpers/select"
@@ -66,6 +66,7 @@
         if ((e.currentTarget as Element).contains(e.relatedTarget as Node | null)) return
         fileDrag = false
         place = ""
+        endFileOver()
     }
 
     function drop(e: DragEvent) {
@@ -75,7 +76,9 @@
         e.preventDefault()
         resetDrag()
         hover = false
-        if (!disabled) dropEvent(e)
+        // after the drop has found its row, as this removes what it was dropped on
+        if (disabled) endFileOver()
+        else dropEvent(e).finally(endFileOver)
     }
 
     function resetDrag() {
@@ -137,7 +140,6 @@
             return
         }
 
-        fileOver = false
         hover = false
         console.log($selected.id, "=>", id)
 
@@ -242,6 +244,13 @@
     }
 
     let fileOver = false
+
+    // the lines between the rows lie over them, and would take the next click
+    function endFileOver() {
+        if (!fileOver) return
+        fileOver = false
+        activeDropId.set("")
+    }
 
     function endDrag() {
         deselect()

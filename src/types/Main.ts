@@ -416,6 +416,7 @@ export type Popups =
     | "search_lyrics"
     | "delete_show"
     | "select_show"
+    | "pick_items"
     | "select_template"
     | "select_style"
     | "select_overlay"

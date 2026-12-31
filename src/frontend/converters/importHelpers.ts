@@ -1,15 +1,18 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
+import type { ServiceImport } from "../../types/IPC/Main"
 import type { Show, Slide } from "../../types/Show"
 import type { StageLayout } from "../../types/Stage"
 import type { Category } from "../../types/Tabs"
 import { history } from "../components/helpers/history"
+import { addToPos } from "../components/helpers/mover"
 import { convertOldShowValues } from "../components/helpers/setShow"
 import { checkName } from "../components/helpers/show"
-import { getCategoryKind, getOtherKind } from "../components/library/kinds"
-import { getOpenCategoryForShow } from "../components/library/openKind"
+import { getCategoryKind, getItemKind, getKindSettings, getOtherKind } from "../components/library/kinds"
+import { getOpenCategoryFor, getOpenCategoryForShow } from "../components/library/openKind"
 import { getSecondCategory } from "../components/library/secondCategory"
-import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, shows } from "../stores"
+import { importEnded, isOpenService } from "../components/service/importToService"
+import { actionTags, activeDrawerTab, activeEdit, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, focusMode, projects, projectTemplates, shows } from "../stores"
 import { newToast } from "../utils/common"
 import { convertText } from "./txt"
 
@@ -41,8 +44,63 @@ export function createCategory(name: string, icon = "song", { isDefault, isArchi
     return id
 }
 
-export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean } = {}) {
-    if (tempShows.length === 1) {
+/** For a text or ChordPro file brought into the service: always a song, whatever its words look like. */
+export function makeSong(show: Show) {
+    show.category = getOpenCategoryFor("song")
+    if (getItemKind(show, get(categories)) !== "song") show.settings = getKindSettings(show, "song")
+}
+
+// every one of them, in their order
+function addShowsToService(tempShows: { id: string; show: Show }[], service: ServiceImport) {
+    const { id: serviceId = "", template } = service
+    const store = template ? projectTemplates : projects
+    const opened = { show: get(activeShow), edit: get(activeEdit) }
+    let index = service.index ?? get(store)[serviceId]?.shows?.length ?? 0
+
+    tempShows.forEach(({ id, show }) => {
+        // the names were all made before any of these were in the library, and two files can give the same one
+        show.name = checkName(show.name, id)
+
+        // the history action only knows services, not service templates
+        const remember = template || !serviceId ? undefined : { project: serviceId, index: index++ }
+        history({ id: "UPDATE", newData: { data: show, remember }, oldData: { id }, location: { page: "show", id: "show" } })
+        if (template) addToTemplate(serviceId, id, index++)
+    })
+
+    // another service was opened meanwhile, and what is open in it stays
+    if (!isOpenService(service)) {
+        activeShow.set(opened.show)
+        activeEdit.set(opened.edit)
+    }
+}
+
+function addToTemplate(templateId: string, showId: string, index: number) {
+    // it can be deleted meanwhile
+    const items = get(projectTemplates)[templateId]?.shows
+    if (!items) return
+
+    const item = { id: showId, type: "show" as const }
+    const place = Math.min(index, items.length)
+    history({ id: "UPDATE", newData: { key: "shows", data: addToPos([...items], [item], place) }, oldData: { id: templateId }, location: { page: "show", id: "project_template" } })
+
+    if (!get(focusMode)) activeShow.set({ ...item, index: place })
+}
+
+export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean; service?: ServiceImport } = {}) {
+    const { service } = options
+
+    // none of the files could be read
+    if (service && !tempShows.length) {
+        // a message about why stays
+        if (get(alertMessage) === "popup.importing") activePopup.set(null)
+        newToast("error.import")
+        if (service.run) importEnded(service.run, 0)
+        return
+    }
+
+    if (service) {
+        addShowsToService(tempShows, service)
+    } else if (tempShows.length === 1) {
         const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
         history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
     } else {
@@ -51,6 +109,18 @@ export function setTempShows(tempShows: { id: string; show: Show }[], options: {
 
     activePopup.set(null)
     if (!options.suppressFinishedToast) newToast("main.finished")
+    if (service?.run) importEnded(service.run, tempShows.length)
+}
+
+/** A file that can't be converted is left out, so the others still arrive. */
+export function forEachFile<T>(files: T[], convert: (file: T) => void) {
+    files.forEach((file) => {
+        try {
+            convert(file)
+        } catch (err) {
+            console.error("Failed to convert file:", (file as { name?: string }).name, err)
+        }
+    })
 }
 
 export async function importShow(files: { content: string; name?: string; extension?: string }[]) {

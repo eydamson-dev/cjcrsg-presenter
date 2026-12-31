@@ -33,7 +33,7 @@ export async function getMediaResults(searchValue: string, folderPaths: string[]
             matches.push({
                 id: path,
                 name: item.name,
-                icon: type === "audio" ? "music" : type === "video" ? "movie" : "image",
+                icon: type === "audio" ? "music" : type === "video" ? "video" : "image",
                 data: {
                     name: item.name,
                     type
