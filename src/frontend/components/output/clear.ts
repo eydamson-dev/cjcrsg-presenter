@@ -39,6 +39,8 @@ function storeCache() {
     if (!get(outputCache)) outputCache.set({})
 
     const activeOutputs = getAllActiveOutputs()
+    // PowerPoint is stopped, so there is nothing to show again
+    if (activeOutputs.some(({ out }) => out?.slide?.type === "ppt")) return outputCache.set(null)
 
     outputCache.update((a) => {
         // only store active outputs

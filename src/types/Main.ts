@@ -410,6 +410,7 @@ export type Popups =
     | "confirm"
     | "custom_text"
     | "import"
+    | "import_powerpoint"
     | "export"
     | "show"
     | "search_lyrics"

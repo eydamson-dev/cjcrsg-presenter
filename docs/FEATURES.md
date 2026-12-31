@@ -65,6 +65,17 @@ Add a line here when a change people can see is merged.
 
 ![A presentation](features/presentation.png)
 
+## PowerPoint
+
+- Importing a PowerPoint, or dropping it on the service, asks how to use it.
+- "Play as PowerPoint" keeps its looks and effects, and it cannot be edited here. It needs Microsoft PowerPoint on a Windows
+  computer.
+- "Turn into presentation" makes one whose words and pictures can be edited. Effects are lost.
+- A played PowerPoint moves with the same Next and Back as everything else, a clicker too.
+- Overlays show on top of a played PowerPoint.
+- What is changed in PowerPoint while it plays shows at once, also when it is not saved. A file changed on another computer shows after the save.
+- On the stage, "Current slide text", "Next slide text" and "Slide notes" show its slides and notes.
+
 ## Tools for what is selected
 
 - Songs have the tabs Text, Background and Common. Presentations have the selected item, Slide, Background and Common. All
@@ -93,6 +104,7 @@ Add a line here when a change people can see is merged.
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
+- Big chapter buttons on the Bible page, side by side or in one list, changed with one click.
 - Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
 - Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
 - Next and Back go on to the verse after or before, also into the next chapter. ([#20])

@@ -1,4 +1,7 @@
 export const customIcons = {
+    // how the Bible chapters look: side by side, or in one list
+    dots: '<circle cx="4.5" cy="4.5" r="2.5"/><circle cx="12" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19.5" cy="12" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="12" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/>',
+    lines: '<rect x="3" y="4.5" width="18" height="2.6" rx="1.3"/><rect x="3" y="10.7" width="18" height="2.6" rx="1.3"/><rect x="3" y="16.9" width="18" height="2.6" rx="1.3"/>',
     // where the words are beside the outputs: below them, or in their own column
     layoutBelow: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="9" rx="1.5"/><path d="M4 16.5H20M4 21H20"/></g>',
     layoutBeside: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7H8M2 12H8M2 17H8"/><rect x="12" y="6" width="10" height="12" rx="1.5"/></g>',

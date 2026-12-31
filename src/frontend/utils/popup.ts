@@ -51,6 +51,7 @@ import FindReplace from "../components/main/popups/FindReplace.svelte"
 import History from "../components/main/popups/History.svelte"
 import Import from "../components/main/popups/Import.svelte"
 import ImportCalendar from "../components/main/popups/ImportCalendar.svelte"
+import ImportPowerPoint from "../components/main/popups/ImportPowerPoint.svelte"
 import ImportScripture from "../components/main/popups/ImportScripture.svelte"
 import Initialize from "../components/main/popups/Initialize.svelte"
 import InteractionInput from "../components/main/popups/InteractionInput.svelte"
@@ -104,6 +105,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     confirm: Confirm,
     custom_text: CustomText,
     import: Import,
+    import_powerpoint: ImportPowerPoint,
     export: Export,
     show: CreateShow,
     search_lyrics: SearchLyrics,

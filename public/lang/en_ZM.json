@@ -794,6 +794,7 @@
         "outro": "Outro"
     },
     "popup": {
+        "import_powerpoint": "Import",
         "show": "New",
         "search_lyrics": "Search lyrics online",
         "select_show": "Select a song or presentation",
@@ -2003,6 +2004,7 @@
         "ask_ai_about": "Ask AI about \"$1\"",
         "previous_chapter": "Previous chapter",
         "next_chapter": "Next chapter",
+        "switch_chapters": "Change how the chapters look",
         "all_bibles": "All Bibles",
         "internet": "Internet",
         "background_tip": "Drag it onto the verses, or right-click it, to use it as background for all scripture",
@@ -2089,15 +2091,34 @@
         "microphones": "Microphones",
         "audio_streams": "Audio streams"
     },
+    "powerpoint": {
+        "question": "How do you want to use this PowerPoint?",
+        "play": "Play as PowerPoint",
+        "play_info": "Looks and moves just like in PowerPoint, with all effects.\nYou cannot edit it here.",
+        "convert": "Turn into presentation",
+        "convert_info": "You can edit the words and pictures here.\nEffects are lost, and some slides may look a little different.",
+        "pictures": "Or as pictures that cannot be changed:",
+        "pdf_info": "Requires LibreOffice or PowerPoint installed.",
+        "pdf_online_info": "Requires network connection, and manual steps.",
+        "needs_powerpoint": "This needs Microsoft PowerPoint on a Windows computer."
+    },
     "presentation_control": {
-        "unsupported": "Presentation controller not supported on",
+        "unsupported": "PowerPoint cannot be played on",
         "unsupported_tip": "You can convert them to images and create a presentation, or turn off 'Always on top' to present from any other app.",
         "opening": "Opening! Please wait...",
         "retry": "Please try opening manually, or",
         "try_again": "Try again",
         "restart": "Restart",
         "start": "Start",
-        "choose_window": "Please select a window"
+        "start_again": "Start again",
+        "slide_of": "$1 of $2",
+        "one_more_effect": "1 more effect",
+        "more_effects": "$1 more effects",
+        "no_notes": "No notes for this slide",
+        "opening_powerpoint": "Opening PowerPoint…",
+        "choose_window": "Please select a window",
+        "missing": "This file is not there any more.",
+        "failed": "This PowerPoint could not be played. Open it in PowerPoint to see if it works there, then try again."
     },
     "transition": {
         "current_slide": "for current slide",

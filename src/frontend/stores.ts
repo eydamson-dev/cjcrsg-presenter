@@ -22,7 +22,7 @@ import type { ActiveStage, StageLayouts } from "../types/Stage"
 import type { BibleCategories, Categories, DrawerTabs, EditMode, PlayerVideos, SettingsTabs, TopViews } from "../types/Tabs"
 import type { AiSuggestion } from "./../types/ai/Ai"
 import type { AiSettings } from "./../types/ai/AiSettings"
-import type { Outputs, RtmpStatus, StreamStats, SyncedOutputs } from "./../types/Output"
+import type { Outputs, PowerPointBehind, RtmpStatus, StreamStats, SyncedOutputs } from "./../types/Output"
 import type { DrawerTabIds } from "./../types/Tabs"
 import type { AudioData } from "./audio/audioPlayer"
 import type { WebsiteAction } from "./components/helpers/websiteControls"
@@ -388,6 +388,8 @@ export const syncedOutputs: Writable<SyncedOutputs> = writable({}) // {}
 export const capturedOutputs: Writable<{ [id: string]: boolean }> = writable({})
 // this output window draws the capture instead of rendering its content
 export const presenting: Writable<boolean> = writable(false)
+// PowerPoint is full screen behind this output window, "covered" while one takes the place of another
+export const powerPointBehind: Writable<PowerPointBehind> = writable("")
 // shared renders: renderer output id -> member ids
 export const renderGroups: Writable<{ [rendererId: string]: string[] }> = writable({})
 export const outLocked: Writable<boolean> = writable(false) // false

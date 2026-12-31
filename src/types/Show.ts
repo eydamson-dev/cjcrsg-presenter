@@ -681,6 +681,7 @@ export interface OutSlide {
     page?: number // PDF
     pages?: number // PDF
     screen?: { id: string; name?: string } // PPT
+    powerPoint?: { picture: string; nextPicture: string; notes: string; nextNotes: string; effectsLeft: number } // the texts are empty until the file is read
 
     scripture?: LiveVerses // verses shown from the Bible page
     translations?: number // scripture translations count (for style template)

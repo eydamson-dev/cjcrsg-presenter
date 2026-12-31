@@ -281,3 +281,19 @@ The pictures are in the owner's vault, not in this repository.
 Not wanted: a "turn off" button in the window, three choices for the output, an app that asks at the start.
 
 Chosen by Claude, not by the owner: a change shows without a transition, and a playing video does not start again; while the outputs are locked, changes wait and show when they are unlocked; the output is switched on once for who already has the app, and who turns it off keeps it off; with one monitor only, nothing turns on by itself and a click opens "Choose monitor", which says that only one monitor is found; a monitor connected later is used at the next click and does not turn on by itself; when the church's monitor is unplugged while the output is on, the output turns off and never covers the app; a second click within 0.8 seconds does nothing; "Force outputs" and "Align with screen" leave the menu of the button, Ctrl + click still forces, and placing an output by hand stays in Settings; with more than one output, the button turns all of them on or off; "Choose monitor" is for the first output that is on a monitor; the template button of a song is the first one in the first row of its Text tab.
+
+## Chapter buttons and PowerPoint (accepted 2026-12-31)
+
+![Chapter buttons](47-bible-chapter-buttons.png)
+
+- **Bigger chapter buttons on the Bible page.** "just change how the chapter looks its too small for mouse click". A switch with two icons and no word changes between four big buttons in a row and one list.
+  Not wanted: anything that opens or folds ("i would like it to be just a click, no hiddend ui"), and a new layout of the whole page.
+
+![Import](48-powerpoint-import.png)
+![Before it starts](49-powerpoint-before-start.png)
+![While it plays](50-powerpoint-playing.png)
+
+- **Two ways to use a PowerPoint.** "Play as PowerPoint" and "Turn into presentation": "presentation is the term we use for the slides".
+- **While it plays:** the slide of now, the next one and the notes. Not wanted: the layout with big notes and no picture of the current slide.
+- **The screen for singers** is a layout that the owner makes on the Stage page: "so we can compose a stage out put for it".
+- **Changes in PowerPoint show while it plays:** "i prefer even if not saving it wilol update". After a save is fine too, where that is not possible.

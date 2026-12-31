@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { activeProject, activeShow, dictionary, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
+    import { activeProject, activeShow, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { getBackgroundName } from "../helpers/backgroundName"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import T from "../helpers/T.svelte"
+    import IconSwitch from "../inputs/IconSwitch.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import { translateText } from "../../utils/language"
     import { openProjectItem } from "../show/project"
     import { hasColumns, switchLayout } from "./presentLayout"
 
@@ -44,11 +44,7 @@
         {/if}
 
         {#if canSwitchLayout}
-            <button id="switchLayout" class="switchLayout" class:columns={$hasColumns} role="switch" aria-checked={$hasColumns} aria-label={translateText("present.switch_layout", $dictionary)} data-title={translateText("present.switch_layout", $dictionary)} on:click={switchLayout}>
-                <span class="knob"></span>
-                <span class="side below"><Icon id="layoutBelow" white /></span>
-                <span class="side beside"><Icon id="layoutBeside" white /></span>
-            </button>
+            <IconSwitch id="switchLayout" isOn={$hasColumns} title="present.switch_layout" iconOff="layoutBelow" iconOn="layoutBeside" on:click={switchLayout} />
         {/if}
 
         <MaterialButton style="padding: 2px 8px;" icon="more" title={showMore ? "actions.close" : "present.more_controls"} on:click={() => (showMore = !showMore)} white />
@@ -128,45 +124,5 @@
         align-items: center;
         height: 20px;
         margin-inline-start: 4px;
-    }
-
-    .switchLayout {
-        position: relative;
-        display: flex;
-        flex-shrink: 0;
-        width: 62px;
-        height: 26px;
-
-        /* darkens the color of the bar, red or not */
-        background-color: rgb(0 0 0 / 0.45);
-        border: 1px solid rgb(255 255 255 / 0.55);
-        border-radius: 13px;
-        cursor: pointer;
-    }
-    .knob {
-        position: absolute;
-        top: 1px;
-        inset-inline-start: 1px;
-        width: 30px;
-        height: 22px;
-
-        background-color: white;
-        border-radius: 11px;
-        transition: inset-inline-start 0.15s;
-    }
-    .columns .knob {
-        inset-inline-start: 29px;
-    }
-    .side {
-        position: relative;
-        display: flex;
-        flex: 1;
-        align-items: center;
-        justify-content: center;
-        color: rgb(255 255 255 / 0.6);
-    }
-    .switchLayout:not(.columns) .below,
-    .switchLayout.columns .beside {
-        color: #161c33;
     }
 </style>

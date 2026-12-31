@@ -1,7 +1,7 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type Rectangle } from "electron"
 import { OUTPUT_CONSOLE, getMainWindow, hardwareAccelerationDisabled, isMac, loadWindowContent, toApp } from "../.."
 import { OUTPUT, STARTUP } from "../../../types/Channels"
-import type { Output } from "../../../types/Output"
+import type { Output, PowerPointBehind } from "../../../types/Output"
 import { BlackmagicBridge as BlackmagicSender } from "../../blackmagic/BlackmagicBridge"
 import { initializeSender } from "../../blackmagic/bmdTalk"
 import { CaptureHelper } from "../../capture/CaptureHelper"
@@ -130,7 +130,7 @@ export class OutputLifecycle {
         const outputWindow = this.createOutputWindow({ ...renderBounds, alwaysOnTop: output.alwaysOnTop !== false, backgroundColor: output.transparent ? "#00000000" : "#000000" }, id, output.name, output)
         // const previewWindow = this.createPreviewWindow({ ...output.bounds, backgroundColor: "#000000" })
 
-        OutputHelper.setOutput(id, { window: outputWindow, osr: this.isOsrOutput(output), invisible: output.invisible, boundsLocked: output.boundsLocked, screen: output.screen, intendedBounds: resolvedBounds, sendSize, transparent: output.transparent, webrtcData: output.webrtcData, rtmpData: output.rtmpData })
+        OutputHelper.setOutput(id, { window: outputWindow, osr: this.isOsrOutput(output), invisible: output.invisible, isStage: !!output.stageOutput, boundsLocked: output.boundsLocked, screen: output.screen, intendedBounds: resolvedBounds, sendSize, transparent: output.transparent, webrtcData: output.webrtcData, rtmpData: output.rtmpData })
         // OutputHelper.setOutput(id, { window: outputWindow, previewWindow: previewWindow })
         OutputHelper.Bounds.updateBounds({ id: output.id!, bounds: resolvedBounds })
         this.updateWindowConstraints(id)
@@ -207,6 +207,8 @@ export class OutputLifecycle {
         OutputHelper.Bounds.updateBounds(data)
         const output = OutputHelper.getOutput(data.id)
         if (output && data.screen !== undefined) output.screen = data.screen
+        // it can be on another monitor now
+        OutputVisibility.shownChanged?.()
         const config = RenderGroups.getConfig(data.id)
         if (!output || !config || !data.bounds?.width || !data.bounds?.height) return
         if (output.invisible) output.sendSize = { width: data.bounds.width, height: data.bounds.height }
@@ -301,6 +303,9 @@ export class OutputLifecycle {
         })
 
         loadWindowContent(window, "output")
+        window.webContents.ipc.on(STARTUP, (_event, msg) => {
+            if (msg?.channel === "READY") this.updatePowerPointBehind(id)
+        })
         this.setWindowListeners(window, { id, name })
 
         if (OUTPUT_CONSOLE) window.webContents.openDevTools({ mode: "detach" })
@@ -447,6 +452,34 @@ export class OutputLifecycle {
         } catch (err) {
             console.error(err)
         }
+    }
+
+    // outputs with PowerPoint full screen behind their window
+    private static powerPointBehind = new Map<string, PowerPointBehind>()
+
+    static setPowerPointBehind(id: string, state: PowerPointBehind) {
+        if (state) this.powerPointBehind.set(id, state)
+        else if (!this.powerPointBehind.delete(id)) return
+        this.applyPowerPointBehind(id)
+    }
+
+    /** again after its window was made anew, or its capture started or stopped */
+    static updatePowerPointBehind(id: string) {
+        if (this.powerPointBehind.has(id)) this.applyPowerPointBehind(id)
+    }
+
+    // The window is made see-through while it is open: each output window is created with "transparent".
+    private static applyPowerPointBehind(id: string) {
+        const output = OutputHelper.getOutput(id)
+        if (!output?.window || output.window.isDestroyed()) return
+
+        // without a capture surface NDI and the others take the window itself, so that one keeps the picture of PowerPoint
+        const isCapturedItself = !!output.captureOptions && !output.captureWindow
+        const state = isCapturedItself ? "" : this.powerPointBehind.get(id) || ""
+
+        output.window.setBackgroundColor(state === "visible" || output.transparent ? "#00000000" : "#000000")
+        // not to the capture surface
+        output.window.webContents.send(OUTPUT, { channel: "POWERPOINT_BEHIND", data: state })
     }
 
     // when the worker last forwarded a frame for this output; main stays idle while it is recent
@@ -1604,6 +1637,7 @@ export class OutputLifecycle {
             output.window.removeAllListeners("close")
             output.window.close()
             await wait(80)
+            if (!reopen) OutputVisibility.shownChanged?.()
         } catch (err) {
             console.error(err)
         }

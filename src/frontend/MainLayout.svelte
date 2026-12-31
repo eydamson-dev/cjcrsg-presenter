@@ -22,6 +22,7 @@
     import { detailsOpened, presentScreen } from "./components/present/presentScreen"
     import SettingsTabs from "./components/settings/SettingsTabs.svelte"
     import { startDrawerSpace } from "./components/service/drawerSpace"
+    import PowerPointSlides from "./components/show/ppt/PowerPointSlides.svelte"
     import Projects from "./components/show/Projects.svelte"
     import Show from "./components/show/Show.svelte"
     import ShowTools from "./components/show/ShowTools.svelte"
@@ -121,6 +122,8 @@
                     {/if}
                 {:else if page === "bible"}
                     <LazyLoad component={() => import("./components/bible/BibleLive.svelte")} show={page === "bible"} />
+                {:else if page === "show" && !$focusMode && $activeShow?.type === "ppt" && $os.platform !== "darwin"}
+                    <PowerPointSlides />
                 {:else if page === "show" && !$focusMode && isShownAtOnce($activeShow)}
                     <ShowItemPanel />
                 {:else if page === "show"}

@@ -22,6 +22,7 @@ import { loadShows, saveTextCache } from "../components/helpers/setShow"
 import { checkName, getGlobalGroup, getLabelId } from "../components/helpers/show"
 import { joinTimeBig } from "../components/helpers/time"
 import { defaultThemes } from "../components/settings/tabs/defaultThemes"
+import { receivePowerPoint } from "../components/show/ppt/playPowerPoint"
 import { processTimecodeFrame, updateTimelineStatus, updateTimelineTime } from "../components/timeline/timecode"
 import { importBibles } from "../converters/bible"
 import { convertCalendar } from "../converters/calendar"
@@ -70,7 +71,6 @@ import {
     overlays,
     pdfImports,
     popupData,
-    presentationData,
     projects,
     projectTemplates,
     projectView,
@@ -251,7 +251,7 @@ export const mainResponses: MainResponses = {
     [ToMain.RECENTLY_ADDED_FILES]: (data) => updateRecentlyAddedFiles(data.paths),
     [Main.MEDIA_TRACKS]: (data) => setMediaTracks(data),
     [ToMain.API_TRIGGER2]: (data) => triggerAction(data),
-    [ToMain.PRESENTATION_STATE]: (data) => presentationData.set(data),
+    [ToMain.PRESENTATION_STATE]: (data) => receivePowerPoint(data),
     // TOP BAR
     [Main.MAXIMIZED]: (data) => windowState.set({ ...windowState, maximized: data }),
     // MEDIA CACHE

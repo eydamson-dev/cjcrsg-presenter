@@ -48,6 +48,7 @@ import { sendToMain } from "./main"
 
 const lazy = {
     presentation: () => require("../output/ppt/presentation") as typeof import("../output/ppt/presentation"),
+    powerPoint: () => require("../output/ppt/powerPoint") as typeof import("../output/ppt/powerPoint"),
     servers: () => require("../servers") as typeof import("../servers"),
     midi: () => require("../utils/midi") as typeof import("../utils/midi"),
     hid: () => require("../utils/hid") as typeof import("../utils/hid"),
@@ -159,6 +160,8 @@ export const mainResponses: MainResponses = {
     [Main.SLIDESHOW_GET_APPS]: () => lazy.presentation().getPresentationApplications(),
     [Main.START_SLIDESHOW]: (data) => lazy.presentation().startSlideshow(data),
     [Main.PRESENTATION_CONTROL]: (data) => lazy.presentation().presentationControl(data),
+    [Main.POWERPOINT_CHECK]: () => lazy.powerPoint().checkPowerPoint(),
+    [Main.POWERPOINT_READ]: (data) => lazy.powerPoint().readPowerPoint(data),
     // SERVERS
     [Main.START]: (data) => lazy.servers().startServers(data),
     [Main.STOP]: () => lazy.servers().closeServers(),
