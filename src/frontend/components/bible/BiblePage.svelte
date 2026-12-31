@@ -1,29 +1,28 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte"
+    import { tick } from "svelte"
     import { defaultBibleBookNames } from "../../converters/bebliaBible"
-    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, dictionary, drawerTabsData, scriptures, scriptureSettings, selected } from "../../stores"
-    import { translateText } from "../../utils/language"
+    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, drawerTabsData, localeDirection, resized, scriptures, selected } from "../../stores"
+    import { startResizing, stopResizing } from "../../utils/cursor"
     import { getAccess } from "../../utils/profile"
     import EmptyDrawer from "../drawer/EmptyDrawer.svelte"
     import { getVerseIdParts } from "../drawer/bible/scripture"
-    import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { getDropWords } from "../helpers/templateDrop"
     import IconSwitch from "../inputs/IconSwitch.svelte"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
-    import Loader from "../main/Loader.svelte"
-    import { canAddToService } from "../service/openService"
-    import Center from "../system/Center.svelte"
+    import { toolsHidden } from "../present/foldedTools"
     import DropArea from "../system/DropArea.svelte"
     import BibleBackground from "./BibleBackground.svelte"
+    import BibleHistory from "./BibleHistory.svelte"
     import BibleRow from "./BibleRow.svelte"
     import BibleSearch from "./BibleSearch.svelte"
     import BibleTools from "./BibleTools.svelte"
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
     import { isChapterList, switchChapterView } from "./chapterView"
-    import { addVersesToService, clearSelection, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
-    import VerseList from "./VerseList.svelte"
+    import { limitChapterWidth, MIN_BOOKS_WIDTH, MIN_CHAPTER_LIST_WIDTH, MIN_CHAPTERS_WIDTH } from "./chapterWidth"
+    import { clearSelection, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
+    import { bibleSide } from "./liveVerses"
+    import { getTestaments } from "./testaments"
 
     selected.set({ id: "scripture", data: [] })
 
@@ -37,9 +36,9 @@
         isOpened = true
     }
 
-    $: ({ id, books, book, chapters, chapter, verses, copyright, error } = $openedBible)
+    $: ({ id, books, book, chapters, chapter, verses } = $openedBible)
     $: bookNames = books.map((a, i) => $customScriptureBooks[id]?.[i] || a.name)
-    $: newTestament = books.findIndex((a) => a.category === "gospels")
+    $: testaments = getTestaments(books)
     $: canRename = !$scriptures[id]?.api && !$scriptures[$drawerTabsData.scripture?.activeSubTab || ""]?.collection
     const defaultNames: string[] = Object.values(defaultBibleBookNames)
 
@@ -50,9 +49,6 @@
     $: reference = $activeScripture.reference
     $: selectedInChapter = reference && isSame(reference.book, book) ? reference.verses[reference.chapters.findIndex((a) => isSame(a, chapter))] || [] : []
     $: selectedNumbers = new Set(selectedInChapter.map((a) => getVerseIdParts(a).id))
-    $: selectedCount = reference?.verses.flat().length || 0
-    $: selectedBook = bookNames[books.findIndex((a) => isSame(a.number, reference?.book))] || ""
-    $: selectionName = selectedCount ? `${selectedBook} ${getSelectionName(reference, $openedBible, $scriptureSettings.referenceDivider || ":")}` : ""
 
     $: if ($activeTriggerFunction === "scripture_selectAll") selectChapter()
 
@@ -68,26 +64,62 @@
     // another chapter, or a picture that is dropped, leaves it open
     let tab = "verses"
 
-    // CHAPTERS, BESIDE THE CHAT
+    // OVER THE MIDDLE
 
-    $: chapterName = `${bookNames[books.findIndex((a) => isSame(a.number, book))] || ""} ${chapter || ""}`.trim()
-    $: previousChapter = getCloseChapter($openedBible, -1)
-    $: nextChapter = getCloseChapter($openedBible, 1)
+    $: showExample = tab !== "verses" && !$toolsHidden
+    $: showHistory = $bibleSide === "history"
 
-    // ADD
-
-    // long enough to see it, and to not add it again with a double click
-    const ADDED_TIME = 1000
-    let isAdded = false
-    let addedTimeout: NodeJS.Timeout | null = null
-    async function add() {
-        if (isAdded || !(await addVersesToService())) return
-        isAdded = true
-        addedTimeout = setTimeout(() => (isAdded = false), ADDED_TIME)
+    function uncover() {
+        bibleSide.set("verses")
+        // folded tools show no example, so their tab stays
+        if (showExample) tab = "verses"
     }
-    onDestroy(() => {
-        if (addedTimeout) clearTimeout(addedTimeout)
-    })
+
+    // WIDTH OF THE CHAPTERS
+
+    const LINE_WIDTH = 2
+    // each look has its own width, and nothing saved is the width of the styles
+    $: widthId = $isChapterList ? "bibleChapterList" : "bibleChapters"
+    $: savedWidth = $resized[widthId]
+    $: minWidth = $isChapterList ? MIN_CHAPTER_LIST_WIDTH : MIN_CHAPTERS_WIDTH
+
+    let chapterColumn: HTMLElement | undefined
+    let drag: { x: number; width: number; moved: boolean } | null = null
+
+    function startDrag(e: PointerEvent) {
+        if (e.button !== 0 || !chapterColumn) return
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        startResizing("ew-resize")
+        drag = { x: e.clientX, width: chapterColumn.offsetWidth, moved: false }
+    }
+
+    function moveDrag(e: PointerEvent) {
+        const row = chapterColumn?.parentElement
+        if (!drag || !row) return
+        // the chapters are at the end of the row, so they grow towards its start
+        const way = (drag.x - e.clientX) * ($localeDirection === "rtl" ? -1 : 1)
+        if (!way && !drag.moved) return
+        drag.moved = true
+
+        const width = limitChapterWidth(drag.width + way, row.clientWidth - LINE_WIDTH, $isChapterList)
+        if (width !== $resized[widthId]) resized.update((a) => ({ ...a, [widthId]: width }))
+    }
+
+    function endDrag() {
+        if (!drag) return
+        drag = null
+        stopResizing()
+    }
+
+    // the line goes away with the page, or when the chat takes its place
+    const endWithLine = (_line: HTMLElement) => ({ destroy: endDrag })
+
+    function normalWidth() {
+        resized.update((a) => {
+            const { [widthId]: _removed, ...rest } = a
+            return rest
+        })
+    }
 
     // SCROLL
 
@@ -118,85 +150,59 @@
 
             <!-- the results of the search lie over all of this -->
             <div class="searched">
-                <BibleSearch />
+                <BibleSearch isCovered={showExample || showHistory} on:uncover={uncover} />
 
-                <div class="columns">
-                    {#if $isChatOpen}
-                        <div class="chat"><BibleChat /></div>
-                    {:else if books.length}
-                        <div class="books" bind:this={booksElem}>
-                            {#each books as item, i}
-                                {#if i === newTestament && i > 0}
-                                    <p class="testament"><T id="bible.new_testament" /></p>
+                <div class="middle">
+                    <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>
+                        <div class="columns">
+                            <!-- only covered, so an answer that is coming in to the chat is not lost -->
+                            <div class="under" inert={showExample || showHistory || undefined}>
+                                {#if $isChatOpen}
+                                    <div class="chat"><BibleChat /></div>
+                                {:else if books.length}
+                                    <div class="books" bind:this={booksElem}>
+                                        {#each testaments as testament}
+                                            {#if testament.title}
+                                                <p class="testament"><T id={testament.title} /></p>
+                                            {/if}
+                                            <div class="group">
+                                                {#each testament.books as { book: item, index }}
+                                                    <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
+                                                        {bookNames[index]}
+                                                    </button>
+                                                {/each}
+                                            </div>
+                                        {/each}
+                                    </div>
+
+                                    <!-- no selected text and no drag to the service. Not on pointerdown: that stops mousedown, which closes the search results -->
+                                    <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+                                    <div class="divider" class:isDragging={drag} role="separator" aria-orientation="vertical" style="width: {LINE_WIDTH}px;" use:endWithLine on:mousedown|preventDefault on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:lostpointercapture={endDrag} on:dblclick={normalWidth} />
+
+                                    <div class="chapterColumn" class:isList={$isChapterList} bind:this={chapterColumn} style={savedWidth ? `width: clamp(${minWidth}px, ${savedWidth}px, calc(100% - ${MIN_BOOKS_WIDTH + LINE_WIDTH}px));` : ""}>
+                                        <div class="switchHead">
+                                            <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
+                                        </div>
+
+                                        <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
+                                            {#each chapters as number}
+                                                <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
+                                            {/each}
+                                        </div>
+                                    </div>
                                 {/if}
-                                <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
-                                    {bookNames[i]}
-                                </button>
-                            {/each}
-                        </div>
-
-                        <div class="chapterColumn" class:isList={$isChapterList}>
-                            <div class="switchHead">
-                                <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
                             </div>
 
-                            <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
-                                {#each chapters as number}
-                                    <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
-                                {/each}
-                            </div>
-                        </div>
-                    {/if}
-
-                    <div class="text">
-                        {#if $isChatOpen}
-                            <div class="chapterHead">
-                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
-                                    <Icon id="previous" size={1.2} />
-                                </MaterialButton>
-                                <span class="chapterName" data-title={chapterName}>{chapterName}</span>
-                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
-                                    <Icon id="next" size={1.2} />
-                                </MaterialButton>
-                            </div>
-                        {/if}
-
-                        <div class="chapterText">
-                            <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>
-                                {#if tab !== "verses" && !error}
+                            {#if showExample}
+                                <div class="over" inert={showHistory || undefined}>
                                     <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} withNotes={tab === "text"} />
-                                {:else if error}
-                                    <Center>
-                                        <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
-                                        <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
-                                            <T id="bible.try_again" />
-                                        </MaterialButton>
-                                    </Center>
-                                {:else if !verses}
-                                    <div class="loading"><Loader /></div>
-                                {:else if verses.length}
-                                    <VerseList {verses} {selectedNumbers} {copyright} />
-                                {:else}
-                                    <Center faded><T id="empty.general" /></Center>
-                                {/if}
-                            </DropArea>
+                                </div>
+                            {/if}
+                            {#if showHistory}
+                                <div class="over"><BibleHistory /></div>
+                            {/if}
                         </div>
-                    </div>
-                </div>
-
-                <div class="bar">
-                    <span class="reference" data-title={selectionName}>{selectionName}</span>
-                    {#if selectedCount > 1}
-                        <button class="clear" on:click={clearSelection}><T id="clear.general" /></button>
-                    {/if}
-
-                    <!-- a button that is off has no title -->
-                    <span class="add" data-title={translateText($canAddToService ? "context.addToProject [Ctrl+N]" : "bible.no_service", $dictionary)}>
-                        <MaterialButton variant="contained" style="padding: 6px 16px;min-height: 33px;" disabled={!selectedCount || !$canAddToService} on:click={add}>
-                            <Icon id={isAdded ? "check" : "add"} white />
-                            <T id="context.addToProject" />
-                        </MaterialButton>
-                    </span>
+                    </DropArea>
                 </div>
             </div>
         </div>
@@ -228,10 +234,28 @@
         min-height: 0;
     }
 
-    .columns {
-        display: flex;
+    .middle {
         flex: 1;
         min-height: 0;
+    }
+    .middle :global(.droparea > .ParentBlock) {
+        display: block;
+        height: 100%;
+    }
+    .columns {
+        position: relative;
+        height: 100%;
+    }
+    .under {
+        display: flex;
+        height: 100%;
+    }
+    /* below the results of the search, and above all in the chat */
+    .over {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background-color: var(--primary-darkest);
     }
 
     .books,
@@ -239,22 +263,44 @@
         position: relative;
         overflow: hidden auto;
     }
-    /* short of room, the chapters give way first, then the books, then the verses */
-    .books,
-    .chapterColumn {
-        min-width: 126px;
-        border-inline-end: 2px solid var(--primary-lighter);
-    }
     .books {
-        flex-shrink: 1000;
-        width: 158px;
+        flex: 1;
+        min-width: 0;
+        padding: 8px 6px;
+    }
+    .divider {
+        position: relative;
+        /* above the lists, and as low as what covers them */
+        z-index: 1;
+        flex-shrink: 0;
+        background-color: var(--primary-lighter);
+        cursor: ew-resize;
+        touch-action: none;
+    }
+    /* the place to grab: 10px, less over the books so their scrollbar stays free */
+    .divider::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline-start: -3px;
+        inset-inline-end: -5px;
+    }
+    .divider:hover,
+    .divider.isDragging {
+        background-color: var(--secondary);
+    }
+    /* down, and then on to the next column */
+    .group {
+        columns: 150px 4;
+        column-gap: 2px;
     }
 
     .chapterColumn {
         display: flex;
-        flex-shrink: 1000000;
+        flex-shrink: 0;
         flex-direction: column;
-        width: 226px;
+        width: clamp(130px, 33%, 400px);
     }
     /* the switch starts at the same place in both looks, so it does not move when pressed */
     .switchHead {
@@ -269,8 +315,8 @@
     .chapterList {
         display: grid;
         flex: 1;
-        /* as many in a row as there is room for: four, three or two */
-        grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+        /* as many in a row as there is room for */
+        grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
         grid-auto-rows: 44px;
         align-content: start;
         gap: 5px;
@@ -279,7 +325,6 @@
         padding: 8px;
     }
     .chapterColumn.isList {
-        min-width: 92px;
         width: 92px;
     }
     .isList .chapterList {
@@ -300,7 +345,8 @@
         cursor: pointer;
     }
     .book {
-        height: 30px;
+        height: 32px;
+        break-inside: avoid;
         padding: 0 8px 0 12px;
         font-size: 0.95em;
         border-inline-start: 2px solid transparent;
@@ -332,7 +378,6 @@
         background-color: var(--secondary);
     }
 
-    /* no room at the end, so it fits the narrow books */
     .testament {
         padding: 5px 0 5px 12px;
 
@@ -342,125 +387,11 @@
         opacity: 0.7;
     }
 
-    /* a little under half, and the verses keep enough room in a small window */
+    /* over all of the middle, and stacked by itself so its lists stay below what covers it */
     .chat {
-        flex: 0 1 49%;
-        min-width: 0;
-        border-inline-end: 2px solid var(--primary-lighter);
-    }
-
-    .text {
-        display: flex;
+        position: relative;
+        z-index: 0;
         flex: 1;
-        flex-direction: column;
-        min-width: 220px;
-        background-color: var(--primary-darkest);
-    }
-    .chapterColumn + .text {
-        flex-basis: 220px;
         min-width: 0;
-    }
-    /* as high as the head of the chat */
-    .chapterHead {
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-        gap: 4px;
-
-        height: 42px;
-        padding-inline: 10px;
-        border-bottom: 1px solid var(--primary-lighter);
-    }
-    .chapterName {
-        min-width: 0;
-        font-size: 0.95em;
-        font-weight: bold;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .chapterText {
-        flex: 1;
-        min-height: 0;
-    }
-    .chapterText :global(.droparea > .ParentBlock) {
-        display: block;
-        height: 100%;
-    }
-    .error {
-        padding: 0 20px;
-        white-space: normal;
-    }
-
-    .loading {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-
-        /* a Bible on this computer opens right away */
-        animation: appear 0.2s 0.3s both;
-    }
-    @keyframes appear {
-        from {
-            opacity: 0;
-        }
-    }
-
-    .bar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
-
-        height: 51px;
-        padding-inline: 14px;
-        background-color: var(--primary);
-    }
-    .reference {
-        font-size: 0.95em;
-        font-weight: bold;
-        opacity: 0.8;
-
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .clear {
-        flex-shrink: 0;
-        padding: 6px 2px;
-
-        font: inherit;
-        font-size: 0.9em;
-        color: var(--secondary);
-        background: none;
-        border: none;
-        cursor: pointer;
-    }
-    .clear:hover {
-        text-decoration: underline;
-    }
-    .add {
-        flex-shrink: 0;
-        margin-inline-start: auto;
-    }
-
-    @media screen and (max-width: 1400px) {
-        .chapterColumn {
-            width: 176px;
-        }
-    }
-
-    @media screen and (max-width: 1150px) {
-        .books {
-            width: 126px;
-        }
-        .chapterColumn {
-            width: 126px;
-        }
-        /* the verses give way, so nothing is pushed out of the page */
-        .text {
-            min-width: 0;
-        }
     }
 </style>

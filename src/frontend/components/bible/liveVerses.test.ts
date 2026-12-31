@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import { describe, expect, it } from "vitest"
-import { bibleSide, getChapterToFollow, getLiveRows, isSelectionLive, type LiveRow, toggleHistory } from "./liveVerses"
+import { bibleSide, getChapterToFollow, getLiveRows, getRowToOpen, getSelectionToFollow, isSelectionLive, type LiveRow, toggleHistory } from "./liveVerses"
 import type { LiveVerses, VerseRef } from "./verseList"
 
 const verses = Array.from({ length: 21 }, (_, i) => ({ id: String(i + 1), number: i + 1, endNumber: 0, html: "" }))
@@ -58,6 +58,59 @@ describe("the rows of the open chapter", () => {
 
     it("is empty while the chapter is loading", () => {
         expect(getLiveRows({ ...open, verses: null }, onScreen([[ref(1)], [ref(2)]]), [])).toEqual([])
+    })
+})
+
+describe("the row to have in view", () => {
+    it("is the first selected verse, before the one on the screen", () => {
+        expect(getRowToOpen(getLiveRows(open, single(16), [ref(18), ref(20)]))).toBe(17)
+    })
+
+    it("is the verse on the screen without a selection here", () => {
+        expect(getRowToOpen(getLiveRows(open, single(16), []))).toBe(15)
+        expect(getRowToOpen(getLiveRows(open, single(16), [ref(2, 4)]))).toBe(15)
+    })
+
+    it("is none with neither", () => {
+        expect(getRowToOpen(getLiveRows(open, null, []))).toBe(-1)
+        expect(getRowToOpen([])).toBe(-1)
+    })
+
+    it("counts past the headings", () => {
+        // 1-6, 7 on the screen, "next", 16, "then", 18, 8
+        const rows = getLiveRows(open, onScreen([[ref(7)], [ref(16)], [ref(18)]]), [ref(8)])
+        expect(getRowToOpen(rows)).toBe(11)
+    })
+})
+
+describe("the selection that moves along with the screen", () => {
+    it("goes to the next verse, also in the next chapter", () => {
+        expect(getSelectionToFollow(single(16), single(17), [ref(16)])).toEqual(ref(17))
+        expect(getSelectionToFollow(single(36), single(1, 4), [ref(36)])).toEqual(ref(1, 4))
+    })
+
+    it("stays with more than one verse selected", () => {
+        expect(getSelectionToFollow(onScreen([[ref(16), ref(17)]]), single(18), [ref(16), ref(17)])).toBeNull()
+    })
+
+    it("stays when more than one verse or screen comes after it", () => {
+        expect(getSelectionToFollow(single(16), onScreen([[ref(17), ref(18)]]), [ref(16)])).toBeNull()
+        expect(getSelectionToFollow(single(16), onScreen([[ref(17)], [ref(18)]]), [ref(16)])).toBeNull()
+    })
+
+    it("stays with another Bible, or a cleared screen", () => {
+        expect(getSelectionToFollow(single(16), { ...single(17), bible: "web" }, [ref(16)])).toBeNull()
+        expect(getSelectionToFollow(single(16), null, [ref(16)])).toBeNull()
+        expect(getSelectionToFollow(null, single(17), [ref(16)])).toBeNull()
+    })
+
+    it("stays when it was not what was on the screen", () => {
+        expect(getSelectionToFollow(single(16), single(17), [ref(20)])).toBeNull()
+        expect(getSelectionToFollow(onScreen([[ref(16), ref(17)]]), single(18), [ref(16)])).toBeNull()
+    })
+
+    it("stays when the same verse is shown again", () => {
+        expect(getSelectionToFollow(single(16), single(16), [ref(16)])).toBeNull()
     })
 })
 

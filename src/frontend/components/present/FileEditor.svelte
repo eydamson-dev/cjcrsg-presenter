@@ -13,6 +13,7 @@
     import { changeCommon, type CommonChange } from "./commonTools"
     import CommonTools from "./CommonTools.svelte"
     import { FULL_BOX, joinFileBox, splitFileBox } from "./fileBox"
+    import { setToolsHidden, toolsHidden } from "./foldedTools"
     import { changeKeys, getFileValues, getPlayingChange, getScreenPlaying, getSoftLoop, hasOwnPlayingRow, PITCHES, previewVideo, resetPlayingRow, SMOOTH_REPEATS, WITH_SONG, type FileChange } from "./fileTools"
     import { editMedia, editPlaying } from "./heldEdits"
     import PictureTools from "./PictureTools.svelte"
@@ -118,6 +119,8 @@
     // as many pixels as the Edit page has
     const cropInputs = (mediaBoxes.image?.sections.cropping.inputs || []).flat()
     let cropButton: HTMLElement | null = null
+    // its button is in the tools
+    $: if ($toolsHidden) cropButton = null
 
     function setCrop(side: string, value: number) {
         changeFile({ cropping: { ...file.cropping, [side]: value } })
@@ -142,53 +145,55 @@
         <p class="fileName" data-title={name}>{name}</p>
     </div>
 
-    <ToolTabs {tabs} active={activeTab} on:press={(e) => openTab(e.detail)} />
+    <ToolTabs {tabs} active={activeTab} folded={$toolsHidden} on:press={(e) => openTab(e.detail)} on:fold={(e) => setToolsHidden(e.detail)} />
 
-    <div class="scrollContent" style="--drawer: {$drawer.height}px;">
-        {#if activeTab === "common"}
-            <CommonTools style={joinFileBox(file)} opened={FULL_BOX} kind="file" playing={isVideo ? values.playing : null} on:change={(e) => changeBox(e.detail)} on:playing={(e) => change(getPlayingChange(e.detail))} />
-        {:else}
-            <PictureTools
-                kind={isVideo ? "video" : "picture"}
-                {path}
-                name={removeExtension(name)}
-                fit={values.fit}
-                filter={values.filter}
-                cropOpened={!!cropButton}
-                canRemove={!!serviceItem}
-                canCamera={false}
-                hasCrop={!isVideo}
-                hasBlend={false}
-                hasAuto
-                on:input={(e) => changeFile({ [e.detail.key]: e.detail.value })}
-                on:change={(e) => changeFile({ [e.detail.key]: e.detail.value })}
-                on:file={(e) => replaceFile(e.detail)}
-                on:remove={remove}
-                on:crop={(e) => (cropButton = cropButton ? null : e.detail)}
-            >
-                <div class="choice" slot="beside">
-                    <SegmentedButtons label="present.with_song" options={withSong} active={[values.withSong]} on:select={(e) => changeFile({ videoType: e.detail })} />
-                </div>
+    {#if !$toolsHidden}
+        <div class="scrollContent" style="--drawer: {$drawer.height}px;">
+            {#if activeTab === "common"}
+                <CommonTools style={joinFileBox(file)} opened={FULL_BOX} kind="file" playing={isVideo ? values.playing : null} on:change={(e) => changeBox(e.detail)} on:playing={(e) => change(getPlayingChange(e.detail))} />
+            {:else}
+                <PictureTools
+                    kind={isVideo ? "video" : "picture"}
+                    {path}
+                    name={removeExtension(name)}
+                    fit={values.fit}
+                    filter={values.filter}
+                    cropOpened={!!cropButton}
+                    canRemove={!!serviceItem}
+                    canCamera={false}
+                    hasCrop={!isVideo}
+                    hasBlend={false}
+                    hasAuto
+                    on:input={(e) => changeFile({ [e.detail.key]: e.detail.value })}
+                    on:change={(e) => changeFile({ [e.detail.key]: e.detail.value })}
+                    on:file={(e) => replaceFile(e.detail)}
+                    on:remove={remove}
+                    on:crop={(e) => (cropButton = cropButton ? null : e.detail)}
+                >
+                    <div class="choice" slot="beside">
+                        <SegmentedButtons label="present.with_song" options={withSong} active={[values.withSong]} on:select={(e) => changeFile({ videoType: e.detail })} />
+                    </div>
 
-                <svelte:fragment slot="playing">
-                    {#if isVideo}
-                        <PlayingTools values={values.playing} {path} isPlaying={!!$previewVideo?.isPlaying} canPlay={!!$previewVideo} canReset={hasOwnPlayingRow(file, serviceItem || show)} on:input={(e) => change(getPlayingChange(e.detail))} on:change={(e) => change(getPlayingChange(e.detail))} on:reset={() => change(resetPlayingRow())} on:play={() => $previewVideo?.toggle()} />
+                    <svelte:fragment slot="playing">
+                        {#if isVideo}
+                            <PlayingTools values={values.playing} {path} isPlaying={!!$previewVideo?.isPlaying} canPlay={!!$previewVideo} canReset={hasOwnPlayingRow(file, serviceItem || show)} on:input={(e) => change(getPlayingChange(e.detail))} on:change={(e) => change(getPlayingChange(e.detail))} on:reset={() => change(resetPlayingRow())} on:play={() => $previewVideo?.toggle()} />
 
-                        <ToolRow name="present.more_row">
-                            <div class="choice">
-                                <SegmentedButtons label="media.pitch" options={pitches} active={litPitch} on:select={(e) => changeFile({ pitch: Number(e.detail) })} />
-                                {#if !litPitch.length}<b class="other">{values.pitch}</b>{/if}
-                            </div>
-                            <div class="choice">
-                                <SegmentedButtons label="present.smooth_repeat" options={smoothRepeats} active={litSmooth} on:select={(e) => changeFile({ softLoop: getSoftLoop(Number(e.detail), duration) })} />
-                                {#if !litSmooth.length}<b class="other">{values.softLoop}</b>{/if}
-                            </div>
-                        </ToolRow>
-                    {/if}
-                </svelte:fragment>
-            </PictureTools>
-        {/if}
-    </div>
+                            <ToolRow name="present.more_row">
+                                <div class="choice">
+                                    <SegmentedButtons label="media.pitch" options={pitches} active={litPitch} on:select={(e) => changeFile({ pitch: Number(e.detail) })} />
+                                    {#if !litPitch.length}<b class="other">{values.pitch}</b>{/if}
+                                </div>
+                                <div class="choice">
+                                    <SegmentedButtons label="present.smooth_repeat" options={smoothRepeats} active={litSmooth} on:select={(e) => changeFile({ softLoop: getSoftLoop(Number(e.detail), duration) })} />
+                                    {#if !litSmooth.length}<b class="other">{values.softLoop}</b>{/if}
+                                </div>
+                            </ToolRow>
+                        {/if}
+                    </svelte:fragment>
+                </PictureTools>
+            {/if}
+        </div>
+    {/if}
 
     {#if cropButton}
         <div class="floatWindow" use:toolWindow={{ anchor: cropButton, close: () => (cropButton = null) }}>

@@ -1,23 +1,25 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte"
-    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptureHistory, scriptures, scriptureSettings, selected as dragged } from "../../stores"
+    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptures, scriptureSettings, selected as dragged } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
-    import { formatBibleText } from "../drawer/bible/scripture"
-    import { setDrawerTabData } from "../helpers/historyHelpers"
+    import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { getDropWords } from "../helpers/templateDrop"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import Loader from "../main/Loader.svelte"
     import { liveDropSubtitle } from "../present/liveBackground"
+    import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
-    import { getShortName } from "./bibles"
-    import { bibleSide, getChapterToFollow, getLiveRows, isSelectionLive, toggleHistory } from "./liveVerses"
-    import { type BibleVerse, getSelectionName, openBibleId, openBiblePage, openChapter, openedBible } from "./openBible"
+    import { isChatOpen } from "./chat/bibleChats"
+    import { bibleSide, getChapterToFollow, getLiveRows, getRowToOpen, getSelectionToFollow, isSelectionLive, toggleHistory } from "./liveVerses"
+    import { type BibleVerse, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, reopenChapter, selectVerses } from "./openBible"
+    import SelectionBar from "./SelectionBar.svelte"
     import { getLiveVerses, showVerses } from "./showVerses"
-    import { fromReference, type LiveVerses } from "./verseList"
+    import { fromReference, type LiveVerses, toReference, type VerseRef } from "./verseList"
 
-    $: ({ id, books, book, chapter, verses } = $openedBible)
+    $: ({ id, books, book, chapter, verses, copyright, error } = $openedBible)
     const getBookName = (number: number | string | null | undefined, list: typeof books, custom: typeof $customScriptureBooks) => {
         const index = list.findIndex((a) => String(a.number) === String(number))
         return index < 0 ? "" : custom[id]?.[index] || list[index].name
@@ -25,30 +27,92 @@
     $: bookName = getBookName(book, books, $customScriptureBooks)
     $: title = bookName ? `${bookName} ${chapter || ""}`.trim() : ""
 
+    // beside the chat the chapters are out of view, so the one before and after is reached from here
+    $: previousChapter = getCloseChapter($openedBible, -1)
+    $: nextChapter = getCloseChapter($openedBible, 1)
+
     $: live = getLiveVerses($outputs)
     $: reference = $activeScripture.reference
     $: selected = fromReference(reference)
     $: rows = getLiveRows($openedBible, live, selected)
 
+    // FOLLOW THE SCREEN
+
+    let previousLive: LiveVerses | null = null
+    $: liveKey = JSON.stringify(live)
+    // the selection that is about to move along with the screen
+    $: leaving = liveChanged(liveKey)
+    function liveChanged(_key: string) {
+        const next = getChapterToFollow(previousLive, live, $openedBible, selected)
+        const verse = getSelectionToFollow(previousLive, live, selected)
+        previousLive = live
+        // after this update, so everything on the page gets the new chapter
+        if (next || verse)
+            queueMicrotask(async () => {
+                if (verse) moveSelection(verse)
+                // the verse on the screen can be another one than the first selected, which the new chapter opens at
+                if (next && (await openChapter(next.book, next.chapter))) scrollToLive(liveKey)
+            })
+        return verse ? reference : null
+    }
+
+    function moveSelection(verse: VerseRef) {
+        // two verses in one have an id of their own, which only the open chapter knows
+        if (verses && String(verse.book) === String(book) && verse.chapter === chapter) selectVerses(String(verse.verse))
+        else activeScripture.update((a) => ({ ...a, reference: toReference([verse])! }))
+    }
+
     // SHOW
 
     $: selectedCount = reference?.verses.flat().length || 0
     $: canShowSelected = !!selectedCount && !isSelectionLive(selected, live, $drawerTabsData.scripture?.activeSubTab || "")
-    $: selectionName = selectedCount === 1 ? `${getBookName(reference?.book, books, $customScriptureBooks)} ${getSelectionName(reference, $openedBible, $scriptureSettings.referenceDivider || ":")}` : ""
+    $: selectionName = selectedCount ? `${getBookName(reference?.book, books, $customScriptureBooks)} ${getSelectionName(reference, $openedBible, $scriptureSettings.referenceDivider || ":")}` : ""
     $: showLabel = selectedCount === 1 ? translateText("bible.show_one", $dictionary, [selectionName]) : translateText("bible.show_selected", $dictionary, [String(selectedCount)])
 
     function showSelected() {
         if (canShowSelected && !$outLocked) showVerses(selected)
     }
 
-    // don't move the list away from the mouse after clicking in it
-    let isClicked = false
+    // clicked verses that are still loading
+    let clicks = 0
     async function show(verse: BibleVerse) {
         if (book === null || chapter === null) return
-        isClicked = true
+        clicks++
         await showVerses([{ book, chapter, verse: verse.number }])
         await tick()
-        isClicked = false
+        clicks--
+    }
+
+    // not while a clicked verse is loading, or the button would flash
+    $: hasShowButton = canShowSelected && !clicks && reference !== leaving
+
+    // SELECT
+
+    function mousedown(e: MouseEvent, verse: BibleVerse, isSelected: boolean) {
+        if (e.button === 1) return
+
+        // for the drag, the right-click menu and Ctrl + A
+        dragged.set({ id: "scripture", data: [] })
+        if (e.button === 2 && !isSelected) selectVerses(verse.id)
+    }
+
+    function click(e: MouseEvent & { currentTarget: HTMLElement }, verse: BibleVerse) {
+        // Enter would show it again, also after Next
+        e.currentTarget.blur()
+
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return selectVerses(verse.id, e)
+        selectVerses(verse.id)
+        show(verse)
+    }
+
+    // a drag takes all that is selected
+    function dragstart(verse: BibleVerse, isSelected: boolean) {
+        if (!isSelected) selectVerses(verse.id)
+    }
+
+    // no click follows these, and Enter would show the verse that was pressed
+    function blur(e: Event & { currentTarget: HTMLElement }) {
+        e.currentTarget.blur()
     }
 
     // KEYBOARD
@@ -70,33 +134,39 @@
         }
     }
 
-    // FOLLOW THE SCREEN
-
-    let previousLive: LiveVerses | null = null
-    $: liveKey = JSON.stringify(live)
-    $: liveChanged(liveKey)
-    function liveChanged(_key: string) {
-        const next = getChapterToFollow(previousLive, live, $openedBible, selected)
-        previousLive = live
-        // after this update, so everything on the page gets the new chapter
-        if (next) queueMicrotask(() => openChapter(next.book, next.chapter))
-    }
+    // SCROLL
 
     let listElem: HTMLElement | undefined
-    $: chapterKey = `${id} ${book} ${chapter} ${!!verses}`
-    $: if (listElem) scrollToOpened(chapterKey)
-    async function scrollToOpened(_key: string) {
+
+    // "Show selected" comes and goes above the list, and the verses should stay where they are under the mouse
+    // (before the others below, which move the list on purpose)
+    $: keepListStill(hasShowButton)
+    async function keepListStill(_isShown: boolean) {
+        const list = listElem
+        if (!list) return
+        // both from before the update
+        const scrolled = list.scrollTop
+        const top = list.getBoundingClientRect().top
+        await tick()
+        list.scrollTop = scrolled + list.getBoundingClientRect().top - top
+    }
+
+    // a new list of verses: something was opened or found
+    $: if (listElem) scrollToOpened(verses)
+    async function scrollToOpened(_verses: BibleVerse[] | null) {
         await tick()
         // not "listElem.scrollTop =": that counts as a change of listElem, and would run this again forever
         const list = listElem
         if (!list) return
-        const elem = list.querySelector<HTMLElement>(".isLive") || list.querySelector<HTMLElement>(".isSelected")
+        // each row is one element
+        const elem = list.children[getRowToOpen(rows)] as HTMLElement | undefined
         list.scrollTop = elem ? getScrollTop(list, elem) : 0
     }
 
     $: scrollToLive(liveKey)
     async function scrollToLive(_key: string) {
-        if (isClicked) return
+        // don't move the list away from the mouse after clicking in it
+        if (clicks) return
         await tick()
         const elem = listElem?.querySelector<HTMLElement>(".isLive")
         if (!listElem || !elem) return
@@ -113,22 +183,6 @@
         return elem.offsetTop - ((live?.screens.length || 0) > 1 ? 4 : list.clientHeight / 4)
     }
 
-    // HISTORY
-
-    type Entry = { tabId: string; id: string; version: string; book: number | string; chapter: number | string; verse: (number | string)[]; reference: string; text: string }
-
-    // a Bible can have been removed
-    $: entries = ($scriptureHistory as Entry[]).filter((a) => $scriptures[a.tabId] || $scriptures[a.id]).reverse()
-    $: hasVersions = new Set(entries.map((a) => a.version)).size > 1
-
-    const getReference = (entry: Entry) => ({ book: entry.book, chapters: [entry.chapter], verses: [entry.verse] })
-
-    function openEntry(entry: Entry) {
-        const tab = $scriptures[entry.tabId] ? entry.tabId : entry.id
-        if (tab !== $drawerTabsData.scripture?.activeSubTab) setDrawerTabData("scripture", tab)
-        openBiblePage({ reference: getReference(entry) })
-    }
-
     // the arrow keys would move items that are still selected in an editor, and not show the next verse
     onMount(() => {
         if ($activeEdit.items.length) activeEdit.update((a) => ({ ...a, items: [] }))
@@ -140,7 +194,7 @@
 
 {#if $openBibleId}
     <div class="panel">
-        {#if canShowSelected}
+        {#if hasShowButton}
             <div class="showSelected">
                 <MaterialButton variant="contained" style="width: 100%;padding: 8px 10px;gap: 14px;" disabled={$outLocked} on:click={showSelected}>
                     <span class="label">{showLabel}</span>
@@ -150,65 +204,64 @@
         {/if}
 
         <div class="header">
-            {#if $bibleSide === "verses"}
-                <span class="title" data-title={title}>{title}</span>
-                <span class="hint">
-                    {#if live && live.screens.length > 1 && rows.some((row) => !row.heading && row.isLive)}
-                        <T id="bible.screen" replace={[String(live.index + 1), String(live.screens.length)]} />
-                    {:else}
-                        <T id="bible.click_verse" />
-                    {/if}
-                </span>
+            {#if $isChatOpen}
+                <div class="chapterNav">
+                    <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
+                        <Icon id="previous" size={1.2} />
+                    </MaterialButton>
+                    <span class="title" data-title={title}>{title}</span>
+                    <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
+                        <Icon id="next" size={1.2} />
+                    </MaterialButton>
+                </div>
             {:else}
-                <span class="title"><T id="popup.history" /></span>
-                <MaterialButton style="padding: 4px 8px;margin-inline-start: auto;" icon="back" white on:click={() => bibleSide.set("verses")}>
-                    <T id="actions.back" />
-                </MaterialButton>
+                <span class="title" data-title={title}>{title}</span>
             {/if}
+            <span class="hint">
+                {#if live && live.screens.length > 1 && rows.some((row) => !row.heading && row.isLive)}
+                    <T id="bible.screen" replace={[String(live.index + 1), String(live.screens.length)]} />
+                {:else}
+                    <T id="bible.click_verse" />
+                {/if}
+            </span>
         </div>
 
-        {#if $bibleSide === "verses"}
-            <div class="liveList">
-                <DropArea id="verses_live" {...getDropWords($dragged.id, "scripture", $liveDropSubtitle)} file>
-                    <div class="list" bind:this={listElem}>
-                        {#each rows as row}
-                            {#if row.heading}
-                                <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
-                            {:else}
-                                <button
-                                    class="verse"
-                                    class:isLive={row.isLive}
-                                    class:isSelected={row.isSelected}
-                                    on:click={(e) => {
-                                        // Enter would show it again, also after Next
-                                        e.currentTarget.blur()
-                                        if (!row.heading) show(row.verse)
-                                    }}
-                                >
-                                    <span class="number">{row.verse.id}</span>
-                                    <span class="text" dir="auto">{@html row.verse.html}</span>
-                                </button>
-                            {/if}
-                        {/each}
-                    </div>
-                </DropArea>
-            </div>
-        {:else}
-            <div class="list">
-                {#each entries as entry}
-                    <!-- a double click shows it, so nothing is shown by mistake -->
-                    <button class="verse entry" on:click={() => openEntry(entry)} on:dblclick={() => showVerses(fromReference(getReference(entry)))}>
-                        <span class="reference">
-                            {entry.reference}
-                            {#if hasVersions && entry.version}<span class="version">{getShortName(entry.version)}</span>{/if}
-                        </span>
-                        <span class="text" dir="auto">{@html formatBibleText(entry.text || "", true)}</span>
-                    </button>
-                {:else}
-                    <p class="empty"><T id="empty.general" /></p>
-                {/each}
-            </div>
-        {/if}
+        <div class="liveList">
+            <DropArea id="verses_live" {...getDropWords($dragged.id, "scripture", $liveDropSubtitle)} file>
+                <div class="list context #scripture_verse" bind:this={listElem}>
+                    {#if error}
+                        <Center>
+                            <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
+                            <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
+                                <T id="bible.try_again" />
+                            </MaterialButton>
+                        </Center>
+                    {:else if !verses}
+                        <div class="loading"><Loader /></div>
+                    {:else if !verses.length}
+                        <Center faded><T id="empty.general" /></Center>
+                    {/if}
+
+                    {#each rows as row}
+                        {#if row.heading}
+                            <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
+                        {:else}
+                            {@const { verse, isLive, isSelected } = row}
+                            <button class="verse" class:isLive class:isSelected class:isMany={selectedCount > 1} draggable="true" on:mousedown={(e) => mousedown(e, verse, isSelected)} on:click={(e) => click(e, verse)} on:dragstart={() => dragstart(verse, isSelected)} on:dragend={blur} on:contextmenu={blur}>
+                                <span class="number">{verse.id}</span>
+                                <span class="text" dir="auto">{@html verse.html}</span>
+                            </button>
+                        {/if}
+                    {/each}
+
+                    {#if copyright && rows.length}
+                        <p class="copyright">{copyright}</p>
+                    {/if}
+                </div>
+            </DropArea>
+        </div>
+
+        <SelectionBar name={selectionName} count={selectedCount} />
     </div>
 {/if}
 
@@ -256,11 +309,25 @@
         overflow: hidden;
         text-overflow: ellipsis;
     }
+    .chapterNav {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        max-width: 100%;
+        margin-inline-start: -8px;
+    }
+    .chapterNav .title {
+        min-width: 0;
+        max-width: none;
+    }
+    /* on its own line when it does not fit beside the title, and on two in a narrow window */
     .hint {
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
         font-size: 0.85em;
         text-align: end;
-        white-space: nowrap;
+        white-space: normal;
         opacity: 0.8;
     }
 
@@ -305,6 +372,7 @@
         border: none;
         border-radius: 4px;
         cursor: pointer;
+        user-select: none;
     }
     .verse:hover {
         background-color: var(--primary-darkest);
@@ -319,6 +387,11 @@
         font-weight: bold;
         background-color: var(--live);
         outline: none;
+    }
+    /* shows that it belongs to the others that are selected */
+    .verse.isLive.isSelected.isMany {
+        outline: 2px solid white;
+        outline-offset: -4px;
     }
 
     .number {
@@ -371,33 +444,32 @@
         opacity: 0.4;
     }
 
-    .entry {
-        flex-direction: column;
-        gap: 2px;
-    }
-    .reference {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        font-weight: bold;
-    }
-    .version {
-        font-size: 0.85em;
-        opacity: 0.7;
-    }
-    .entry .text {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        overflow: hidden;
-        opacity: 0.8;
+    .copyright {
+        padding: 24px 30px 0;
+        font-size: 0.8em;
+        font-style: italic;
+        text-align: center;
+        white-space: normal;
+        opacity: 0.5;
     }
 
-    .empty {
-        padding: 20px 14px;
+    .error {
+        padding: 0 20px;
         white-space: normal;
-        text-align: center;
-        opacity: 0.6;
+    }
+
+    .loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+
+        /* a Bible on this computer opens right away */
+        animation: appear 0.2s 0.3s both;
+    }
+    @keyframes appear {
+        from {
+            opacity: 0;
+        }
     }
 </style>

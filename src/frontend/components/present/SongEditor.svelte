@@ -24,6 +24,7 @@
     import { editTemplate, openTemplateWindow, setSongTemplate } from "./chooseTemplate"
     import type { CommonChange } from "./commonTools"
     import CommonTools from "./CommonTools.svelte"
+    import { setToolsHidden, toolsHidden } from "./foldedTools"
     import ItemHeader from "./ItemHeader.svelte"
     import LyricsPage from "./LyricsPage.svelte"
     import { beforeSongBackground } from "./backgroundTarget"
@@ -257,7 +258,7 @@
 <ItemHeader {showId} isSong disabled={isLocked} {save} />
 
 <div class="tabs">
-    <ToolTabs {tabs} active={tab} on:press={(e) => openTab(e.detail)} />
+    <ToolTabs {tabs} active={tab} folded={$toolsHidden} on:press={(e) => openTab(e.detail)} on:fold={(e) => setToolsHidden(e.detail)} />
 </div>
 
 {#if tab === "common"}
@@ -269,13 +270,15 @@
             </div>
         {/if}
 
-        <div class="commonArea">
-            <CommonTools style={songBox?.style} opened={openedStyle} kind="song" disabled={isLocked || !songBox} on:change={(e) => changeBox(e.detail)} />
+        {#if !$toolsHidden}
+            <div class="commonArea">
+                <CommonTools style={songBox?.style} opened={openedStyle} kind="song" disabled={isLocked || !songBox} on:change={(e) => changeBox(e.detail)} />
 
-            {#if overriddenBy}
-                <p class="note"><T id={overriddenBy} /></p>
-            {/if}
-        </div>
+                {#if overriddenBy}
+                    <p class="note"><T id={overriddenBy} /></p>
+                {/if}
+            </div>
+        {/if}
 
         <div class="hint line">
             <span><T id="present.for_song" /></span>
@@ -295,7 +298,7 @@
             </div>
         {/if}
 
-        <BackgroundTools {showId} layout="song" disabled={isLocked} let:index>
+        <BackgroundTools {showId} layout="song" disabled={isLocked} folded={$toolsHidden} let:index>
             <div class="hint line">
                 <span><T id="present.for_song" /></span>
             </div>
@@ -308,20 +311,22 @@
         </BackgroundTools>
     </div>
 {:else}
-    <!-- "editTools" keeps the text selected -->
-    <div class="tools editTools">
-        <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} autoSize={styleItem?.textFit || "none"} on:autoSize={(e) => changeSong(() => changeSongWithTool(showId, autoSizeChange(e.detail), ""))} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)}>
-            <TemplateButton label="info.template" {templateId} disabled={isLocked} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
-        </TextControls>
+    {#if !$toolsHidden}
+        <!-- "editTools" keeps the text selected -->
+        <div class="tools editTools">
+            <TextControls styles={textStyles} {background} showFonts={currentShow?.settings?.customFonts || []} disabled={isLocked || (!styleItem && !isEmpty)} isNew={isEmpty} {linesPerSlide} {canSplit} autoSize={styleItem?.textFit || "none"} on:autoSize={(e) => changeSong(() => changeSongWithTool(showId, autoSizeChange(e.detail), ""))} on:change={(e) => changeStyle(e.detail)} on:lines={(e) => setLines(e.detail)}>
+                <TemplateButton label="info.template" {templateId} disabled={isLocked} canEdit={!!$templates && canChangeTemplate(templateId)} on:choose={chooseTemplate} on:edit={() => editTemplate(templateId)} />
+            </TextControls>
 
-        {#if styleItem && !isEmpty}
-            <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
-        {/if}
+            {#if styleItem && !isEmpty}
+                <SongTools item={styleItem} disabled={isLocked} on:change={(e) => changeSong(() => changeSongWithTool(showId, e.detail.change, e.detail.defaultStyle))} />
+            {/if}
 
-        {#if overriddenBy && !isEmpty}
-            <p class="note"><T id={overriddenBy} /></p>
-        {/if}
-    </div>
+            {#if overriddenBy && !isEmpty}
+                <p class="note"><T id={overriddenBy} /></p>
+            {/if}
+        </div>
+    {/if}
 
     <div class="content">
         <div class="hint">

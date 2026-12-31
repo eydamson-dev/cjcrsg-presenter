@@ -2,7 +2,7 @@ import { writable } from "svelte/store"
 import type { BibleVerse } from "./openBible"
 import { isSameVerse, type LiveVerses, sortVerses, type VerseRef } from "./verseList"
 
-/** What the right side of the Bible page shows below the pictures. */
+/** "history" lays the verses that have been shown over the books of the Bible page. */
 export const bibleSide = writable<"verses" | "history">("verses")
 
 export function toggleHistory() {
@@ -41,6 +41,12 @@ export function getLiveRows({ book, chapter, verses }: OpenChapter, live: LiveVe
     return [...others(all.slice(0, start)), ...shown.map(toRow), ...group("next", next), ...group("then", then), ...others(all.slice(start))]
 }
 
+/** The row to have in view when something was opened: the first selected verse, or else the one on the screen. -1 for neither. */
+export function getRowToOpen(rows: LiveRow[]) {
+    const selected = rows.findIndex((row) => !row.heading && row.isSelected)
+    return selected < 0 ? rows.findIndex((row) => !row.heading && row.isLive) : selected
+}
+
 /** If exactly these verses of this Bible are on the screen, or on its other screens. */
 export function isSelectionLive(selected: VerseRef[], live: LiveVerses | null, bible: string) {
     if (!live || live.bible !== bible) return false
@@ -67,4 +73,16 @@ export function getChapterToFollow(previous: LiveVerses | null, live: LiveVerses
     if (isNewChoice && isSelectionLive(selected, live, live.bible)) return null
 
     return { book: now[0].book, chapter: now[0].chapter }
+}
+
+/**
+ * The verse to select, when the one selected verse was on the screen and another one has taken its place, like with Next.
+ * Null if the selection should stay.
+ */
+export function getSelectionToFollow(previous: LiveVerses | null, live: LiveVerses | null, selected: VerseRef[]) {
+    if (!previous || !live || selected.length !== 1 || !isSelectionLive(selected, previous, previous.bible)) return null
+    if (live.bible !== previous.bible || live.screens.length !== 1 || live.screens[0].length !== 1) return null
+
+    const verse = live.screens[0][0]
+    return isSameVerse(verse, selected[0]) ? null : verse
 }

@@ -95,32 +95,40 @@ Add a line here when a change people can see is merged.
   controls are in view, with labels. ([#19])
 - Pictures, videos and timers have their own tools, such as the start and end of a video. ([#19])
 - Select several items to line them up. ([#19])
+- "Hide tools" folds the tools at the top away, for more room. It is one choice for songs, presentations, pictures, videos
+  and the Bible page, and it is remembered. The tabs stay, and a click on one opens the tools again. ([#29])
 
 ## Templates
 
 - One template button everywhere, with a small picture of the template and a pencil to edit it. ([#19])
 - One window to choose a template, with folders and a search. ([#19])
-- Drag a template onto a song, one slide or the verses. ([#19])
+- Drag a template onto a song, one slide or the Bible page. ([#19])
 
 ## Backgrounds
 
 - Drag a picture, video or color from the Media tab onto a song, and the whole song has it. Right-click does the same. ([#19])
 - YouTube, websites, online pictures, cameras and screens work too, with a right-click. ([#19])
 - In a presentation, pick slides with Ctrl or Shift and click, or choose all slides. ([#19])
-- Drop a picture on the verses of the Bible page, and it shows behind the scripture at once. ([#19])
+- Drop a picture on the books or the verses of the Bible page, and it shows behind the scripture at once. ([#19])
 - One choice gives all scripture the same background: new ones and those in the open service. ([#19])
 - A click in the Media tab only selects. The play button shows it on the screen. ([#19])
 
 ## Bible
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
+- There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing. ([#29])
+- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. ([#29])
+- Drag the line between the books and the chapters to make one side wider. The width is remembered, and a double click on
+  the line brings back the normal one. ([#29])
+- The history opens over the books, so the verses stay in view. A click opens a chapter, a double click shows it. ([#29])
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- Press Enter or click a verse that was found, and it is on the screen at once. A book or chapter only opens. ([#29])
 - The names of the books work in English too, whatever language the open Bible has. ([#28])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
 - Big chapter buttons on the Bible page, side by side or in one list, changed with one click. ([#26])
 - Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
-- Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
+- Pick verses with Ctrl or Shift and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
 - Next and Back go on to the verse after or before, also into the next chapter. ([#20])
 
 ![The Bible page](features/bible.png)
@@ -128,6 +136,7 @@ Add a line here when a change people can see is merged.
 - Ask an AI in your own words, like "the short man who climbed a tree". The verses come from your own Bible. ([#21])
 - Paste sermon notes and get all their verses at once, or ask for verses that fit the songs of the service. ([#21])
 - Connect your own AI: Claude, ChatGPT, Gemini, OpenCode, Ollama or another one. The key stays on this computer. ([#21])
+- The chat fills the middle, and the verses stay beside it. ([#29])
 - Change the AI model in the chat. With OpenCode, choose a fast answer or one that thinks longer. ([#19])
 
 ![The AI chat beside the Bible](features/bible-ai.png)
@@ -178,3 +187,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21
 [#26]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/26
 [#28]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/28
+[#29]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/29
