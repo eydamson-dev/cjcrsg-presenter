@@ -300,7 +300,7 @@
         display: flex;
         flex-shrink: 0;
         flex-direction: column;
-        width: clamp(126px, 33%, 400px);
+        width: clamp(130px, 33%, 400px);
     }
     /* the switch starts at the same place in both looks, so it does not move when pressed */
     .switchHead {

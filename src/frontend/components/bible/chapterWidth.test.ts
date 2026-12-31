@@ -8,7 +8,7 @@ describe("limitChapterWidth", () => {
     })
 
     it("has a minimum for each look", () => {
-        expect(limitChapterWidth(20, 900, false)).toBe(126)
+        expect(limitChapterWidth(20, 900, false)).toBe(130)
         expect(limitChapterWidth(-50, 900, true)).toBe(70)
     })
 
@@ -18,7 +18,7 @@ describe("limitChapterWidth", () => {
     })
 
     it("gives the chapters their minimum when there is no room for both", () => {
-        expect(limitChapterWidth(300, 250, false)).toBe(126)
+        expect(limitChapterWidth(300, 250, false)).toBe(130)
         expect(limitChapterWidth(300, 200, true)).toBe(70)
     })
 })
