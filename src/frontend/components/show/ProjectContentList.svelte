@@ -467,6 +467,14 @@
         border-bottom-left-radius: 0;
     }
 
+    /* on the wrapper, so it is outside the drop line of a dragged item */
+    .listSection > :global(.selectElem + .selectElem) {
+        border-top: 1px solid rgb(255 255 255 / 0.07);
+    }
+    .listSection :global(button.section) {
+        min-height: 38px;
+    }
+
     .list#projectArea :global(.droparea) {
         /* "new section" button */
         padding-bottom: 57px;

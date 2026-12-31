@@ -281,11 +281,11 @@
             <span class="cell" style={isProject ? `width: 100%;max-width: ${show.layoutInfo?.name || show.scheduleLength ? 92 : 100}%;` : `width: 75%;min-width: 120px;max-width: calc(100% ${showNumber ? "- var(--number-width)" : ""} - var(--modified-width, 0px));`}>
                 <div class="icon" class:isMedia style="position: relative;">
                     {#if type === "show_placeholder"}
-                        <Icon id="swap" white right />
+                        <Icon id="swap" size={isProject ? 1.17 : 1} white right={!isProject} />
                     {:else if thumbnailPath}
                         <img class="thumbnail" src={encodeFilePath(thumbnailPath)} alt="thumbnail" style={mediaStyleString} />
                     {:else if icon || show.locked}
-                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} white right={!isMedia} boxed={icon || !show.locked} />
+                        <Icon id={show.played ? "check" : iconID ? iconID : show.locked ? "locked" : "noIcon"} custom={!show.played && custom} box={iconID === "ppt" ? 50 : 24} color={show.played ? "#97ff95" : customIconsColors[iconID || ""] || ""} size={isProject ? 1.17 : 1} white right={!isMedia && !isProject} boxed={icon || !show.locked} />
                     {/if}
 
                     {#if duration}
@@ -378,6 +378,15 @@
         border-left: 0 !important;
     }
 
+    /* rows of the service list: bigger than in the library, which uses the same button */
+    .main.isProject :global(button) {
+        min-height: 38px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        justify-content: center;
+        font-size: 1rem;
+    }
+
     .row {
         display: flex;
         justify-content: space-between;
@@ -445,6 +454,25 @@
         margin-right: 10px;
     }
 
+    /* one place for icons and pictures, so all names start at the same spot */
+    .main.isProject .icon {
+        flex-shrink: 0;
+        width: 34px;
+        min-width: 34px;
+        margin-inline-end: 8px;
+    }
+    .main.isProject .icon.isMedia {
+        height: 34px;
+        min-height: 34px;
+    }
+    .main.isProject :global(button p) {
+        margin-inline-start: 0;
+    }
+    /* keeps the arrow of the open item off the end of a long name */
+    .main.isProject :global(button.isActive .cell) {
+        padding-inline-end: 12px;
+    }
+
     .thumbnail {
         width: 100%;
         height: 100%;
@@ -470,6 +498,10 @@
 
         background-color: rgb(0 0 0 / 0.5);
         color: white;
+    }
+    /* has to fit on the picture, so it does not grow with the row */
+    .main.isProject .duration {
+        font-size: 0.75rem;
     }
 
     .arrow {
