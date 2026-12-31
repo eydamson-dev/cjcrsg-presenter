@@ -5,6 +5,7 @@ import protobufjs from "protobufjs"
 import MDBReader from "mdb-reader"
 // @ts-ignore
 import WordExtractor from "word-extractor"
+import type { ServiceImport } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
 import { pptToShow } from "../output/ppt/pptToShow"
@@ -92,7 +93,7 @@ const specialImports = {
     }
 }
 
-export async function importShow(id: string, files: string[] | null, service?: { index?: number }) {
+export async function importShow(id: string, files: string[] | null, service?: ServiceImport) {
     if (!files?.length) return
 
     let importId = id
@@ -144,7 +145,8 @@ export async function importShow(id: string, files: string[] | null, service?: {
         data = read
     }
 
-    if (!data.length) return
+    // a service import is answered also when nothing could be read, as other files can be waiting for it
+    if (!data.length && !service) return
 
     // auto detect version
     if (id === "BIBLE") {

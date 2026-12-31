@@ -1,8 +1,9 @@
 import { get } from "svelte/store"
-import { Main } from "../../../types/IPC/Main"
+import { uid } from "uid"
+import { Main, type ServiceImport } from "../../../types/IPC/Main"
 import { addToProject } from "../../converters/project"
 import { sendMain } from "../../IPC/main"
-import { activePopup, activeProject, editingProjectTemplate, popupData, projects, projectTemplates } from "../../stores"
+import { activePopup, activeProject, editingProjectTemplate, popupData } from "../../stores"
 import { audioExtensions, imageExtensions, videoExtensions } from "../../values/extensions"
 import { powerPointExtensions, splitPowerPointFiles } from "../main/popups/powerPointFiles"
 
@@ -32,6 +33,17 @@ export function sortServiceFiles(paths: string[]) {
     }
 }
 
+/** The service, or service template, that is open now. */
+export function openService(): ServiceImport {
+    const template = get(editingProjectTemplate)
+    return template ? { id: template, template: true } : { id: get(activeProject) || undefined }
+}
+
+export function isOpenService(service: ServiceImport) {
+    const open = openService()
+    return open.id === service.id && !!open.template === !!service.template
+}
+
 export function importToService(paths: string[], index?: number) {
     const sorted = sortServiceFiles(paths)
     if (sorted.items.length) addToProject(null, sorted.items, index)
@@ -42,21 +54,26 @@ export function importToService(paths: string[], index?: number) {
 export function importDocuments(sorted: ReturnType<typeof sortServiceFiles>, index?: number) {
     const { powerPoints, presentations, songs } = sorted
     const files = [...presentations, ...songs]
+    // remembered now, as another one can be open when they are ready
+    const service = { ...openService(), index }
 
     if (!powerPoints.length) {
-        importInOrder(files, index)
+        importInOrder(files, service)
         return
     }
 
     // there is one pop-up at a time, so the other files wait until the question is closed
-    popupData.set({ paths: powerPoints, index, songs: files })
+    popupData.set({ paths: powerPoints, service, songs: files })
     activePopup.set("import_powerpoint")
 }
 
 const getImportId = (path: string) => (presentationFileExtensions.includes(getEnding(path)) ? "powerpoint" : textExtensions.includes(getEnding(path)) ? "txt" : "chordpro")
 
-/** One import for each run of the same kind, the next one when the last is in the service, so the files keep their order. */
-export async function importInOrder(paths: string[], index?: number, after?: Promise<void>) {
+/**
+ * One import for each run of the same kind, the next one when the last is in the service, so the files keep their order.
+ * "after" is what has to arrive first, and resolves with how many that became.
+ */
+export async function importInOrder(paths: string[], service: ServiceImport, after?: Promise<number>) {
     const runs: { id: string; paths: string[] }[] = []
     paths.forEach((path) => {
         const id = getImportId(path)
@@ -64,38 +81,29 @@ export async function importInOrder(paths: string[], index?: number, after?: Pro
         else runs.push({ id, paths: [path] })
     })
 
-    if (after) await after
+    let place = service.index
+    const before = after ? await after : 0
+    if (place !== undefined) place += before
 
-    let place = index
     for (let i = 0; i < runs.length; i++) {
-        const added = i < runs.length - 1 ? whenShowsAdded(runs[i].paths.length) : null
-        sendMain(Main.IMPORT_FILES, { ...runs[i], service: { index: place } })
-        if (added) await added
-        if (place !== undefined) place += runs[i].paths.length
+        const run = i < runs.length - 1 ? uid() : undefined
+        const ended = run ? whenImportEnded(run) : null
+        sendMain(Main.IMPORT_FILES, { ...runs[i], service: { ...service, index: place, run } })
+        if (!ended) continue
+
+        const added = await ended
+        if (place !== undefined) place += added
     }
 }
 
-/** Resolves when this many more songs or presentations are in the open service. */
-export function whenShowsAdded(count: number) {
-    const isTemplate = !!get(editingProjectTemplate)
-    const store = isTemplate ? projectTemplates : projects
-    const id = get(isTemplate ? editingProjectTemplate : activeProject) || ""
+const waiting = new Map<string, (added: number) => void>()
 
-    const countShows = () => (get(store)[id]?.shows || []).filter((a) => !a.type || a.type === "show").length
-    const target = countShows() + count
+/** Resolves when the import with this "run" has ended, with how many songs or presentations came of it. */
+export function whenImportEnded(run: string) {
+    return new Promise<number>((resolve) => waiting.set(run, resolve))
+}
 
-    return new Promise<void>((resolve) => {
-        let unsubscribe: (() => void) | null = null
-        const done = () => {
-            clearTimeout(timeout)
-            unsubscribe?.()
-            resolve()
-        }
-        // a file that can't be read never arrives
-        const timeout = setTimeout(done, 30000)
-        if (!get(store)[id]) return done()
-        unsubscribe = store.subscribe(() => {
-            if (countShows() >= target) done()
-        })
-    })
+export function importEnded(run: string, added: number) {
+    waiting.get(run)?.(added)
+    waiting.delete(run)
 }
