@@ -10,12 +10,14 @@ It is our own version of [FreeShow](https://github.com/ChurchApps/FreeShow) by C
 ## What it does
 
 - **One screen for a service.** Edit in the middle, show on the right, and always see what is on the screen.
+  Hide the tools when you want more room.
 - **Easy to fill.** Pick songs from a window, or drag in pictures, videos, PowerPoints and other files.
 - **Songs.** Type or paste the words on one page, or search the lyrics online. Click the words to show them.
 - **Presentations.** Add text, pictures and timers with one press.
 - **PowerPoint.** Play it with its effects and your notes beside it, or turn it into a presentation you can edit. Playing needs
   Microsoft PowerPoint on Windows.
-- **Bible.** Search by place or by words, pick verses and show them. Connect your own AI to ask in your own words.
+- **Bible.** Search by place or by words, and the verse you pick is on the screen at once. Or show several verses together.
+  Connect your own AI to ask in your own words.
 - **Backgrounds.** Drag a picture, video or color onto a song or the verses.
 - **One search** for songs, presentations, media, audio and overlays.
 - **Kept from FreeShow:** more than one output, stage display, phone remote, OBS, NDI, streaming, MIDI and imports from other

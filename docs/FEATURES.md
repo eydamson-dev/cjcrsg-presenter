@@ -95,7 +95,8 @@ Add a line here when a change people can see is merged.
   controls are in view, with labels. ([#19])
 - Pictures, videos and timers have their own tools, such as the start and end of a video. ([#19])
 - Select several items to line them up. ([#19])
-- Hide the tools at the top with one click, on all pages. Their tabs stay. ([#29])
+- "Hide tools" folds the tools at the top away, for more room. It is one choice for songs, presentations, pictures, videos
+  and the Bible page, and it is remembered. The tabs stay, and a click on one opens the tools again. ([#29])
 
 ## Templates
 
@@ -116,7 +117,10 @@ Add a line here when a change people can see is merged.
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
 - There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing. ([#29])
-- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. Drag the line between the books and the chapters to make one side wider. A double click on it brings back the normal width. ([#29])
+- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. ([#29])
+- Drag the line between the books and the chapters to make one side wider. The width is remembered, and a double click on
+  the line brings back the normal one. ([#29])
+- The history opens over the books, so the verses stay in view. A click opens a chapter, a double click shows it. ([#29])
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
 - Press Enter or click a verse that was found, and it is on the screen at once. A book or chapter only opens. ([#29])
 - The names of the books work in English too, whatever language the open Bible has. ([#28])
@@ -132,6 +136,7 @@ Add a line here when a change people can see is merged.
 - Ask an AI in your own words, like "the short man who climbed a tree". The verses come from your own Bible. ([#21])
 - Paste sermon notes and get all their verses at once, or ask for verses that fit the songs of the service. ([#21])
 - Connect your own AI: Claude, ChatGPT, Gemini, OpenCode, Ollama or another one. The key stays on this computer. ([#21])
+- The chat fills the middle, and the verses stay beside it. ([#29])
 - Change the AI model in the chat. With OpenCode, choose a fast answer or one that thinks longer. ([#19])
 
 ![The AI chat beside the Bible](features/bible-ai.png)
