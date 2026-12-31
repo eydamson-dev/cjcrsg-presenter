@@ -67,6 +67,12 @@
     $: showExample = tab !== "verses" && !$toolsHidden
     $: showHistory = $bibleSide === "history"
 
+    function uncover() {
+        bibleSide.set("verses")
+        // folded tools show no example, so their tab stays
+        if (showExample) tab = "verses"
+    }
+
     // SCROLL
 
     let booksElem: HTMLElement | undefined
@@ -96,7 +102,7 @@
 
             <!-- the results of the search lie over all of this -->
             <div class="searched">
-                <BibleSearch />
+                <BibleSearch isCovered={showExample || showHistory} on:uncover={uncover} />
 
                 <div class="middle">
                     <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte"
+    import { createEventDispatcher, onDestroy, tick } from "svelte"
     import { activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, guideActive, scriptures, scriptureSettings, selected, special } from "../../stores"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
@@ -18,6 +18,11 @@
     import { openBibleId, openChapter, openedBible, bibleSearch as searchText, searchWanted } from "./openBible"
     import { showVerses } from "./showVerses"
     import { toReference } from "./verseList"
+
+    /** the history or an example verse lies over the middle, where the chat is */
+    export let isCovered = false
+
+    const dispatch = createEventDispatcher<{ uncover: void }>()
 
     const LOAD_TIMEOUT = 20000
     // a Bible from the internet is asked when the typing stops
@@ -168,7 +173,7 @@
 
         close()
         field?.blur()
-        openChat()
+        showChat()
         // no AI yet, or the chat still waits
         if (!sendQuestion(words)) chatDraft.set(words)
     }
@@ -262,8 +267,14 @@
     function toggleChat() {
         isOpen = false
         isBookMode = false
-        if ($isChatOpen) isChatOpen.set(false)
-        else openChat()
+        // a chat that is covered is brought into view, and not closed
+        if ($isChatOpen && !isCovered) isChatOpen.set(false)
+        else showChat()
+    }
+
+    function showChat() {
+        dispatch("uncover")
+        openChat()
     }
 
     // opened from another part of the app
