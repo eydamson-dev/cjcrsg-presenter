@@ -1,30 +1,35 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte"
-    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptureHistory, scriptures, scriptureSettings, selected as dragged } from "../../stores"
+    import { activeEdit, activePopup, activeScripture, contextActive, customScriptureBooks, dictionary, drawerTabsData, guideActive, outLocked, outputs, scriptures, scriptureSettings, selected as dragged } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getNormalizedKey } from "../../utils/shortcuts"
     import { isTypingTarget } from "../../utils/shortcutsHelper"
-    import { formatBibleText } from "../drawer/bible/scripture"
-    import { setDrawerTabData } from "../helpers/historyHelpers"
+    import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { getDropWords } from "../helpers/templateDrop"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import Loader from "../main/Loader.svelte"
     import { liveDropSubtitle } from "../present/liveBackground"
+    import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
-    import { getShortName } from "./bibles"
+    import { isChatOpen } from "./chat/bibleChats"
     import { bibleSide, getChapterToFollow, getLiveRows, getRowToOpen, getSelectionToFollow, isSelectionLive, toggleHistory } from "./liveVerses"
-    import { type BibleVerse, getSelectionName, openBibleId, openBiblePage, openChapter, openedBible, selectVerses } from "./openBible"
+    import { type BibleVerse, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, reopenChapter, selectVerses } from "./openBible"
     import SelectionBar from "./SelectionBar.svelte"
     import { getLiveVerses, showVerses } from "./showVerses"
     import { fromReference, type LiveVerses, toReference, type VerseRef } from "./verseList"
 
-    $: ({ id, books, book, chapter, verses, copyright } = $openedBible)
+    $: ({ id, books, book, chapter, verses, copyright, error } = $openedBible)
     const getBookName = (number: number | string | null | undefined, list: typeof books, custom: typeof $customScriptureBooks) => {
         const index = list.findIndex((a) => String(a.number) === String(number))
         return index < 0 ? "" : custom[id]?.[index] || list[index].name
     }
     $: bookName = getBookName(book, books, $customScriptureBooks)
     $: title = bookName ? `${bookName} ${chapter || ""}`.trim() : ""
+
+    // beside the chat the chapters are out of view, so the one before and after is reached from here
+    $: previousChapter = getCloseChapter($openedBible, -1)
+    $: nextChapter = getCloseChapter($openedBible, 1)
 
     $: live = getLiveVerses($outputs)
     $: reference = $activeScripture.reference
@@ -178,22 +183,6 @@
         return elem.offsetTop - ((live?.screens.length || 0) > 1 ? 4 : list.clientHeight / 4)
     }
 
-    // HISTORY
-
-    type Entry = { tabId: string; id: string; version: string; book: number | string; chapter: number | string; verse: (number | string)[]; reference: string; text: string }
-
-    // a Bible can have been removed
-    $: entries = ($scriptureHistory as Entry[]).filter((a) => $scriptures[a.tabId] || $scriptures[a.id]).reverse()
-    $: hasVersions = new Set(entries.map((a) => a.version)).size > 1
-
-    const getReference = (entry: Entry) => ({ book: entry.book, chapters: [entry.chapter], verses: [entry.verse] })
-
-    function openEntry(entry: Entry) {
-        const tab = $scriptures[entry.tabId] ? entry.tabId : entry.id
-        if (tab !== $drawerTabsData.scripture?.activeSubTab) setDrawerTabData("scripture", tab)
-        openBiblePage({ reference: getReference(entry) })
-    }
-
     // the arrow keys would move items that are still selected in an editor, and not show the next verse
     onMount(() => {
         if ($activeEdit.items.length) activeEdit.update((a) => ({ ...a, items: [] }))
@@ -215,61 +204,62 @@
         {/if}
 
         <div class="header">
-            {#if $bibleSide === "verses"}
-                <span class="title" data-title={title}>{title}</span>
-                <span class="hint">
-                    {#if live && live.screens.length > 1 && rows.some((row) => !row.heading && row.isLive)}
-                        <T id="bible.screen" replace={[String(live.index + 1), String(live.screens.length)]} />
-                    {:else}
-                        <T id="bible.click_verse" />
-                    {/if}
-                </span>
+            {#if $isChatOpen}
+                <div class="chapterNav">
+                    <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
+                        <Icon id="previous" size={1.2} />
+                    </MaterialButton>
+                    <span class="title" data-title={title}>{title}</span>
+                    <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
+                        <Icon id="next" size={1.2} />
+                    </MaterialButton>
+                </div>
             {:else}
-                <span class="title"><T id="popup.history" /></span>
-                <MaterialButton style="padding: 4px 8px;margin-inline-start: auto;" icon="back" white on:click={() => bibleSide.set("verses")}>
-                    <T id="actions.back" />
-                </MaterialButton>
+                <span class="title" data-title={title}>{title}</span>
             {/if}
+            <span class="hint">
+                {#if live && live.screens.length > 1 && rows.some((row) => !row.heading && row.isLive)}
+                    <T id="bible.screen" replace={[String(live.index + 1), String(live.screens.length)]} />
+                {:else}
+                    <T id="bible.click_verse" />
+                {/if}
+            </span>
         </div>
 
-        {#if $bibleSide === "verses"}
-            <div class="liveList">
-                <DropArea id="verses_live" {...getDropWords($dragged.id, "scripture", $liveDropSubtitle)} file>
-                    <div class="list context #scripture_verse" bind:this={listElem}>
-                        {#each rows as row}
-                            {#if row.heading}
-                                <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
-                            {:else}
-                                {@const { verse, isLive, isSelected } = row}
-                                <button class="verse" class:isLive class:isSelected class:isMany={selectedCount > 1} draggable="true" on:mousedown={(e) => mousedown(e, verse, isSelected)} on:click={(e) => click(e, verse)} on:dragstart={() => dragstart(verse, isSelected)} on:dragend={blur} on:contextmenu={blur}>
-                                    <span class="number">{verse.id}</span>
-                                    <span class="text" dir="auto">{@html verse.html}</span>
-                                </button>
-                            {/if}
-                        {/each}
+        <div class="liveList">
+            <DropArea id="verses_live" {...getDropWords($dragged.id, "scripture", $liveDropSubtitle)} file>
+                <div class="list context #scripture_verse" bind:this={listElem}>
+                    {#if error}
+                        <Center>
+                            <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
+                            <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
+                                <T id="bible.try_again" />
+                            </MaterialButton>
+                        </Center>
+                    {:else if !verses}
+                        <div class="loading"><Loader /></div>
+                    {:else if !verses.length}
+                        <Center faded><T id="empty.general" /></Center>
+                    {/if}
 
-                        {#if copyright && rows.length}
-                            <p class="copyright">{copyright}</p>
+                    {#each rows as row}
+                        {#if row.heading}
+                            <p class="heading"><T id={row.heading === "next" ? "media.next" : "bible.then"} /></p>
+                        {:else}
+                            {@const { verse, isLive, isSelected } = row}
+                            <button class="verse" class:isLive class:isSelected class:isMany={selectedCount > 1} draggable="true" on:mousedown={(e) => mousedown(e, verse, isSelected)} on:click={(e) => click(e, verse)} on:dragstart={() => dragstart(verse, isSelected)} on:dragend={blur} on:contextmenu={blur}>
+                                <span class="number">{verse.id}</span>
+                                <span class="text" dir="auto">{@html verse.html}</span>
+                            </button>
                         {/if}
-                    </div>
-                </DropArea>
-            </div>
-        {:else}
-            <div class="list">
-                {#each entries as entry}
-                    <!-- a double click shows it, so nothing is shown by mistake -->
-                    <button class="verse entry" on:click={() => openEntry(entry)} on:dblclick={() => showVerses(fromReference(getReference(entry)))}>
-                        <span class="reference">
-                            {entry.reference}
-                            {#if hasVersions && entry.version}<span class="version">{getShortName(entry.version)}</span>{/if}
-                        </span>
-                        <span class="text" dir="auto">{@html formatBibleText(entry.text || "", true)}</span>
-                    </button>
-                {:else}
-                    <p class="empty"><T id="empty.general" /></p>
-                {/each}
-            </div>
-        {/if}
+                    {/each}
+
+                    {#if copyright && rows.length}
+                        <p class="copyright">{copyright}</p>
+                    {/if}
+                </div>
+            </DropArea>
+        </div>
 
         <SelectionBar name={selectionName} count={selectedCount} />
     </div>
@@ -318,6 +308,18 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+    .chapterNav {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        max-width: 100%;
+        margin-inline-start: -8px;
+    }
+    .chapterNav .title {
+        min-width: 0;
+        max-width: none;
     }
     .hint {
         flex: 1;
@@ -440,29 +442,6 @@
         opacity: 0.4;
     }
 
-    .entry {
-        flex-direction: column;
-        gap: 2px;
-    }
-    .reference {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        font-weight: bold;
-    }
-    .version {
-        font-size: 0.85em;
-        opacity: 0.7;
-    }
-    .entry .text {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        overflow: hidden;
-        opacity: 0.8;
-    }
-
     .copyright {
         padding: 24px 30px 0;
         font-size: 0.8em;
@@ -472,10 +451,23 @@
         opacity: 0.5;
     }
 
-    .empty {
-        padding: 20px 14px;
+    .error {
+        padding: 0 20px;
         white-space: normal;
-        text-align: center;
-        opacity: 0.6;
+    }
+
+    .loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+
+        /* a Bible on this computer opens right away */
+        animation: appear 0.2s 0.3s both;
+    }
+    @keyframes appear {
+        from {
+            opacity: 0;
+        }
     }
 </style>

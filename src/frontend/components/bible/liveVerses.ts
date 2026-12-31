@@ -2,7 +2,7 @@ import { writable } from "svelte/store"
 import type { BibleVerse } from "./openBible"
 import { isSameVerse, type LiveVerses, sortVerses, type VerseRef } from "./verseList"
 
-/** What the right side of the Bible page shows below the pictures. */
+/** "history" lays the verses that have been shown over the books of the Bible page. */
 export const bibleSide = writable<"verses" | "history">("verses")
 
 export function toggleHistory() {

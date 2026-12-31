@@ -5,23 +5,22 @@
     import { getAccess } from "../../utils/profile"
     import EmptyDrawer from "../drawer/EmptyDrawer.svelte"
     import { getVerseIdParts } from "../drawer/bible/scripture"
-    import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { getDropWords } from "../helpers/templateDrop"
     import IconSwitch from "../inputs/IconSwitch.svelte"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
-    import Loader from "../main/Loader.svelte"
-    import Center from "../system/Center.svelte"
+    import { toolsHidden } from "../present/foldedTools"
     import DropArea from "../system/DropArea.svelte"
     import BibleBackground from "./BibleBackground.svelte"
+    import BibleHistory from "./BibleHistory.svelte"
     import BibleRow from "./BibleRow.svelte"
     import BibleSearch from "./BibleSearch.svelte"
     import BibleTools from "./BibleTools.svelte"
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
     import { isChapterList, switchChapterView } from "./chapterView"
-    import { clearSelection, getCloseChapter, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
-    import VerseList from "./VerseList.svelte"
+    import { clearSelection, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
+    import { bibleSide } from "./liveVerses"
+    import { getTestaments } from "./testaments"
 
     selected.set({ id: "scripture", data: [] })
 
@@ -35,9 +34,9 @@
         isOpened = true
     }
 
-    $: ({ id, books, book, chapters, chapter, verses, copyright, error } = $openedBible)
+    $: ({ id, books, book, chapters, chapter, verses } = $openedBible)
     $: bookNames = books.map((a, i) => $customScriptureBooks[id]?.[i] || a.name)
-    $: newTestament = books.findIndex((a) => a.category === "gospels")
+    $: testaments = getTestaments(books)
     $: canRename = !$scriptures[id]?.api && !$scriptures[$drawerTabsData.scripture?.activeSubTab || ""]?.collection
     const defaultNames: string[] = Object.values(defaultBibleBookNames)
 
@@ -63,11 +62,10 @@
     // another chapter, or a picture that is dropped, leaves it open
     let tab = "verses"
 
-    // CHAPTERS, BESIDE THE CHAT
+    // OVER THE MIDDLE
 
-    $: chapterName = `${bookNames[books.findIndex((a) => isSame(a.number, book))] || ""} ${chapter || ""}`.trim()
-    $: previousChapter = getCloseChapter($openedBible, -1)
-    $: nextChapter = getCloseChapter($openedBible, 1)
+    $: showExample = tab !== "verses" && !$toolsHidden
+    $: showHistory = $bibleSide === "history"
 
     // SCROLL
 
@@ -100,68 +98,53 @@
             <div class="searched">
                 <BibleSearch />
 
-                <div class="columns">
-                    {#if $isChatOpen}
-                        <div class="chat"><BibleChat /></div>
-                    {:else if books.length}
-                        <div class="books" bind:this={booksElem}>
-                            {#each books as item, i}
-                                {#if i === newTestament && i > 0}
-                                    <p class="testament"><T id="bible.new_testament" /></p>
+                <div class="middle">
+                    <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>
+                        <div class="columns">
+                            <!-- only covered, so an answer that is coming in to the chat is not lost -->
+                            <div class="under" inert={showExample || showHistory || undefined}>
+                                {#if $isChatOpen}
+                                    <div class="chat"><BibleChat /></div>
+                                {:else if books.length}
+                                    <div class="books" bind:this={booksElem}>
+                                        {#each testaments as testament}
+                                            {#if testament.title}
+                                                <p class="testament"><T id={testament.title} /></p>
+                                            {/if}
+                                            <div class="group">
+                                                {#each testament.books as { book: item, index }}
+                                                    <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
+                                                        {bookNames[index]}
+                                                    </button>
+                                                {/each}
+                                            </div>
+                                        {/each}
+                                    </div>
+
+                                    <div class="chapterColumn" class:isList={$isChapterList}>
+                                        <div class="switchHead">
+                                            <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
+                                        </div>
+
+                                        <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
+                                            {#each chapters as number}
+                                                <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
+                                            {/each}
+                                        </div>
+                                    </div>
                                 {/if}
-                                <button id={item.number.toString()} class="book {canRename && defaultNames.includes(item.name) ? 'context #bible_book_local' : ''}" class:isOpen={isSame(item.number, book)} style="border-inline-start-color: {item.color || 'transparent'};" on:click={() => openChapter(item.number)}>
-                                    {bookNames[i]}
-                                </button>
-                            {/each}
-                        </div>
-
-                        <div class="chapterColumn" class:isList={$isChapterList}>
-                            <div class="switchHead">
-                                <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
                             </div>
 
-                            <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
-                                {#each chapters as number}
-                                    <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
-                                {/each}
-                            </div>
-                        </div>
-                    {/if}
-
-                    <div class="text">
-                        {#if $isChatOpen}
-                            <div class="chapterHead">
-                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.previous_chapter" disabled={!previousChapter} on:click={() => previousChapter && openChapter(previousChapter.book, previousChapter.chapter)}>
-                                    <Icon id="previous" size={1.2} />
-                                </MaterialButton>
-                                <span class="chapterName" data-title={chapterName}>{chapterName}</span>
-                                <MaterialButton style="flex-shrink: 0;padding: 6px;" title="bible.next_chapter" disabled={!nextChapter} on:click={() => nextChapter && openChapter(nextChapter.book, nextChapter.chapter)}>
-                                    <Icon id="next" size={1.2} />
-                                </MaterialButton>
-                            </div>
-                        {/if}
-
-                        <div class="chapterText">
-                            <DropArea id="item" {...getDropWords($selected.id, "scripture")} file>
-                                {#if tab !== "verses" && !error}
+                            {#if showExample}
+                                <div class="over" inert={showHistory || undefined}>
                                     <BibleBackground verse={(verses?.find((a) => selectedNumbers.has(a.number)) || verses?.[0])?.number} withNotes={tab === "text"} />
-                                {:else if error}
-                                    <Center>
-                                        <p class="error"><T id={error === "missing" ? "error.bible" : $scriptures[id]?.api ? "error.bible_api" : "error.load"} /></p>
-                                        <MaterialButton variant="outlined" icon="refresh" style="margin-top: 14px;padding: 9px 18px;" on:click={reopenChapter}>
-                                            <T id="bible.try_again" />
-                                        </MaterialButton>
-                                    </Center>
-                                {:else if !verses}
-                                    <div class="loading"><Loader /></div>
-                                {:else if verses.length}
-                                    <VerseList {verses} {selectedNumbers} {copyright} />
-                                {:else}
-                                    <Center faded><T id="empty.general" /></Center>
-                                {/if}
-                            </DropArea>
+                                </div>
+                            {/if}
+                            {#if showHistory}
+                                <div class="over"><BibleHistory /></div>
+                            {/if}
                         </div>
-                    </div>
+                    </DropArea>
                 </div>
             </div>
         </div>
@@ -193,10 +176,28 @@
         min-height: 0;
     }
 
-    .columns {
-        display: flex;
+    .middle {
         flex: 1;
         min-height: 0;
+    }
+    .middle :global(.droparea > .ParentBlock) {
+        display: block;
+        height: 100%;
+    }
+    .columns {
+        position: relative;
+        height: 100%;
+    }
+    .under {
+        display: flex;
+        height: 100%;
+    }
+    /* below the results of the search, and above all in the chat */
+    .over {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background-color: var(--primary-darkest);
     }
 
     .books,
@@ -204,22 +205,23 @@
         position: relative;
         overflow: hidden auto;
     }
-    /* short of room, the chapters give way first, then the books, then the verses */
-    .books,
-    .chapterColumn {
-        min-width: 126px;
+    .books {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 6px;
         border-inline-end: 2px solid var(--primary-lighter);
     }
-    .books {
-        flex-shrink: 1000;
-        width: 158px;
+    /* down, and then on to the next column */
+    .group {
+        columns: 150px 4;
+        column-gap: 2px;
     }
 
     .chapterColumn {
         display: flex;
-        flex-shrink: 1000000;
+        flex-shrink: 0;
         flex-direction: column;
-        width: 226px;
+        width: clamp(126px, 33%, 400px);
     }
     /* the switch starts at the same place in both looks, so it does not move when pressed */
     .switchHead {
@@ -234,8 +236,8 @@
     .chapterList {
         display: grid;
         flex: 1;
-        /* as many in a row as there is room for: four, three or two */
-        grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+        /* as many in a row as there is room for */
+        grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
         grid-auto-rows: 44px;
         align-content: start;
         gap: 5px;
@@ -244,7 +246,6 @@
         padding: 8px;
     }
     .chapterColumn.isList {
-        min-width: 92px;
         width: 92px;
     }
     .isList .chapterList {
@@ -265,7 +266,8 @@
         cursor: pointer;
     }
     .book {
-        height: 30px;
+        height: 32px;
+        break-inside: avoid;
         padding: 0 8px 0 12px;
         font-size: 0.95em;
         border-inline-start: 2px solid transparent;
@@ -297,7 +299,6 @@
         background-color: var(--secondary);
     }
 
-    /* no room at the end, so it fits the narrow books */
     .testament {
         padding: 5px 0 5px 12px;
 
@@ -307,87 +308,11 @@
         opacity: 0.7;
     }
 
-    /* a little under half, and the verses keep enough room in a small window */
+    /* over all of the middle, and stacked by itself so its lists stay below what covers it */
     .chat {
-        flex: 0 1 49%;
-        min-width: 0;
-        border-inline-end: 2px solid var(--primary-lighter);
-    }
-
-    .text {
-        display: flex;
+        position: relative;
+        z-index: 0;
         flex: 1;
-        flex-direction: column;
-        min-width: 220px;
-        background-color: var(--primary-darkest);
-    }
-    .chapterColumn + .text {
-        flex-basis: 220px;
         min-width: 0;
-    }
-    /* as high as the head of the chat */
-    .chapterHead {
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-        gap: 4px;
-
-        height: 42px;
-        padding-inline: 10px;
-        border-bottom: 1px solid var(--primary-lighter);
-    }
-    .chapterName {
-        min-width: 0;
-        font-size: 0.95em;
-        font-weight: bold;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .chapterText {
-        flex: 1;
-        min-height: 0;
-    }
-    .chapterText :global(.droparea > .ParentBlock) {
-        display: block;
-        height: 100%;
-    }
-    .error {
-        padding: 0 20px;
-        white-space: normal;
-    }
-
-    .loading {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-
-        /* a Bible on this computer opens right away */
-        animation: appear 0.2s 0.3s both;
-    }
-    @keyframes appear {
-        from {
-            opacity: 0;
-        }
-    }
-
-    @media screen and (max-width: 1400px) {
-        .chapterColumn {
-            width: 176px;
-        }
-    }
-
-    @media screen and (max-width: 1150px) {
-        .books {
-            width: 126px;
-        }
-        .chapterColumn {
-            width: 126px;
-        }
-        /* the verses give way, so nothing is pushed out of the page */
-        .text {
-            min-width: 0;
-        }
     }
 </style>

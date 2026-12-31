@@ -145,7 +145,8 @@ Sketches: [35](35-bible-page-starred-bibles.png) (the page and the Bibles, A was
 
 - "Bible" is a page at the top, between Present and Stage. There is no Scripture tab at the bottom.
 - The Bibles with a star are in a row, with short names. "All Bibles" has the rest, by language, with "Add a Bible" and "Show two together".
-- A click in the middle selects a verse and never changes the screen. The right side, or Ctrl + Enter, shows it.
+- A click in the middle selects a verse and never changes the screen. The right side, or Ctrl + Enter, shows it. (Now one list, see
+  "One verse list and tools that fold".)
 - One search: a place ("John 3 16", also "jhon 3") or words from the verse.
 - Several verses are on one screen, each on its own line. When the letters would be too small, they are split and Next shows the rest.
 
@@ -327,3 +328,24 @@ Chosen by Claude, not by the owner: pressing a check takes the song out again; a
 window; the last added is first in the line, at most 4 names; imported files go to the end
 of the service, dropped files to the place where they are dropped; a thin line between the rows, and all names start at the same place;
 "Placeholder" stays in service templates only.
+
+## One verse list and tools that fold (accepted 2026-12-31)
+
+![The Bible page with the tools open](65-bible-one-verse-list.png)
+![The Bible page with the tools folded](66-bible-tools-folded.png)
+![A presentation with the tools folded](67-presentation-tools-folded.png)
+
+- **One list of verses:** "it seems redundant and confusing that there are 2 column of verses", "i want to remove the middle
+  verses column and not the right panel verses". "i can still do multi select on the verses", "each will still show the verse rigth
+  away", "existing functionality stays". The layout: "looks good to me".
+- **Tools that fold:** "the tools panel should now be foldable for all pages", "hide on all pages" (one choice, and it is
+  remembered), "when the tool panel is folded i like you to keep the tab design and which tab is selected".
+- **The button:** "is it possible to add an icon on the hide show panel button?", then "A, sliders": the sliders at the left of
+  the words, and a small arrow at the right.
+
+Suggested by Claude and accepted ("Yes, all three"): the history opens in the middle, over the books; the tabs Text and Background
+keep their example verse in the middle while the tools are open; with the AI chat open, the chat fills the middle and the arrows
+to the chapter before and after are above the verses on the right.
+
+Chosen by Claude, not by the owner: a click on a verse shows it and also selects it; one selected verse that is on the screen moves
+along with Next and Back; the message when a Bible cannot be read, "Try again" and the copyright line are in the right list.

@@ -293,6 +293,13 @@
         gap: 12px;
         padding: 12px 14px;
     }
+    /* lines stay easy to read over all of the middle */
+    .list,
+    .bottom {
+        width: 100%;
+        max-width: 860px;
+        margin-inline: auto;
+    }
 
     .question {
         align-self: flex-end;

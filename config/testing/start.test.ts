@@ -230,7 +230,7 @@ test("Launch electron app", async () => {
         await window.locator(".popup").getByText("Local", { exact: true }).click({ timeout: timeoutMs })
         await window.locator(".popup").getByText("Import local file", { exact: true }).click({ timeout: timeoutMs })
         const biblePage = window.locator(".page.scripture")
-        await expect(biblePage.getByText(/For God so loved the world|Zacchaeus verse 1$/).first()).toBeVisible({ timeout: 5 * timeoutMs })
+        await expect(window.locator(".panel").getByText(/For God so loved the world|Zacchaeus verse 1$/).first()).toBeVisible({ timeout: 5 * timeoutMs })
         if ((await window.locator(".popup").count()) > 0) await window.keyboard.press("Escape")
         await expect(window.locator(".popup")).toHaveCount(0, { timeout: timeoutMs })
 
