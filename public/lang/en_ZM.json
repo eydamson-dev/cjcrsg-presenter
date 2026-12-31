@@ -222,6 +222,8 @@
         "edit_as_slides": "Edit slide by slide",
         "edit_as_lyrics": "Edit as lyrics",
         "all_tools": "All editing tools",
+        "hide_tools": "Hide tools",
+        "show_tools": "Show tools",
         "font": "Font",
         "search_fonts": "Search fonts",
         "used_recently": "Used recently",

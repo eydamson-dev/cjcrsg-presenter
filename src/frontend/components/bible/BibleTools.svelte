@@ -4,6 +4,7 @@
     import T from "../helpers/T.svelte"
     import { canUseBackground } from "../present/backgroundTarget"
     import BackgroundTools from "../present/BackgroundTools.svelte"
+    import { setToolsHidden, toolsHidden } from "../present/foldedTools"
     import { isScriptureTemplateShared } from "../present/templateBackgrounds"
     import ToolTabs from "../present/ToolTabs.svelte"
     import ScriptureTextTools from "./ScriptureTextTools.svelte"
@@ -43,11 +44,11 @@
     $: isLocked = [$templates, $scriptureSettings] && !canUseBackground({ type: "scripture", showId: "" })
 </script>
 
-<div class="bibleTools editTools">
-    <ToolTabs tabs={TABS} active={tab} on:press={(e) => openTab(e.detail)} />
+<div class="bibleTools editTools" class:folded={$toolsHidden}>
+    <ToolTabs tabs={TABS} active={tab} folded={$toolsHidden} on:press={(e) => openTab(e.detail)} on:fold={(e) => setToolsHidden(e.detail)} />
 
     <!-- all of them are there, so it's always as high as the tallest one and the search field stays in its place -->
-    <div class="area" bind:this={areaElem}>
+    <div class="area" bind:this={areaElem} inert={$toolsHidden || undefined}>
         <div class="stack">
             <div class="tab" class:isHidden={tab !== "verses"} inert={tab !== "verses" || undefined}>
                 <VerseTools />
@@ -81,6 +82,14 @@
 
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
+    }
+    /* only the tabs are left, and they do not give way */
+    .bibleTools.folded {
+        flex-shrink: 0;
+        min-height: 0;
+    }
+    .folded .area {
+        display: none;
     }
     .bibleTools > :global(.toolTabs) {
         flex-shrink: 0;

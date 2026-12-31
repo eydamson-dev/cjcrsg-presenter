@@ -17,7 +17,7 @@
     import { getOpenedStyle, type CommonChange } from "./commonTools"
     import CommonTools from "./CommonTools.svelte"
     import { showAsButtons } from "./editButtons"
-    import { getOpenTool, keepOpened } from "./foldedTools"
+    import { getOpenTool, keepOpened, setToolsHidden, toolsHidden } from "./foldedTools"
     import { changeSlideItems, copyWholeStyle, deleteItems, duplicateItems, getLayerOrder, hasCopiedStyle, orderItems, pasteWholeStyle, resetWholeStyles, setItemStyles, type ItemAction } from "./itemActions"
     import OtherItemTools from "./OtherItemTools.svelte"
     import PictureTools from "./PictureTools.svelte"
@@ -146,13 +146,21 @@
     $: mediaOpen = $activeDrawerTab === "media" && $drawer.height > 40
     let opened = false
     $: opened = keepOpened(mediaOpen, opened, active)
-    $: openTool = getOpenTool(mediaOpen, opened, active)
+    $: openTool = getOpenTool($toolsHidden, mediaOpen, opened, active)
     $: backgroundTabOpen.set(openTool === "background")
     onDestroy(() => backgroundTabOpen.set(false))
 
     function pressTab(id: string) {
         opened = keepOpened(mediaOpen, opened, active, id)
         pressed = id
+    }
+
+    function fold(hide: boolean) {
+        setToolsHidden(hide)
+        // also above the Media tab
+        opened = !hide
+        // the button that ends cropping or playing is in the tools
+        if (hide) stopBoth()
     }
 
     // LINE UP
@@ -232,75 +240,77 @@
 </script>
 
 <!-- "editTools" keeps the text and items selected -->
-<div class="slideItemTools editTools" inert={isLocked || undefined}>
-    <ToolTabs {tabs} active={openTool} on:press={(e) => pressTab(e.detail)} />
+<div class="slideItemTools editTools">
+    <ToolTabs {tabs} {active} folded={!openTool} on:press={(e) => pressTab(e.detail)} on:fold={(e) => fold(e.detail)} />
 
-    {#if openTool === "item" && item}
-        {#if pictureKind}
+    <div inert={isLocked || undefined}>
+        {#if openTool === "item" && item}
+            {#if pictureKind}
+                <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
+                    <PictureTools
+                        kind={pictureKind}
+                        path={filePath}
+                        name={pictureName}
+                        fit={item.fit || "contain"}
+                        blend={item.blend || "normal"}
+                        filter={item.filter || ""}
+                        cropOpened={$openedCrop === selection.indexes[0]}
+                        canChange={isOne}
+                        canCrop={isOne && !!(item.src || item.device)}
+                        disabled={isLocked}
+                        on:input={(e) => setValues({ [e.detail.key]: e.detail.value }, true)}
+                        on:change={(e) => setValues({ [e.detail.key]: e.detail.value })}
+                        on:file={(e) => setSource({ src: e.detail })}
+                        on:camera={(e) => setSource({ device: e.detail })}
+                        on:remove={() => itemAction("delete")}
+                        on:crop={() => toggle(openedCrop)}
+                    >
+                        <svelte:fragment slot="playing">
+                            {#if playing}
+                                <PlayingTools values={playing} path={filePath} isPlaying={$playingItem === selection.indexes[0]} canReset={hasOwnPlaying(kindItems)} disabled={isLocked} on:input={(e) => setValues(e.detail, true)} on:change={(e) => setValues(e.detail)} on:reset={resetPlaying} on:play={() => toggle(playingItem)} />
+                            {/if}
+                        </svelte:fragment>
+                    </PictureTools>
+                </div>
+            {:else if selection.kind && item.type === "timer"}
+                <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
+                    <TimerTools {showId} {slideId} indexes={selection.indexes} items={kindItems} {item} showFonts={show.settings?.customFonts || []} disabled={isLocked} />
+                </div>
+            {:else if selection.kind}
+                <div class:isLocked>
+                    {#if isTextItem(item)}<slot />{/if}
+                    <OtherItemTools {items} {item} customLocalFonts={show.settings?.customFonts || []} isBelow={isTextItem(item)} />
+                </div>
+            {:else}
+                <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
+                    <SeveralItems {items} indexes={selection.indexes} canLineUp={chosen.length > 1} canReset={!!placesBefore} on:pick={(e) => pick(e.detail)} on:lineUp={(e) => lineUpItems(e.detail)} on:reset={resetLineUp} />
+                </div>
+            {/if}
+        {:else if openTool === "slide"}
             <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-                <PictureTools
-                    kind={pictureKind}
-                    path={filePath}
-                    name={pictureName}
-                    fit={item.fit || "contain"}
-                    blend={item.blend || "normal"}
-                    filter={item.filter || ""}
-                    cropOpened={$openedCrop === selection.indexes[0]}
-                    canChange={isOne}
-                    canCrop={isOne && !!(item.src || item.device)}
-                    disabled={isLocked}
-                    on:input={(e) => setValues({ [e.detail.key]: e.detail.value }, true)}
-                    on:change={(e) => setValues({ [e.detail.key]: e.detail.value })}
-                    on:file={(e) => setSource({ src: e.detail })}
-                    on:camera={(e) => setSource({ device: e.detail })}
-                    on:remove={() => itemAction("delete")}
-                    on:crop={() => toggle(openedCrop)}
-                >
-                    <svelte:fragment slot="playing">
-                        {#if playing}
-                            <PlayingTools values={playing} path={filePath} isPlaying={$playingItem === selection.indexes[0]} canReset={hasOwnPlaying(kindItems)} disabled={isLocked} on:input={(e) => setValues(e.detail, true)} on:change={(e) => setValues(e.detail)} on:reset={resetPlaying} on:play={() => toggle(playingItem)} />
+                <SlideTools {showId} {show} {slideId} {index} {items} {chosen} {hasBackground} disabled={isLocked} on:pick={(e) => pick(e.detail)} on:order={(e) => orderItems(showId, slideId, e.detail)} />
+            </div>
+        {:else if openTool === "background"}
+            <!-- the controls in it are faded on their own -->
+            <div class="scrollContent backgroundContent" style="--drawer: {$drawer.height}px;">
+                <BackgroundTools {showId} layout="slides" indexes={backgroundIndexes} openIndex={index} {isScripture} disabled={isLocked || !canChangeShow(show)}>
+                    <p class="for" slot="for">
+                        {#if isScripture}
+                            <T id="present.for_scripture" />
+                        {:else if backgroundIndexes.length > 1}
+                            {translateText("present.for_slides", $dictionary, [backgroundIndexes.length.toString()])}
+                        {:else}
+                            <T id="present.for_slide" />
                         {/if}
-                    </svelte:fragment>
-                </PictureTools>
+                    </p>
+                </BackgroundTools>
             </div>
-        {:else if selection.kind && item.type === "timer"}
+        {:else if openTool === "common"}
             <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-                <TimerTools {showId} {slideId} indexes={selection.indexes} items={kindItems} {item} showFonts={show.settings?.customFonts || []} disabled={isLocked} />
-            </div>
-        {:else if selection.kind}
-            <div class:isLocked>
-                {#if isTextItem(item)}<slot />{/if}
-                <OtherItemTools {items} {item} customLocalFonts={show.settings?.customFonts || []} isBelow={isTextItem(item)} />
-            </div>
-        {:else}
-            <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-                <SeveralItems {items} indexes={selection.indexes} canLineUp={chosen.length > 1} canReset={!!placesBefore} on:pick={(e) => pick(e.detail)} on:lineUp={(e) => lineUpItems(e.detail)} on:reset={resetLineUp} />
+                <CommonTools style={items[firstIndex]?.style} opened={getOpenedStyle(openedSlides, slideId, firstIndex)} kind="slide" isText={selection.kind === "text"} disabled={isLocked || !items.length} {canArrange} canLayer={selection.indexes.length < items.length} hasCopied={hasCopiedStyle($copyPasteEdit, kindItems)} {playing} on:playing={(e) => setValues(e.detail)} on:change={(e) => changeBox(e.detail)} on:action={(e) => itemAction(e.detail)} />
             </div>
         {/if}
-    {:else if openTool === "slide"}
-        <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-            <SlideTools {showId} {show} {slideId} {index} {items} {chosen} {hasBackground} disabled={isLocked} on:pick={(e) => pick(e.detail)} on:order={(e) => orderItems(showId, slideId, e.detail)} />
-        </div>
-    {:else if openTool === "background"}
-        <!-- the controls in it are faded on their own -->
-        <div class="scrollContent backgroundContent" style="--drawer: {$drawer.height}px;">
-            <BackgroundTools {showId} layout="slides" indexes={backgroundIndexes} openIndex={index} {isScripture} disabled={isLocked || !canChangeShow(show)}>
-                <p class="for" slot="for">
-                    {#if isScripture}
-                        <T id="present.for_scripture" />
-                    {:else if backgroundIndexes.length > 1}
-                        {translateText("present.for_slides", $dictionary, [backgroundIndexes.length.toString()])}
-                    {:else}
-                        <T id="present.for_slide" />
-                    {/if}
-                </p>
-            </BackgroundTools>
-        </div>
-    {:else if openTool === "common"}
-        <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-            <CommonTools style={items[firstIndex]?.style} opened={getOpenedStyle(openedSlides, slideId, firstIndex)} kind="slide" isText={selection.kind === "text"} disabled={isLocked || !items.length} {canArrange} canLayer={selection.indexes.length < items.length} hasCopied={hasCopiedStyle($copyPasteEdit, kindItems)} {playing} on:playing={(e) => setValues(e.detail)} on:change={(e) => changeBox(e.detail)} on:action={(e) => itemAction(e.detail)} />
-        </div>
-    {/if}
+    </div>
 </div>
 
 <style>

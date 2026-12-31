@@ -33,6 +33,8 @@
     export let openIndex = 0
     export let isScripture = false
     export let disabled = false
+    /** only the slot is shown, not the controls */
+    export let folded = false
 
     const isNamed = layout === "slides"
 
@@ -180,68 +182,70 @@
         <MaterialButton variant="contained" icon="image" style="padding: 9px 18px;" {disabled} on:click={openMedia}><T id="present.open_media" /></MaterialButton>
     </div>
 {:else}
-    <!-- "editTools" keeps the slides that are selected -->
-    <div class="bar editTools" class:named={isNamed}>
-        <div class="fit">
-            <div class="rows" class:disabled inert={disabled || undefined}>
-                <div class="row">
-                    {#if isNamed}<span class="rowName"><T id="drawer.picture" /></span>{/if}
-                    <div class="control fileControl">
-                        <span class="label"><T id="drawer.picture" /></span>
-                        <div class="file">
-                            {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
-                            <div class="fileText">
-                                <span class="name" data-title={name}>{name}</span>
-                                <span class="fileLinks">
-                                    <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
-                                    <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
-                                </span>
+    {#if !folded}
+        <!-- "editTools" keeps the slides that are selected -->
+        <div class="bar editTools" class:named={isNamed}>
+            <div class="fit">
+                <div class="rows" class:disabled inert={disabled || undefined}>
+                    <div class="row">
+                        {#if isNamed}<span class="rowName"><T id="drawer.picture" /></span>{/if}
+                        <div class="control fileControl">
+                            <span class="label"><T id="drawer.picture" /></span>
+                            <div class="file">
+                                {#if picture}<img src={picture} alt="" draggable="false" on:error={pictureFailed} />{/if}
+                                <div class="fileText">
+                                    <span class="name" data-title={name}>{name}</span>
+                                    <span class="fileLinks">
+                                        <button type="button" class="link" on:click={openMedia}><T id="present.change_picture" /></button>
+                                        <button type="button" class="link" on:click={remove}><T id="actions.remove" /></button>
+                                    </span>
+                                </div>
                             </div>
                         </div>
+
+                        {#if controls.includes("size")}
+                            <SegmentedButtons label="present.size" options={sizes} active={[style.size || "auto"]} {disabled} on:select={(e) => selectSize(e.detail)} />
+                        {/if}
+                        {#if isNamed}
+                            <span class="nextRow" />
+                            <span class="rowName"><T id="present.place" /></span>
+                        {/if}
+                        {#if controls.includes("size")}
+                            <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[style.x ?? 50]} {disabled} on:select={(e) => change({ x: Number(e.detail) })} />
+                            <SegmentedButtons label="present.up_down" options={VERTICAL} active={[style.y ?? 50]} {disabled} on:select={(e) => change({ y: Number(e.detail) })} />
+                        {/if}
+                        <SegmentedButtons label="media.flip" options={FLIP} active={FLIP.filter(({ value }) => (value === "flipX" ? style.flipX : style.flipY)).map(({ value }) => value)} {disabled} on:select={(e) => change(e.detail === "flipX" ? { flipX: !style.flipX } : { flipY: !style.flipY })} />
                     </div>
 
-                    {#if controls.includes("size")}
-                        <SegmentedButtons label="present.size" options={sizes} active={[style.size || "auto"]} {disabled} on:select={(e) => selectSize(e.detail)} />
-                    {/if}
-                    {#if isNamed}
-                        <span class="nextRow" />
-                        <span class="rowName"><T id="present.place" /></span>
-                    {/if}
-                    {#if controls.includes("size")}
-                        <SegmentedButtons label="present.left_right" options={HORIZONTAL} active={[style.x ?? 50]} {disabled} on:select={(e) => change({ x: Number(e.detail) })} />
-                        <SegmentedButtons label="present.up_down" options={VERTICAL} active={[style.y ?? 50]} {disabled} on:select={(e) => change({ y: Number(e.detail) })} />
-                    {/if}
-                    <SegmentedButtons label="media.flip" options={FLIP} active={FLIP.filter(({ value }) => (value === "flipX" ? style.flipX : style.flipY)).map(({ value }) => value)} {disabled} on:select={(e) => change(e.detail === "flipX" ? { flipX: !style.flipX } : { flipY: !style.flipY })} />
+                    <div class="row">
+                        {#each sliders as { key, name: label, unit, min, max, step } (key)}
+                            {@const value = style[key] ?? STYLE_LIMITS[key][2]}
+                            <label class="slider">
+                                <span class="label">
+                                    <span class="sliderName" data-title={translateText(label, $dictionary)}><T id={label} /></span>
+                                    <b>
+                                        {#if key === "blur" && !value}<T id="present.blur_off" />{:else}{value}{unit}{/if}
+                                    </b>
+                                </span>
+                                <input type="range" min={min ?? STYLE_LIMITS[key][0]} max={max ?? STYLE_LIMITS[key][1]} step={step ?? 1} {value} {disabled} on:input={(e) => slid(key, e)} on:keydown={sliderKeydown} />
+                            </label>
+                        {/each}
+
+                        {#if controls.includes("loop")}
+                            <SegmentedButtons label="media._loop" options={[{ value: "loop", icon: "loop", title: "media._loop" }]} active={media.loop === false ? [] : ["loop"]} {disabled} on:select={() => change({ loop: media?.loop === false })} />
+                        {/if}
+
+                        <button type="button" class="link reset" disabled={disabled || !canReset(media, controls)} on:click={() => change(getResetChange(controls))}><T id="actions.reset" /></button>
+                    </div>
                 </div>
 
-                <div class="row">
-                    {#each sliders as { key, name: label, unit, min, max, step } (key)}
-                        {@const value = style[key] ?? STYLE_LIMITS[key][2]}
-                        <label class="slider">
-                            <span class="label">
-                                <span class="sliderName" data-title={translateText(label, $dictionary)}><T id={label} /></span>
-                                <b>
-                                    {#if key === "blur" && !value}<T id="present.blur_off" />{:else}{value}{unit}{/if}
-                                </b>
-                            </span>
-                            <input type="range" min={min ?? STYLE_LIMITS[key][0]} max={max ?? STYLE_LIMITS[key][1]} step={step ?? 1} {value} {disabled} on:input={(e) => slid(key, e)} on:keydown={sliderKeydown} />
-                        </label>
-                    {/each}
-
-                    {#if controls.includes("loop")}
-                        <SegmentedButtons label="media._loop" options={[{ value: "loop", icon: "loop", title: "media._loop" }]} active={media.loop === false ? [] : ["loop"]} {disabled} on:select={() => change({ loop: media?.loop === false })} />
-                    {/if}
-
-                    <button type="button" class="link reset" disabled={disabled || !canReset(media, controls)} on:click={() => change(getResetChange(controls))}><T id="actions.reset" /></button>
+                <div class="sideLooks">
+                    <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
+                    <slot name="for" />
                 </div>
-            </div>
-
-            <div class="sideLooks">
-                <BackgroundLooks small {picture} active={style.look || "normal"} {disabled} on:select={(e) => change({ look: e.detail })} on:failed={pictureFailed} />
-                <slot name="for" />
             </div>
         </div>
-    </div>
+    {/if}
 
     <slot {index} />
 {/if}

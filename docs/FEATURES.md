@@ -95,6 +95,7 @@ Add a line here when a change people can see is merged.
   controls are in view, with labels. ([#19])
 - Pictures, videos and timers have their own tools, such as the start and end of a video. ([#19])
 - Select several items to line them up. ([#19])
+- Hide the tools at the top with one click, on all pages. Their tabs stay.
 
 ## Templates
 
