@@ -47,12 +47,14 @@
 
     // it has its own header and fills the whole card
     $: isBare = popupId === "pick_items"
+    // only as wide as what is in it. The others are at least half of the app
+    $: isNarrow = popupId === "add_link"
 </script>
 
 {#if popupId !== null}
     {#key popupId}
         <div style={isWindows ? `height: calc(100% - ${MENU_BAR_HEIGHT}px);` : null} class="popup" class:isOptimized transition:fade={{ duration: isOptimized ? 20 : 100 }} on:mousedown={mousedown}>
-            <div class="card" class:bare={isBare} transition:scale={{ duration: isOptimized ? 50 : 200 }}>
+            <div class="card" class:bare={isBare} class:narrow={isNarrow} transition:scale={{ duration: isOptimized ? 50 : 200 }}>
                 {#if popupId !== "alert" && !isBare}
                     <div class="headerContent" style="border-bottom: 1px solid var(--primary-lighter);{scrolled ? 'box-shadow: 2px 2px 4px 5px rgb(0 0 0 / 0.1);' : ''}">
                         <div class="headerMargin">
@@ -159,6 +161,11 @@
     }
     .card.bare .body {
         margin: 0;
+        min-width: 0;
+    }
+
+    .card.narrow,
+    .card.narrow .body {
         min-width: 0;
     }
 
