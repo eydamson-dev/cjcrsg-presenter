@@ -1,11 +1,12 @@
 <script lang="ts">
-    import { activeProject, activeShow, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, shows } from "../../stores"
+    import { activeProject, activeShow, outLocked, outputs, playerVideos, playingAudio, playingMetronome, projects, scriptureSettings, shows, showsCache } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { getBackgroundName } from "../helpers/backgroundName"
     import { getActiveOutputs, isOutCleared } from "../helpers/output"
     import T from "../helpers/T.svelte"
     import IconSwitch from "../inputs/IconSwitch.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getShownName } from "../library/kinds"
     import { openProjectItem } from "../show/project"
     import { hasColumns, switchLayout } from "./presentLayout"
 
@@ -20,7 +21,7 @@
     $: outShowId = out?.slide?.id && $shows[out.slide.id] ? out.slide.id : ""
     $: otherShowId = outShowId && outShowId !== $activeShow?.id ? outShowId : ""
     // a slide is never called what its background is called
-    $: otherName = otherShowId ? $shows[otherShowId].name : out?.slide ? (out.slide.id !== $activeShow?.id ? out.slide.name || "" : "") : getBackgroundName(out?.background, $playerVideos)
+    $: otherName = otherShowId ? getShownName($shows[otherShowId], $showsCache[otherShowId]?.reference?.type, $scriptureSettings.referenceDivider) : out?.slide ? (out.slide.id !== $activeShow?.id ? out.slide.name || "" : "") : getBackgroundName(out?.background, $playerVideos)
 
     function openOther() {
         if (!otherShowId) return

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ShowList } from "../../../types/Show"
 import type { Categories } from "../../../types/Tabs"
-import { canPutInCategory, getCategoryKind, getCounts, getItemIcon, getItemKind, getItems, getKindIcon, getOwnCategories, isKindKnown, mayBeWrongKind } from "./kinds"
+import { canPutInCategory, getCategoryKind, getCounts, getItemIcon, getItemKind, getItems, getKindIcon, getOwnCategories, getShownName, isKindKnown, mayBeWrongKind } from "./kinds"
 
 const categories: Categories = {
     song: { name: "category.song", icon: "song", default: true },
@@ -12,6 +12,25 @@ const categories: Categories = {
     archive: { name: "Archive", icon: "fire", kind: "song", isArchive: true }
 }
 const item = (id: string, category: string | null, data: Partial<ShowList> = {}): ShowList => ({ id, name: id, category, timestamps: { created: 0, modified: null, used: null }, hasSongParts: false, ...data })
+
+describe("a Bible verse", () => {
+    const verse = (name: string, data: Partial<ShowList> = {}) => ({ ...item("a", "scripture", { editor: "slides", ...data }), name })
+
+    it("is shown with a colon, also before it is loaded", () => {
+        expect(getShownName(verse("Juan 3,16 - ASnD"))).toBe("Juan 3:16 - ASnD")
+        expect(getShownName(verse("Juan 3,16", { category: null }), "scripture")).toBe("Juan 3:16")
+        expect(getShownName(verse("Juan 3,7, 14, 16"))).toBe("Juan 3:7, 14, 16")
+        expect(getShownName(verse("Juan 3,16-17 ; 4,1"))).toBe("Juan 3:16-17 ; 4:1")
+        expect(getShownName(verse("Juan 3,16"), "scripture", ",")).toBe("Juan 3,16")
+        expect(getItemIcon(verse("Juan 3,16"), categories)).toBe("scripture")
+    })
+
+    it("is the only item that changes", () => {
+        expect(getShownName({ ...item("a", "hymns"), name: "10,000 Reasons" })).toBe("10,000 Reasons")
+        expect(getShownName(verse("Hymn 3,16", { editor: "lyrics" }))).toBe("Hymn 3,16")
+        expect(getShownName(undefined)).toBe("")
+    })
+})
 
 describe("the kind of a category", () => {
     it("is its own kind before its icon", () => {

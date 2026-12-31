@@ -1,10 +1,11 @@
 <script lang="ts">
     import { tick } from "svelte"
-    import { dictionary, redoHistory, refreshEditSlide, showsCache, undoHistory } from "../../stores"
+    import { dictionary, redoHistory, refreshEditSlide, scriptureSettings, showsCache, undoHistory } from "../../stores"
     import { translateText } from "../../utils/language"
     import { redo, undo } from "../helpers/history"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { getShownName } from "../library/kinds"
     import { hasTemporaryName, renameSong } from "../show/lyrics/newLyrics"
     import ItemMenu from "./ItemMenu.svelte"
     import { isEditingSlides } from "./presentScreen"
@@ -15,7 +16,7 @@
     /** stores anything that is typed but not saved yet */
     export let save: () => void = () => undefined
 
-    $: name = $showsCache[showId]?.name || ""
+    $: name = getShownName($showsCache[showId], $showsCache[showId]?.reference?.type, $scriptureSettings.referenceDivider)
     $: isTemporary = hasTemporaryName(name, isSong ? "new.song" : "new.presentation")
 
     let nameElem: HTMLInputElement | undefined
