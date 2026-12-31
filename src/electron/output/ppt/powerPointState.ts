@@ -28,13 +28,18 @@ export type PowerPointState = {
     screen?: boolean
     /** in the title of the window to take the picture of. It is not always the name of the file. */
     windowName?: string
+    /** a new version of the file waits, or the user opened it. It is shown when "renew" is asked for, which waits while the outputs are locked. */
+    changed?: boolean
+    /** only when a slide was changed while it plays */
+    slides?: PowerPointSlide[]
     /** why it did not start */
     error?: PowerPointError
     /** only on a Mac */
     info?: any
 }
 
-export type PowerPointSlide = { picture: string; title: string; notes: string; hidden: boolean }
+/** `id` stays the same when the slide is moved. Slides that were read by an older version have none. */
+export type PowerPointSlide = { picture: string; title: string; notes: string; hidden: boolean; id?: number }
 export type PowerPointSlides = { slides: PowerPointSlide[]; error?: undefined } | { slides?: undefined; error: PowerPointError }
 
 // ---- Next and Back ----
@@ -91,6 +96,43 @@ export function findMonitorName(list: string, place: Bounds) {
     return ""
 }
 
+// ---- a file that is changed while it plays ----
+
+const TRY_AGAIN = 5000
+
+/** Tells when the show can go over to the file as it is now. Asked about each second. */
+export class FileWatch {
+    private seen = ""
+    private failed = { version: "", until: 0 }
+
+    /** `playing`: the version that is on the screen */
+    constructor(private playing: string) {}
+
+    /** `version` is empty when the file is not there, as for a moment while it is saved */
+    isChanged(version: string, now = Date.now()) {
+        // one that is still being written is another one each time
+        const isWritten = version === this.seen
+        this.seen = version
+        if (!version || !isWritten || version === this.playing) return false
+        return version !== this.failed.version || now >= this.failed.until
+    }
+
+    shows(version: string) {
+        this.playing = version
+    }
+
+    /** it could not be opened: it can still be half written */
+    couldNotShow(version: string, now = Date.now()) {
+        this.failed = { version, until: now + TRY_AGAIN }
+    }
+}
+
+/** the slides that are seen in the app now: this one, and the next one that is not hidden */
+export function getSeenSlides(ids: number[], position: number, isHidden: (id: number) => boolean) {
+    const next = ids.find((id, i) => i >= position && !isHidden(id))
+    return [ids[position - 1], next].filter((id): id is number => id !== undefined)
+}
+
 // ---- the answers of the connector ----
 
 export type Answer = { [key: string]: any; error?: string }
@@ -115,7 +157,11 @@ export function readSlides(answer: Answer | null | undefined): PowerPointSlides 
     if (answer?.error) return { error: readError(answer) }
     if (!Array.isArray(answer?.slides) || answer!.slides.some((a: any) => typeof a?.image !== "string")) return { error: "failed" }
 
-    return { slides: answer!.slides.map((a: any) => ({ picture: a.image, title: String(a.title || ""), notes: String(a.notes || ""), hidden: a.hidden === true })) }
+    return { slides: answer!.slides.map(readSlide) }
+}
+
+export function readSlide(a: any): PowerPointSlide {
+    return { picture: a.image, title: String(a.title || ""), notes: String(a.notes || ""), hidden: a.hidden === true, ...(isNumber(a.id) && { id: a.id }) }
 }
 
 export function readError(answer: Answer): PowerPointError {
@@ -130,6 +176,8 @@ export function toLine(data: Command) {
 type Waiting = { data: Command; time: number; done: (answer: Answer) => void }
 
 const LATE = 60 * 1000
+// they can wait
+const READS = ["READ", "ORDER", "SLIDE"]
 
 /**
  * One command at a time, so no press is lost and an answer always belongs to the command before it.
@@ -152,12 +200,12 @@ export class CommandQueue {
         return !this.current
     }
 
-    /** a slow READ can wait: it never goes before a press that came later */
+    /** what is read can wait: it never goes before a press that came later */
     send(data: Command, time = LATE): Promise<Answer> {
         return new Promise((done) => {
             if (this.isClosed) return done({ error: "closed" })
 
-            const firstRead = data.command === "READ" ? -1 : this.waiting.findIndex((a) => a.data.command === "READ")
+            const firstRead = READS.includes(data.command) ? -1 : this.waiting.findIndex((a) => READS.includes(a.data.command))
             this.waiting.splice(firstRead < 0 ? this.waiting.length : firstRead, 0, { data, time, done })
             this.sendNext()
         })
@@ -165,9 +213,9 @@ export class CommandQueue {
 
     /** what was asked of a show that will not be there any more */
     dropSteps() {
-        const isRead = (a: Waiting) => a.data.command === "READ" || a.data.command === "CHECK"
-        const dropped = this.waiting.filter((a) => !isRead(a))
-        this.waiting = this.waiting.filter(isRead)
+        const isOther = (a: Waiting) => a.data.command === "READ" || a.data.command === "CHECK"
+        const dropped = this.waiting.filter((a) => !isOther(a))
+        this.waiting = this.waiting.filter(isOther)
         dropped.forEach((a) => a.done({ error: "dropped" }))
     }
 

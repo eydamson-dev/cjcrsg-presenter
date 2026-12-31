@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { canGoBack, canGoNext, CommandQueue, effectsLeft, findMonitorName, getShowDisplay, readSlides, readState, toLine, type PowerPointStat } from "./powerPointState"
+import { canGoBack, canGoNext, CommandQueue, effectsLeft, FileWatch, findMonitorName, getSeenSlides, getShowDisplay, readSlides, readState, toLine, type PowerPointStat } from "./powerPointState"
 
 const laptop = { id: 1, internal: true, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }
 const projector = { id: 2, bounds: { x: 1920, y: 0, width: 1280, height: 720 } }
@@ -90,6 +90,37 @@ describe("Next and Back", () => {
     })
 })
 
+describe("a file that is changed", () => {
+    it("is new when it stays the same for one look", () => {
+        const file = new FileWatch("1")
+        expect(["1", "1", "2", "3", "3", "3"].map((version) => file.isChanged(version))).toEqual([false, false, false, false, true, true])
+        file.shows("3")
+        expect(file.isChanged("3")).toBe(false)
+    })
+
+    it("is not new while it is gone or empty", () => {
+        const file = new FileWatch("1")
+        expect(["", "", "1", "1"].map((version) => file.isChanged(version))).toEqual([false, false, false, false])
+    })
+
+    it("is tried again later when it could not be opened, and at once when it was changed again", () => {
+        const file = new FileWatch("1")
+        file.isChanged("2", 0)
+        expect(file.isChanged("2", 1000)).toBe(true)
+        file.couldNotShow("2", 1000)
+        expect([2000, 5999, 6000].map((now) => file.isChanged("2", now))).toEqual([false, false, true])
+        file.isChanged("3", 2000)
+        expect(file.isChanged("3", 3000)).toBe(true)
+    })
+
+    it("has its slide and the next one that is not hidden read first", () => {
+        const isHidden = (id: number) => id === 12
+        expect(getSeenSlides([10, 11, 12, 13], 2, isHidden)).toEqual([11, 13])
+        expect(getSeenSlides([10, 11], 2, isHidden)).toEqual([11])
+        expect(getSeenSlides([], 1, isHidden)).toEqual([])
+    })
+})
+
 describe("an answer", () => {
     it("tells where the show is", () => {
         expect(readState({ running: true, name: "a.pptx", state: 1, slides: 8, position: 3, click: 1, clicks: 2, atEnd: false })).toEqual({ state: "running", position: 3, slides: 8, click: 1, clicks: 2, atEnd: false })
@@ -104,9 +135,9 @@ describe("an answer", () => {
     })
 
     it("has the slides of a file", () => {
-        expect(readSlides({ slides: [{ image: "1.png", title: "One", notes: "", hidden: true }, { image: "2.png" }] })).toEqual({
+        expect(readSlides({ slides: [{ image: "1.png", title: "One", notes: "", hidden: true, id: 256 }, { image: "2.png" }] })).toEqual({
             slides: [
-                { picture: "1.png", title: "One", notes: "", hidden: true },
+                { picture: "1.png", title: "One", notes: "", hidden: true, id: 256 },
                 { picture: "2.png", title: "", notes: "", hidden: false }
             ]
         })
@@ -189,16 +220,20 @@ describe("the commands", () => {
         queue.send({ command: "READ", path: "b" })
         queue.send({ command: "NEXT" })
         queue.send({ command: "PREV" })
-        for (let i = 0; i < 5; i++) queue.receive("{}\n")
-        expect(sent()).toEqual(["STATE", "NEXT", "PREV", "READ", "READ"])
-        expect(written.slice(3).map((a) => a.path)).toEqual(["a", "b"])
+        queue.send({ command: "SLIDE" })
+        queue.send({ command: "NEXT" })
+        for (let i = 0; i < 7; i++) queue.receive("{}\n")
+        expect(sent()).toEqual(["STATE", "NEXT", "PREV", "NEXT", "READ", "READ", "SLIDE"])
+        expect(written.slice(4, 6).map((a) => a.path)).toEqual(["a", "b"])
     })
 
     it("are dropped with their show, but a file is still read", async () => {
         const running = queue.send({ command: "NEXT" })
         const waiting = queue.send({ command: "NEXT" })
         queue.send({ command: "READ" })
+        const slide = queue.send({ command: "SLIDE" })
         queue.dropSteps()
+        expect(await slide).toEqual({ error: "dropped" })
         queue.send({ command: "STOP" })
         expect(await waiting).toEqual({ error: "dropped" })
 

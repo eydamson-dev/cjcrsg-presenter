@@ -15,7 +15,7 @@ import { clearBackground, clearTimers } from "../../output/clear"
 
 type Item = { id: string; name?: string }
 // isGone: PowerPoint does not run it any more, and its picture is left on the screen
-type Playing = Item & { stat: PowerPointStat; screen?: OutSlide["screen"]; searches: number; isSearching?: boolean; onMonitor?: boolean; isGone?: boolean }
+type Playing = Item & { stat: PowerPointStat; screen?: OutSlide["screen"]; searches: number; isSearching?: boolean; onMonitor?: boolean; windowName?: string; isGone?: boolean }
 
 /** The one that was asked for, until PowerPoint shows it. That takes some seconds. */
 export const openingPowerPoint: Writable<Item | null> = writable(null)
@@ -143,7 +143,7 @@ export function goToEdge(first: boolean) {
 
 // ---- what PowerPoint tells ----
 
-export function receivePowerPoint(state: PowerPointState) {
+export function receivePowerPoint({ slides, ...state }: PowerPointState) {
     // it comes each second
     if (!areObjectsEqual(get(presentationData), state)) presentationData.set(state)
 
@@ -168,12 +168,15 @@ export function receivePowerPoint(state: PowerPointState) {
     if (isNew) playing = { id: state.id, name: (isOpening && opening?.name) || getOutputSlide(getShowing(state.id)[0])?.name, stat: state.stat, searches: 0 }
     playing!.stat = state.stat
     playing!.isGone = false
-    // the output was turned off or on: PowerPoint shows it in another window now
-    if (!isNew && playing!.onMonitor !== undefined && playing!.onMonitor !== state.screen) {
+    // the output was turned off or on, or the file was changed: PowerPoint shows it in another window now
+    const isOtherWindow = (playing!.onMonitor !== undefined && playing!.onMonitor !== state.screen) || (!!playing!.windowName && !!state.windowName && playing!.windowName !== state.windowName)
+    if (!isNew && isOtherWindow) {
         playing = { ...playing!, screen: undefined, searches: 0, isSearching: false }
         removeWindow(state.id)
     }
     playing!.onMonitor = state.screen
+    if (state.windowName) playing!.windowName = state.windowName
+    if (slides) powerPointSlides.update((a) => ({ ...a, [state.id]: { slides } }))
 
     if (isOpening) {
         openingPowerPoint.set(null)
@@ -188,6 +191,8 @@ export function receivePowerPoint(state: PowerPointState) {
     // it can have been changed since the item was opened
     if (isNew) readAgain(state.id)
     if (state.windowName) findWindow(state.windowName)
+    // it is told each second, so it comes when the outputs are not locked any more
+    if (state.changed && !get(outLocked)) sendMain(Main.PRESENTATION_CONTROL, { action: "renew", id: state.id })
 }
 
 /** After something was put on the screen, or taken off. PowerPoint stops when no output shows it any more. */
@@ -296,7 +301,8 @@ async function findWindow(name: string) {
     // Windows can hide the extension
     const named = [name, removeExtension(name)].map((text) => windows.filter((a) => a.name.includes(text))).find((a) => a.length) || []
     // another program can have a file with this name open
-    const found = named.find((a) => a.name.startsWith("PowerPoint")) || named.find((a) => a.name.includes("PowerPoint")) || named[0]
+    // and the user can have it open in PowerPoint: that window starts with the name of the file
+    const found = named.find((a) => a.name.startsWith("PowerPoint") && !a.name.startsWith(name)) || named.find((a) => a.name.includes("PowerPoint")) || named[0]
     if (!found || playing !== mine) return
 
     mine.screen = { id: found.id, name: found.name }

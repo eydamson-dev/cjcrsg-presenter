@@ -256,6 +256,51 @@ describe("Next and Back", () => {
     })
 })
 
+describe("a file that is changed while it plays", () => {
+    it("goes over to it, but only when the outputs are not locked", async () => {
+        await play(2)
+        const changed = () => receivePowerPoint({ id: FILE, changed: true, stat: { state: "running", position: 2, slides: 4 } })
+        outLocked.set(true)
+        changed()
+        expect(asked()).toEqual([])
+        outLocked.set(false)
+        changed()
+        expect(asked()).toEqual([`renew ${FILE}`])
+        // one that was stopped
+        setOutput("slide", null)
+        asked()
+        changed()
+        expect(asked()).toEqual([])
+    })
+    it("has the new pictures and notes, also of the next slide", async () => {
+        await play(1)
+        await settle()
+        const changed = slides.map((a) => ({ ...a, picture: `new ${a.picture}`, notes: `New ${a.notes}` }))
+        receivePowerPoint({ id: FILE, slides: changed, stat: { state: "running", position: 1, slides: 4 } })
+        expect(slide("b").powerPoint).toMatchObject({ picture: "new 1.png", nextPicture: "new 2.png", notes: "New Notes 1", nextNotes: "New Notes 2" })
+        expect((get(powerPointSlides) as any)[FILE].slides).toEqual(changed)
+        expect(get(stores.presentationData as any)).not.toHaveProperty("slides")
+        expect(asked()).toEqual([])
+    })
+    it("shows the window of the new show, and not the one the user works in", async () => {
+        const windows = [
+            { id: "user", name: "PowerPoint course.pptx - PowerPoint" },
+            { id: "old", name: "PowerPoint Slide Show - rad1.pptx" }
+        ]
+        mocks.request.mockImplementation(async (channel: Main) => (channel === Main.POWERPOINT_READ ? { slides } : windows))
+        await play(2)
+        const state = (windowName: string) => receivePowerPoint({ id: FILE, windowName, stat: { state: "running", position: 2, slides: 4 } })
+        state("rad1.pptx")
+        await settle()
+        expect(slide().screen.id).toBe("old")
+
+        windows[1] = { id: "new", name: "PowerPoint Slide Show - PowerPoint course.pptx" }
+        state("PowerPoint course.pptx")
+        await settle()
+        expect(slide().screen.id).toBe("new")
+    })
+})
+
 describe("another item", () => {
     it("goes on when a song or another PowerPoint is opened", async () => {
         await play(2)

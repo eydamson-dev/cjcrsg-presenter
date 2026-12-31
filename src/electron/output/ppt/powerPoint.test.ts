@@ -1,20 +1,27 @@
 import fs from "fs"
 import os from "os"
 import path from "path"
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 // with the stand-in as PowerPoint, in a process of its own as in the app
 const mocks = vi.hoisted(() => {
     process.env.CJCRSG_POWERPOINT = "stand-in"
-    return { displays: [] as any[], outputs: {} as { [id: string]: any }, sent: [] as { id: string; value: any }[], quit: [] as (() => void)[], focused: 0, cache: "" }
+    return { displays: [] as any[], outputs: {} as { [id: string]: any }, sent: [] as { id: string; value: any }[], quit: [] as (() => void)[], focused: 0, cache: "", isLocked: false, idle: 60, control: (_: any) => {} }
 })
 
 vi.mock("electron", () => ({
     app: { isPackaged: false, getAppPath: () => process.cwd(), once: (_: string, run: () => void) => mocks.quit.push(run), off: (_: string, run: () => void) => (mocks.quit = mocks.quit.filter((a) => a !== run)) },
-    screen: { getAllDisplays: () => mocks.displays }
+    screen: { getAllDisplays: () => mocks.displays },
+    powerMonitor: { getSystemIdleTime: () => mocks.idle }
 }))
 vi.mock("../..", () => ({ isWindows: false, getMainWindow: () => ({ getBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }), isMinimized: () => false, focus: () => mocks.focused++ }) }))
-vi.mock("../../IPC/main", () => ({ sendToMain: (id: string, value: any) => mocks.sent.push({ id, value }) }))
+vi.mock("../../IPC/main", () => ({
+    sendToMain: (id: string, value: any) => {
+        mocks.sent.push({ id, value })
+        // as the app does
+        if (value?.changed && !mocks.isLocked) mocks.control({ action: "renew", id: value.id })
+    }
+}))
 vi.mock("../../data/thumbnails", () => ({ getThumbnailFolderPath: () => mocks.cache }))
 vi.mock("../OutputHelper", () => ({
     OutputHelper: {
@@ -27,10 +34,11 @@ vi.mock("../OutputHelper", () => ({
 }))
 
 import { OutputHelper } from "../OutputHelper"
-import { checkPowerPoint, controlPowerPoint, readPowerPoint, startPowerPoint } from "./powerPoint"
+import { checkPowerPoint, controlPowerPoint, readPowerPoint, startPowerPoint, TIMES } from "./powerPoint"
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "powerpoint-test-"))
 mocks.cache = path.join(folder, "cache")
+mocks.control = controlPowerPoint
 
 function file(name: string) {
     const place = path.join(folder, name)
@@ -56,6 +64,8 @@ beforeEach(() => {
     addOutput("church", projector.bounds)
     mocks.sent = []
     mocks.focused = 0
+    mocks.isLocked = false
+    mocks.idle = 60
 })
 afterEach(() => press("stop"))
 afterAll(() => {
@@ -268,6 +278,166 @@ describe("a PowerPoint while something else happens", () => {
         changed()
         await new Promise((resolve) => setTimeout(resolve, 100))
         expect(states()).toHaveLength(told)
+    })
+})
+
+describe("a file that is changed while it plays", () => {
+    const times = { ...TIMES }
+    beforeAll(() => void Object.assign(TIMES, { state: 100, quiet: 300 }))
+    afterAll(() => void Object.assign(TIMES, times))
+
+    const change = (place: string, text: string) => fs.writeFileSync(place, text)
+    /** the pictures and titles the app was told last */
+    const list = () =>
+        states()
+            .filter((a) => a.slides)
+            .at(-1)?.slides as any[] | undefined
+    const titles = () => list()?.map((a) => a.title)
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    const soon = (check: () => void) => vi.waitFor(check, { timeout: 4000, interval: 50 })
+    /** another name of its window: another show */
+    const isRenewed = (times = 1) => expect(last().windowName).toMatch(new RegExp(`^${times}?\\d*-`))
+
+    it("goes over to the new one at the same slide and effect, and tells what is new", async () => {
+        const a = file("saved.pptx")
+        await readPowerPoint({ path: a })
+        await startPowerPoint({ path: a, slide: 3 })
+        await press("next")
+        change(a, "3: New words\n-1")
+        await soon(() => expect(titles()?.[1]).toBe("New words"))
+        expect(last().stat).toMatchObject({ position: 2, slides: 7, click: 1 })
+        isRenewed()
+
+        await press("next")
+        await press("next")
+        expect(last().stat).toMatchObject({ position: 3, click: 0 })
+        // the others are the same as before
+        expect(list()!.every((slide) => fs.existsSync(slide.picture))).toBe(true)
+    })
+
+    it("goes to the nearest slide before it when that one is gone", async () => {
+        const a = file("gone-slide.pptx")
+        await readPowerPoint({ path: a })
+        await startPowerPoint({ path: a, slide: 5 })
+        change(a, "-4\n-5")
+        await soon(() => isRenewed())
+        await soon(() => expect(titles()).toHaveLength(6))
+        expect(last().stat).toMatchObject({ position: 3, slides: 6 })
+    })
+
+    it("waits for a file that is still being written, and goes on with the old one", async () => {
+        const a = file("written.pptx")
+        await startPowerPoint({ path: a, slide: 2 })
+        change(a, "half")
+        await wait(800)
+        await press("next")
+        expect(last()).toMatchObject({ windowName: "written.pptx", stat: { position: 3, slides: 8 } })
+        expect(alerts()).toEqual([])
+
+        change(a, "3: All of it")
+        await soon(() => expect(titles()?.[2]).toBe("All of it"))
+        expect(last().stat.position).toBe(3)
+    })
+
+    it("takes two quick changes at once", async () => {
+        const a = file("twice.pptx")
+        await startPowerPoint({ path: a })
+        change(a, "1: One")
+        await wait(30)
+        change(a, "1: Two")
+        await soon(() => expect(titles()?.[0]).toBe("Two"))
+        await wait(600)
+        const names = new Set(states().map((state) => state.windowName))
+        expect(names.size).toBe(2)
+    })
+
+    it("does not lose a press that comes meanwhile", async () => {
+        const a = file("pressed.pptx")
+        await startPowerPoint({ path: a })
+        mocks.isLocked = true
+        change(a, "1: New")
+        await soon(() => expect(last().changed).toBe(true))
+        await Promise.all([press("next"), controlPowerPoint({ action: "renew", id: a }), press("next")])
+        await soon(() => isRenewed())
+        expect(last().stat.position).toBe(3)
+    })
+
+    it("waits while the outputs are locked, and while somebody types", async () => {
+        const a = file("locked.pptx")
+        await startPowerPoint({ path: a })
+        mocks.isLocked = true
+        change(a, "1: New")
+        await soon(() => expect(last().changed).toBe(true))
+        await wait(500)
+        expect(last().windowName).toBe("locked.pptx")
+
+        mocks.idle = 0
+        mocks.isLocked = false
+        await wait(500)
+        expect(last().windowName).toBe("locked.pptx")
+        mocks.idle = 1
+        await soon(() => isRenewed())
+        expect(last().changed).toBeUndefined()
+    })
+
+    it("does nothing when another file is changed, or its own was only looked at", async () => {
+        const [a, b] = [file("mine.pptx"), file("other.pptx")]
+        await startPowerPoint({ path: a })
+        change(b, "1: New")
+        await controlPowerPoint({ action: "renew", id: b })
+        await controlPowerPoint({ action: "renew", id: a })
+        fs.readFileSync(a)
+        await wait(600)
+        expect(states().some((state) => state.changed || state.slides || state.windowName !== "mine.pptx")).toBe(false)
+    })
+
+    it("stays stopped when it was stopped during the change", async () => {
+        const a = file("stopped.pptx")
+        await startPowerPoint({ path: a })
+        mocks.isLocked = true
+        change(a, "1: New")
+        await soon(() => expect(last().changed).toBe(true))
+        const renewing = controlPowerPoint({ action: "renew", id: a })
+        press("stop")
+        await renewing
+        const told = states().length
+        await wait(500)
+        expect(states()).toHaveLength(told)
+        expect(mocks.outputs.church.behind.at(-1)).toBe("")
+    })
+
+    it("plays what the user has open, tells each change, and goes back to the file when it is closed", async () => {
+        const a = file("open.pptx")
+        await readPowerPoint({ path: a })
+        await startPowerPoint({ path: a, slide: 2 })
+        change(`${a}.open`, "")
+        await soon(() => expect(last().windowName).toBe("open.pptx"))
+        await wait(600)
+
+        change(`${a}.open`, "2: Typed\n7: Also")
+        await soon(() => expect(titles()?.[1]).toBe("Typed"))
+        // it is not seen now, so it comes later
+        await soon(() => expect(titles()?.[6]).toBe("Also"))
+        const picture = list()![1].picture
+        change(`${a}.open`, "2: Typed more\n-1")
+        await soon(() => expect(titles()?.[0]).toBe("Typed more"))
+        expect(last().stat).toMatchObject({ position: 1, slides: 7 })
+        expect(list()![0].picture).not.toBe(picture)
+
+        // closed without saving, and a press comes before anybody has seen it
+        fs.rmSync(`${a}.open`)
+        await press("next")
+        await soon(() => expect(last().stat).toMatchObject({ state: "running", slides: 8 }))
+        await soon(() => expect(titles()?.slice(0, 2)).toEqual(["Walking by faith", "Where are you waiting?"]))
+        expect(states().some((state) => state.stat.state === "closed")).toBe(false)
+    })
+
+    it("does not keep what is not saved for the file", async () => {
+        const a = file("unsaved.pptx")
+        change(`${a}.open`, "1: Not saved")
+        expect((await readPowerPoint({ path: a })).slides![0].title).toBe("Not saved")
+        fs.rmSync(`${a}.open`)
+        expect((await readPowerPoint({ path: a })).slides![0].title).toBe("Walking by faith")
     })
 })
 

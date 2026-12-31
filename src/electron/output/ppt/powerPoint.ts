@@ -2,7 +2,7 @@
 
 import { execFile, spawn } from "child_process"
 import { createHash } from "crypto"
-import { app, screen, type Display } from "electron"
+import { app, powerMonitor, screen, type Display } from "electron"
 import fs from "fs"
 import path from "path"
 import { promisify } from "util"
@@ -12,13 +12,24 @@ import { getThumbnailFolderPath } from "../../data/thumbnails"
 import { sendToMain } from "../../IPC/main"
 import { liesOn } from "../helpers/churchDisplay"
 import { OutputHelper } from "../OutputHelper"
-import { CLOSED, CommandQueue, findMonitorName, getShowDisplay, readError, readSlides, readState, type Answer, type Command, type PowerPointError, type PowerPointSlides, type PowerPointStat } from "./powerPointState"
+import { CLOSED, CommandQueue, FileWatch, findMonitorName, getSeenSlides, getShowDisplay, readError, readSlide, readSlides, readState, type Answer, type Command, type PowerPointError, type PowerPointSlide, type PowerPointSlides, type PowerPointStat } from "./powerPointState"
 
 // made-up slides, so that the screens can be looked at without Windows: config/testing/powerpoint-stand-in.mjs
 const isStandIn = !app.isPackaged && process.env.CJCRSG_POWERPOINT === "stand-in"
 export const drivesPowerPoint = isWindows || isStandIn
 
-const STATE_EVERY = 1000
+// in one place, so the tests do not have to wait for them
+export const TIMES = {
+    state: 1000,
+    // PowerPoint moves the user's own window when a transition ends: until then
+    moving: 250,
+    // after the last change, before all slides are read again
+    quiet: 4000,
+    // of each second, for the slides that are not seen now
+    rest: 600,
+    // a new version of the file takes the focus for a moment. Not while somebody types, but not later than this.
+    typing: 10 * 1000
+}
 // an output needs a moment to cover PowerPoint, or the desktop is seen when the show ends
 const COVER_TIME = 150
 // a file with hundreds of slides
@@ -78,6 +89,8 @@ export async function checkPowerPoint() {
 // ---- the slides of a file ----
 
 const reading = new Map<string, Promise<PowerPointSlides>>()
+// what the app has of each file
+const lastReads = new Map<string, Promise<PowerPointSlides>>()
 
 export async function readPowerPoint(data: { path: string }): Promise<PowerPointSlides> {
     if (!drivesPowerPoint) return { error: "failed" }
@@ -85,18 +98,23 @@ export async function readPowerPoint(data: { path: string }): Promise<PowerPoint
     const stats = await getFile(data.path)
     if ("error" in stats) return stats
 
-    const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
     // two parts, to find the pictures of the same file before it was changed
     const file = hash(data.path)
-    const name = `${file}-${hash(`${stats.size} ${stats.mtimeMs}`)}`
+    const name = `${file}-${hash(getVersion(stats))}`
 
     let read = reading.get(name)
     if (!read) {
         read = readInto(data.path, path.join(getThumbnailFolderPath(), "powerpoint"), name, file).finally(() => reading.delete(name))
         reading.set(name, read)
     }
+    lastReads.set(data.path, read)
     return read
 }
+
+const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
+
+/** empty for a file that is not there, or that has nothing in it yet */
+const getVersion = (stats: fs.Stats | { error: PowerPointError }) => ("error" in stats ? "" : `${stats.size} ${stats.mtimeMs}`)
 
 async function getFile(filePath: string): Promise<fs.Stats | { error: PowerPointError }> {
     try {
@@ -114,7 +132,7 @@ async function readInto(filePath: string, parent: string, name: string, file: st
 
     try {
         const slides: PowerPointSlides = { slides: JSON.parse(await fs.promises.readFile(list, "utf8")) }
-        if (slides.slides.every((a) => fs.existsSync(a.picture))) return slides
+        if (slides.slides.every((a) => a.id !== undefined && fs.existsSync(a.picture))) return slides
     } catch {
         // not read before
     }
@@ -124,15 +142,24 @@ async function readInto(filePath: string, parent: string, name: string, file: st
         // in parts: a press goes before the next one
         let answer: Answer
         const parts: any[] = []
+        let isUnsaved = false
         do {
             answer = await connector().send({ command: "READ", path: filePath, folder, from: parts.length + 1 }, READ_TIME)
             if (Array.isArray(answer.slides)) parts.push(...answer.slides)
+            if (answer.unsaved === true) isUnsaved = true
         } while (!answer.error && answer.more === true && answer.slides?.length)
         const result = readSlides(answer.error ? answer : { ...answer, slides: parts })
         if (result.error) {
             console.error("Could not read the PowerPoint:", answer.error, answer.message)
             await fs.promises.rm(folder, { recursive: true, force: true })
             return result
+        }
+
+        // the user has it open, with changes that are not in the file: not to be found again for the file
+        if (isUnsaved) {
+            const own = `${folder}-${Date.now()}`
+            await fs.promises.rename(folder, own)
+            return { slides: result.slides!.map((a) => ({ ...a, picture: path.join(own, path.basename(a.picture)) })) }
         }
 
         await fs.promises.writeFile(list, JSON.stringify(result.slides))
@@ -152,7 +179,9 @@ async function removeOlder(parent: string, name: string, file: string) {
 
 // ---- the show ----
 
-type Show = { id: string; screen: boolean; monitor: string; position: number; click: number; windowName: string; hasStarted: boolean; sent: Promise<void> }
+type Show = { id: string; screen: boolean; monitor: string; way: Way | null; position: number; click: number; windowName: string; hasStarted: boolean; sent: Promise<void>; stat: PowerPointStat | null; file: FileWatch; isLooking?: boolean; changedSince: number; version: string; isTheirs?: boolean; slides: ShowSlides }
+/** The slides as they are in the show now. `known` is null until what was read before is there. */
+type ShowSlides = { known: Map<number, PowerPointSlide> | null; ids: number[]; isReading: boolean; wasSaved: boolean; changedAt: number; rest: number[]; round: number }
 let playing: Show | null = null
 // asked for, but the file is still looked up: that takes long on a network folder
 let asked: { id: string; file: ReturnType<typeof getFile> } | null = null
@@ -173,21 +202,20 @@ export async function startPowerPoint(data: { path: string; slide?: number; clic
     queue?.dropSteps()
 
     let isSent: () => void = () => null
-    const show: Show = { id: data.path, screen: false, monitor: "", position: data.slide || 1, click: data.click || 0, windowName: "", hasStarted: false, sent: new Promise((resolve) => (isSent = resolve)) }
+    const show: Show = { id: data.path, screen: false, monitor: "", position: data.slide || 1, click: data.click || 0, windowName: "", hasStarted: false, sent: new Promise((resolve) => (isSent = resolve)), way: null, stat: null, file: new FileWatch(getVersion(file)), changedSince: 0, version: "", slides: { known: null, ids: [], isReading: false, wasSaved: true, changedAt: 0, rest: [], round: 0 } }
     playing = show
 
     const { way, outputs } = await chooseWay()
     if (show !== playing) return isSent()
     show.screen = way.mode === "screen"
     show.monitor = way.mode === "screen" ? way.monitor : ""
+    show.way = way
     // the show before ends first when this one starts
     placeOutputs(outputs)
     await covered
     if (show !== playing) return isSent()
 
-    // both at once, so a press meanwhile comes after them
-    const starting = move({ command: "START", path: data.path, ...way })
-    const going = show.position > 1 || show.click ? move({ command: "GOTO", slide: show.position, click: show.click }) : null
+    const starting = move({ command: "START", path: data.path, ...way, slide: show.position, click: show.click })
     isSent()
 
     const started = await starting
@@ -197,12 +225,10 @@ export async function startPowerPoint(data: { path: string; slide?: number; clic
         return ended(show, readError(started))
     }
 
-    const stat = (going && readState(await going)) || readState(started)
-    if (show !== playing) return
     // before the app hears of it, so the output shows PowerPoint as soon as it has the slide
     uncover()
-    received(show, stat, started)
-    lookAgain(show)
+    received(show, started)
+    lookAgain(show, started)
 }
 
 const STEPS: { [action: string]: (data: { slide?: number }) => Command } = {
@@ -215,6 +241,7 @@ const STEPS: { [action: string]: (data: { slide?: number }) => Command } = {
 
 export async function controlPowerPoint(data: { action: string; slide?: number; id?: string }) {
     if (data.action === "stop") return stopPowerPoint(data.id)
+    if (data.action === "renew") return renew(data.id)
     if (!(data.action in STEPS)) return console.error("MISSING PRESENTATION CONTROL")
 
     await asked?.file
@@ -224,7 +251,8 @@ export async function controlPowerPoint(data: { action: string; slide?: number; 
     if (show !== playing) return
 
     const answer = await move(STEPS[data.action](data))
-    received(show, readState(answer), answer)
+    received(show, answer)
+    if (answer.moving === true && show === playing) lookAgain(show, answer)
 }
 
 function stopPowerPoint(id?: string) {
@@ -233,39 +261,232 @@ function stopPowerPoint(id?: string) {
     finish()
 }
 
-/** PowerPoint comes to the front with each step. What the user types must never land in it. */
+/** PowerPoint comes to the front with each step. What the user types must never land in it, but who works in PowerPoint goes on there. */
 async function move(command: Command): Promise<Answer> {
     const answer = await connector().send(command)
+    if (answer.typing === true || answer.error === "busy") return answer
     const window = getMainWindow()
     if (window && !window.isMinimized()) window.focus()
     return answer
 }
 
-function received(show: Show, stat: PowerPointStat | null, answer: Answer) {
+function received(show: Show, answer: Answer) {
+    const stat = readState(answer)
     // a late answer of a show that was stopped, or replaced
     if (show !== playing || !stat) return
-    if (stat.state === "closed") return ended(show)
+    if (stat.state === "closed") {
+        closed(show, answer).catch((err) => console.error("Could not end or restart the PowerPoint:", err))
+        return
+    }
 
     show.hasStarted = true
+    show.stat = stat
+    if (typeof answer.theirs === "boolean") show.isTheirs = answer.theirs
     show.position = stat.position
     show.click = stat.click || 0
     if (typeof answer.name === "string") show.windowName = answer.name
-    sendToMain(ToMain.PRESENTATION_STATE, { id: show.id, stat, screen: show.screen, windowName: show.windowName })
+    tell(show)
+}
+
+function tell(show: Show, slides?: PowerPointSlide[]) {
+    if (!show.stat) return
+    sendToMain(ToMain.PRESENTATION_STATE, { id: show.id, stat: show.stat, screen: show.screen, windowName: show.windowName, ...(show.changedSince && { changed: true }), ...(slides && { slides }) })
+}
+
+async function closed(show: Show, answer: Answer) {
+    if (show.isTheirs) {
+        // only this one tells why
+        const isFileClosed = answer.closedFile ?? (await queue?.send({ command: "STATE" }))?.closedFile
+        if (show !== playing) return
+        if (isFileClosed === true) return startAgain(show)
+    }
+    ended(show)
+}
+
+/** in another window, or after the user closed the file: where it was */
+async function startAgain(show: Show) {
+    const file = await getFile(show.id)
+    // another one that was asked for goes on
+    if (show !== playing || asked) return
+    if ("error" in file) return ended(show, file.error)
+    await startPowerPoint({ path: show.id, slide: show.position, click: show.click })
+    // the app has the slides of the show before, also what was not saved
+    if (playing?.id === show.id && playing !== show) playing.slides = { ...show.slides, isReading: false, wasSaved: false, changedAt: Date.now() }
 }
 
 /** a click in PowerPoint itself is seen too, and a show that was closed there */
-function lookAgain(show: Show) {
+function lookAgain(show: Show, last?: Answer) {
     if (show !== playing) return
     if (nextLook) clearTimeout(nextLook)
 
-    nextLook = setTimeout(async () => {
-        // it goes before the parts of a file that is being read
-        if (queue) {
-            const answer = await queue.send({ command: "STATE" })
-            received(show, readState(answer), answer)
+    nextLook = setTimeout(
+        async () => {
+            // it goes before the parts of a file that is being read
+            if (queue) {
+                const answer = await queue.send({ command: "STATE" })
+                received(show, answer)
+                // they take their time, and the state is asked for meanwhile
+                lookForNewFile(show, answer)
+                readChanges(show, answer).catch((err) => console.error("Could not read the changes in the PowerPoint:", err))
+                return lookAgain(show, answer)
+            }
+            lookAgain(show)
+        },
+        last?.moving === true ? TIMES.moving : TIMES.state
+    )
+}
+
+// ---- a file that is changed while it plays ----
+
+/** Saved on another computer, or opened by the user: then the show goes over to it. */
+async function lookForNewFile(show: Show, answer: Answer) {
+    if (show !== playing || show.isLooking || show.isTheirs || typeof answer.opened !== "boolean") return
+
+    show.isLooking = true
+    const file = await getFile(show.id)
+    show.isLooking = false
+    if (show !== playing || show.isTheirs) return
+
+    const version = getVersion(file)
+    // the user's own window is another version of it
+    show.version = version && answer.opened ? `${version} open` : version
+    const isChanged = show.file.isChanged(show.version)
+    const isNew = isChanged !== !!show.changedSince
+    if (!isNew) return
+    show.changedSince = isChanged ? Date.now() : 0
+    tell(show)
+}
+
+/** The app asks for it each second, as long as it waits and the outputs are not locked. */
+async function renew(id?: string) {
+    const show = playing
+    if (!show?.way || show.id !== id || asked || !show.changedSince || show.isLooking || show.isTheirs) return
+    if (powerMonitor.getSystemIdleTime() < 1 && Date.now() - show.changedSince < TIMES.typing) return
+
+    // nothing else looks for the file meanwhile
+    show.isLooking = true
+    show.changedSince = 0
+    const { version } = show
+    // the app can have been moved
+    const way = show.way.mode === "window" ? { ...show.way, bounds: getMainWindow()?.getBounds() } : show.way
+
+    // the one that plays goes on until the new one is there, and also when that cannot be opened
+    const answer = await move({ command: "START", path: show.id, ...way, renew: true })
+    show.isLooking = false
+    if (show !== playing) return
+    if (!readState(answer) || answer.error) {
+        console.warn("Could not go over to the new PowerPoint:", answer.error, answer.message)
+        return show.file.couldNotShow(version)
+    }
+
+    show.file.shows(version)
+    show.slides.changedAt = Date.now()
+    show.slides.wasSaved = false
+    received(show, answer)
+}
+
+/** One slide at a time, so a press never waits: first what is seen now, and the others when the changes have stopped. */
+async function readChanges(show: Show, answer: Answer) {
+    const { slides } = show
+    // PowerPoint is slow during a transition
+    if (show !== playing || !show.stat || slides.isReading || answer.running !== true || answer.moving === true) return
+
+    const isSaved = answer.saved !== false
+    // since the last time nothing can have been changed
+    if (isSaved && slides.wasSaved && !slides.changedAt && !slides.rest.length) return
+
+    slides.isReading = true
+    try {
+        if (!slides.known) {
+            slides.known = await getKnown(show)
+            slides.ids = [...slides.known.keys()]
+            // what was read before can be the file without what is not saved
+            if (!isSaved) slides.changedAt ||= 1
         }
-        lookAgain(show)
-    }, STATE_EVERY)
+        const { known } = slides
+        const order = await connector().send({ command: "ORDER" })
+        if (show !== playing || !Array.isArray(order.ids)) return
+
+        const ids: number[] = order.ids
+        let isChanged = ids.join() !== slides.ids.join()
+        slides.ids = ids
+        slides.rest = slides.rest.filter((id) => ids.includes(id))
+
+        const read = async (id: number) => {
+            const isNew = await readAgain(show, id)
+            if (isNew) isChanged = true
+        }
+
+        const seen = getSeenSlides(ids, show.stat.position, (id) => !!known.get(id)?.hidden)
+        // and the one that is open in the user's own window
+        if (ids.includes(answer.edited)) seen.push(answer.edited)
+        for (const id of new Set(seen)) await read(id)
+
+        // nothing tells that something was changed on another slide, so each has its turn
+        const missing = ids.filter((id) => !known.has(id))
+        const others = missing.length ? missing : slides.rest.length ? slides.rest : ids.length ? [ids[slides.round++ % ids.length]] : []
+        const until = Date.now() + TIMES.rest
+        for (const id of [...others]) {
+            if (show !== playing || Date.now() > until) break
+            await read(id)
+            slides.rest = slides.rest.filter((a) => a !== id)
+        }
+        if (show !== playing) return
+
+        if (isChanged) {
+            slides.changedAt = Date.now()
+            // with those that are not read yet, or the numbers would be wrong
+            tell(
+                show,
+                ids.map((id) => known.get(id) || { picture: "", title: "", notes: "", hidden: false, id })
+            )
+        } else if (slides.changedAt && Date.now() - slides.changedAt >= TIMES.quiet) {
+            slides.changedAt = 0
+            slides.rest = [...ids]
+        }
+        slides.wasSaved = isSaved
+    } finally {
+        slides.isReading = false
+    }
+}
+
+const getOwnFolder = (show: Show) => path.join(getThumbnailFolderPath(), "powerpoint", `${hash(show.id)}-now`)
+
+async function getKnown(show: Show) {
+    // not read now, as that would be the new version, and the app would not hear what is new
+    const before = await lastReads.get(show.id)
+    const known = new Map((before?.slides || []).filter((a) => a.id !== undefined).map((a) => [a.id!, a]))
+
+    // those of the show before
+    await fs.promises.rm(getOwnFolder(show), { recursive: true, force: true })
+    await fs.promises.mkdir(getOwnFolder(show), { recursive: true })
+    return known
+}
+
+/** Returns if it is another one than before. A new picture has a new name, or the app would show the old one. */
+async function readAgain(show: Show, id: number) {
+    const image = path.join(getOwnFolder(show), `${id}-${Date.now()}.png`)
+    const answer = await connector().send({ command: "SLIDE", id, image })
+    if (show !== playing || typeof answer.slide?.image !== "string") return false
+
+    const slide = readSlide(answer.slide)
+    const before = show.slides.known!.get(id)
+    if (before && (await isSameFile(before.picture, slide.picture))) {
+        await fs.promises.rm(slide.picture, { force: true })
+        slide.picture = before.picture
+        if (before.title === slide.title && before.notes === slide.notes && before.hidden === slide.hidden) return false
+    }
+    show.slides.known!.set(id, slide)
+    return true
+}
+
+async function isSameFile(a: string, b: string) {
+    try {
+        const [first, second] = await Promise.all([a, b].map((file) => fs.promises.readFile(file)))
+        return first.equals(second)
+    } catch {
+        return false
+    }
 }
 
 function ended(show: Show, error?: PowerPointError) {
@@ -282,6 +503,7 @@ function notStarted(id: string, error: PowerPointError) {
 }
 
 function finish() {
+    const wasTheirs = playing?.isTheirs
     playing = null
     if (nextLook) clearTimeout(nextLook)
 
@@ -291,7 +513,10 @@ function finish() {
     covered.then(() => {
         // also after it was closed in PowerPoint: this closes the file, and PowerPoint when nobody else uses it.
         // One that starts meanwhile ends the show before it by itself.
-        if (!playing) queue?.send({ command: "STOP" })
+        if (playing || !queue) return
+        // the user's own window comes to the front when its show ends
+        if (wasTheirs) move({ command: "STOP" })
+        else queue.send({ command: "STOP" })
     })
 }
 
@@ -310,7 +535,6 @@ async function follow() {
     if (show !== playing) return
 
     const { way, outputs } = await chooseWay()
-    const file = await getFile(show.id)
     // another one that was asked for chooses its own way
     if (show !== playing || asked) return
 
@@ -322,8 +546,7 @@ async function follow() {
     }
 
     // a show cannot change its window: it starts again where it was
-    if ("error" in file) return ended(show, file.error)
-    await startPowerPoint({ path: show.id, slide: show.position, click: show.click })
+    await startAgain(show)
 }
 
 type Way = { mode: "screen"; monitor: string } | { mode: "window"; bounds?: Electron.Rectangle }

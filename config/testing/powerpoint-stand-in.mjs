@@ -13,8 +13,16 @@
 //   "slow"      each answer takes 3 seconds
 //   "ends10"    the show is closed in PowerPoint, 10 seconds after the start. Any number will do.
 //   "broken"    it cannot be opened
+//
+// The text in the file changes slides, one to a line, also while it plays:
+//
+//   2: Any words    the title of slide 2
+//   -3              slide 3 is gone
+//   half            it is not written completely, so it cannot be opened
+//
+// A second file with ".open" after its name is the user who has it open in PowerPoint. What is in that one shows at once.
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { createInterface } from "node:readline"
 
@@ -31,7 +39,16 @@ const SLIDES = [
 const EFFECTS = { 3: 2 }
 
 const has = (path, word) => basename(path).toLowerCase().includes(word)
-const count = (path) => (has(path, "many") ? 100 : SLIDES.length)
+const isOpen = (path) => existsSync(`${path}.open`)
+const textOf = (path) => readFileSync(isOpen(path) ? `${path}.open` : path, "utf8")
+
+/** the slides with the changes of this text: { number, title } */
+function slidesOf(path, text) {
+    const lines = text.split("\n")
+    return Array.from({ length: has(path, "many") ? 100 : SLIDES.length }, (_, i) => i + 1)
+        .filter((number) => !lines.includes(`-${number}`))
+        .map((number) => ({ number, title: lines.find((a) => a.startsWith(`${number}: `))?.slice(`${number}: `.length) ?? slideAt(number)[0] }))
+}
 const isHidden = (path, number) => has(path, "hidden") && [4, 8].includes(number)
 const slideAt = (number) => SLIDES[(number - 1) % SLIDES.length]
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -44,8 +61,8 @@ const BACKGROUNDS = {
     picture: '<rect width="100%" height="100%" fill="#f3b562"/><rect y="45%" width="100%" height="55%" fill="#7a9e4b"/><rect y="60%" width="100%" height="40%" fill="#4e6e30"/>'
 }
 
-function draw(number, width, height) {
-    const [title, lines, kind] = slideAt(number)
+function draw({ number, title }, width, height) {
+    const [, lines, kind] = slideAt(number)
     const isList = kind === "list"
     const place = isList ? 'x="58"' : 'x="50%" text-anchor="middle"'
     const top = isList ? 112 : height / 2 + (lines.length ? 0 : 20)
@@ -57,21 +74,34 @@ let show = null
 
 function open(path) {
     if (!existsSync(path)) throw problem("no-file")
-    if (has(path, "broken")) throw problem("cannot-open")
+    const text = textOf(path)
+    if (has(path, "broken") || text.startsWith("half")) throw problem("cannot-open")
+    return text
 }
+
+/** those of the show: from the user's own window as they are now, or as they were when it started */
+const playing = () => slidesOf(show.path, show.isTheirs ? textOf(show.path) : show.text)
+const indexOf = (slides, number) => slides.findIndex((a) => a.number === number)
 
 function state() {
     if (show?.endsAt < Date.now()) show = null
-    if (!show) return { running: false }
+    if (show?.isTheirs && !isOpen(show.path)) return { running: false, closedFile: true }
+    if (!show) return { running: false, closedFile: false }
 
-    const clicks = EFFECTS[show.position] || 0
-    const { path, position, click } = show
-    return { running: true, name: basename(path), state: 1, slides: count(path), position, click, clicks, atEnd: !visible(position, 1) && click >= clicks }
+    const slides = playing()
+    // PowerPoint goes to the one that took its place
+    if (indexOf(slides, show.number) < 0) goTo((slides.find((a) => a.number > show.number) || slides.at(-1)).number)
+
+    const { path, number, click, isTheirs, name } = show
+    const clicks = EFFECTS[number] || 0
+    const user = isTheirs ? { saved: false, edited: number } : { opened: isOpen(path) }
+    return { running: true, name, state: 1, slides: slides.length, position: indexOf(slides, number) + 1, click, clicks, atEnd: !visible(number, 1) && click >= clicks, theirs: isTheirs, moving: false, typing: false, ...user }
 }
 
 /** the next slide in this direction that is not hidden */
 function visible(from, step) {
-    for (let i = from + step; i >= 1 && i <= count(show.path); i += step) if (!isHidden(show.path, i)) return i
+    const slides = playing()
+    for (let i = indexOf(slides, from) + step; slides[i]; i += step) if (!isHidden(show.path, slides[i].number)) return slides[i].number
     return 0
 }
 
@@ -81,32 +111,52 @@ function move(action) {
     return state()
 }
 
-const goTo = (position, click = 0) => Object.assign(show, { position, click })
+/** where the show is, in the new version */
+function placeInNew(slides) {
+    const { number, click } = show
+    if (indexOf(slides, number) >= 0) return { number, click }
+    return { number: slides.findLast((a) => a.number < number)?.number || slides[0].number, click: 0 }
+}
+
+function picture(path, slide, image) {
+    const height = has(path, "4x3") ? 720 : 540
+    writeFileSync(image, draw(slide, 960, height))
+    const notes = slide.number === 2 && has(path, "long") ? Array(60).fill(SLIDES[2][3]).join("\n\n") : slideAt(slide.number)[3]
+    return { image, id: slide.number, title: slide.title, notes, hidden: isHidden(path, slide.number) }
+}
+
+const goTo = (number, click = 0) => Object.assign(show, { number, click })
+
+let copies = 0
 
 const COMMANDS = {
     CHECK: () => ({ installed: true }),
     READ({ path, folder, from = 1 }) {
-        open(path)
+        const all = slidesOf(path, open(path))
         mkdirSync(folder, { recursive: true })
-        const width = 960
-        const height = has(path, "4x3") ? 720 : 540
 
         // in parts of 3, as the real one answers after a while
-        const length = Math.min(3, count(path) - from + 1)
-        const slides = Array.from({ length }, (_, i) => {
-            const number = from + i
-            const [title, , , notes] = slideAt(number)
-            const image = join(folder, `${number}.svg`)
-            writeFileSync(image, draw(number, width, height))
-            const isLong = number === 2 && has(path, "long")
-            return { image, title, notes: isLong ? Array(60).fill(SLIDES[2][3]).join("\n\n") : notes, hidden: isHidden(path, number) }
-        })
-        return { slides, width, height, more: from + length <= count(path) }
+        const part = all.slice(from - 1, from + 2)
+        const slides = part.map((slide, i) => picture(path, slide, join(folder, `${from + i}.svg`)))
+        return { slides, width: 960, height: has(path, "4x3") ? 720 : 540, more: from + part.length <= all.length, unsaved: isOpen(path) }
     },
-    START({ path }) {
-        show = null
-        open(path)
-        show = { path, position: 1, click: 0, endsAt: Date.now() + Number(/ends(\d+)/.exec(basename(path))?.[1] || Infinity) * 1000 }
+    ORDER() {
+        if (!state().running) throw problem("not-running")
+        return { ids: playing().map((a) => a.number) }
+    },
+    SLIDE({ id, image }) {
+        if (!state().running) throw problem("not-running")
+        const slide = playing().find((a) => a.number === id)
+        return slide ? { slide: picture(show.path, slide, image.replace(/png$/, "svg")) } : { gone: true }
+    },
+    START({ path, slide = 1, click = 0, renew }) {
+        const text = renew && show ? open(path) : ((show = null), open(path))
+        const slides = slidesOf(path, text)
+        const place = show ? placeInNew(slides) : { number: slides[Math.min(slide, slides.length) - 1].number, click }
+        const isTheirs = isOpen(path)
+        // a copy has another name each time
+        const name = show && !isTheirs ? `${++copies}-${basename(path)}` : basename(path)
+        show = { path, text, isTheirs, name, ...place, endsAt: show?.endsAt ?? Date.now() + Number(/ends(\d+)/.exec(basename(path))?.[1] || Infinity) * 1000 }
         return state()
     },
     NEXT: () =>
@@ -114,20 +164,21 @@ const COMMANDS = {
             const { click, clicks, atEnd } = state()
             if (atEnd) return
             if (click < clicks) show.click++
-            else goTo(visible(show.position, 1))
+            else goTo(visible(show.number, 1))
         }),
     PREV: () =>
         move(() => {
-            const before = visible(show.position, -1)
+            const before = visible(show.number, -1)
             if (show.click) show.click--
             else if (before) goTo(before, EFFECTS[before] || 0)
         }),
     GOTO: ({ slide, click = 0 }) =>
         move(() => {
-            if (!(slide >= 1 && slide <= count(show.path))) throw problem("failed")
-            goTo(slide, click)
+            const found = playing()[slide - 1]
+            if (!found) throw problem("failed")
+            goTo(found.number, click)
         }),
-    FIRST: () => move(() => goTo(1)),
+    FIRST: () => move(() => goTo(playing()[0].number)),
     STATE: state,
     STOP() {
         show = null
