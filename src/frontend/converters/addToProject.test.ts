@@ -26,4 +26,14 @@ describe("add files to the service", () => {
         addToProject("ppt", ["/a/Last.pptx"])
         expect(names()).toEqual(["Hymn", "Sermon", "Notices", "Last"])
     })
+
+    it("opens the last new one where it is", () => {
+        activeProject.set("service")
+        projects.set({ service: { shows: [{ name: "Hymn" }, { name: "Notices" }] } })
+
+        addToProject("ppt", ["/a/One.pptx", "/a/Two.pptx"], 1)
+        expect(get(stores.activeShow as any)).toMatchObject({ name: "Two", index: 2 })
+        addToProject("ppt", ["/a/Last.pptx"])
+        expect(get(stores.activeShow as any)).toMatchObject({ name: "Last", index: 4 })
+    })
 })

@@ -232,6 +232,19 @@ describe("the church's screen", () => {
         expect(notes.onTop).toBe(true)
     })
 
+    it("has an output of the stage that is turned on later below PowerPoint", async () => {
+        await startPowerPoint({ path: file("a.pptx") })
+        addOutput("notes", projector.bounds, { isStage: true })
+        const changed = () => (OutputHelper.Visibility as any).shownChanged()
+        changed()
+        await vi.waitFor(() => expect(mocks.outputs.notes.onTop).toBe(false))
+        expect(church().onTop).toBe(true)
+
+        mocks.outputs.notes.isOn = false
+        changed()
+        await vi.waitFor(() => expect(mocks.outputs.notes.onTop).toBe(true))
+    })
+
     it("is not used with one monitor", async () => {
         mocks.displays = [laptop]
         await startPowerPoint({ path: file("a.pptx") })

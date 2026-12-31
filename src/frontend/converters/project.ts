@@ -159,7 +159,8 @@ export function addToProject(type: ShowType | null, filePaths: string[], index?:
 
     // open project item
     const lastItem = newProjectItems[newProjectItems.length - 1]
-    activeShow.set({ ...lastItem, index: project.data.length - 1 })
+    const lastIndex = Math.min(index ?? projectShows.length, projectShows.length) + newProjectItems.length - 1
+    activeShow.set({ ...lastItem, index: lastIndex })
 }
 
 export function addProjectItem(data: ProjectShowRef) {

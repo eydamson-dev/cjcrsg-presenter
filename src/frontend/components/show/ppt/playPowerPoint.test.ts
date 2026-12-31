@@ -180,6 +180,18 @@ describe("locked while one is opening", () => {
         tell(2)
         expect(await press("next")).toEqual(["next"])
     })
+    it("reads the file again when it starts again, as it can have been changed", async () => {
+        await play(2)
+        startPowerPoint(items[2])
+        outLocked.set(true)
+        outLocked.set(false)
+        const changed = slides.map((a) => ({ ...a, notes: `New ${a.notes}` }))
+        mocks.request.mockImplementation(async (channel: Main) => (channel === Main.POWERPOINT_READ ? { slides: changed } : []))
+        await press("next")
+        tell(2)
+        await settle()
+        expect(slide().powerPoint.notes).toBe("New Notes 2")
+    })
 })
 
 describe("the window of PowerPoint", () => {

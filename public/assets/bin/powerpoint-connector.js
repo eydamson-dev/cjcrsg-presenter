@@ -66,13 +66,13 @@ function isBusy(error) {
     return error.number === -2147418111 /* RPC_E_CALL_REJECTED */ || error.number === -2147417846 /* RPC_E_SERVERCALL_RETRYLATER */
 }
 
-function patient(action) {
+function patient(action, limit) {
     var started = new Date().getTime()
     while (true) {
         try {
             return action()
         } catch (e) {
-            if (!isBusy(e) || new Date().getTime() - started > PATIENCE) throw e
+            if (!isBusy(e) || new Date().getTime() - started > (limit || PATIENCE)) throw e
             WScript.Sleep(100)
         }
     }
@@ -154,7 +154,13 @@ function openedByUser(path) {
     return null
 }
 
-// Returns { path, presentation, copy, isTheirs }
+/** Its last slide goes on to the black "End of slide show" page by itself */
+function isTimed(presentation) {
+    if (!presentation.Slides.Count || presentation.SlideShowSettings.LoopUntilStopped !== FALSE) return false
+    return presentation.Slides.Item(lastSlide(presentation)).SlideShowTransition.AdvanceOnTime !== FALSE
+}
+
+// Returns { path, presentation, copy, isTheirs, passedOver: the user has it open, but the copy is played }
 function openFile(path) {
     powerPoint()
     path = files.GetAbsolutePathName(path)
@@ -164,7 +170,13 @@ function openFile(path) {
     var theirs = patient(function () {
         return openedByUser(path)
     })
-    if (theirs) return { path: path, presentation: theirs, copy: "", isTheirs: true }
+    // The time of a last slide must be taken off for the show, and never in the user's file: the saved one is played then
+    var passedOver =
+        !!theirs &&
+        patient(function () {
+            return isTimed(theirs)
+        })
+    if (theirs && !passedOver) return { path: path, presentation: theirs, copy: "", isTheirs: true }
 
     // Never the file itself: who opens it while it is open here gets this one, and cannot save
     var copy = files.BuildPath(files.GetSpecialFolder(2), files.GetTempName().replace(/\.tmp$/, "") + "." + files.GetExtensionName(path))
@@ -179,7 +191,7 @@ function openFile(path) {
             app.DisplayAlerts = 1 // ppAlertsNone
             app.AutomationSecurity = 3 // msoAutomationSecurityForceDisable: no macros
             // with a password in the name, a locked file gives an error and not a window that asks for it
-            return { path: path, presentation: app.Presentations.Open(copy + "::-::", TRUE, FALSE, FALSE), copy: copy, isTheirs: false }
+            return { path: path, presentation: app.Presentations.Open(copy + "::-::", TRUE, FALSE, FALSE), copy: copy, isTheirs: false, passedOver: passedOver }
         })
     } catch (e) {
         removeFile(copy)
@@ -313,14 +325,18 @@ function readOrder() {
 
 // ---- the show ----
 
-// the file of openFile, with { held: the last slide with its time taken off, position, shown, moving, places }
+// the file of openFile, with { data: of START, position, shown, moving, places }
 var playing = null
 
 function showWindow() {
     if (!playing) return null
     try {
-        return playing.presentation.SlideShowWindow
+        return patient(function () {
+            return playing.presentation.SlideShowWindow
+        })
     } catch (e) {
+        // PowerPoint did not say that there is none
+        if (isBusy(e)) throw e
         return null
     }
 }
@@ -364,18 +380,28 @@ function writeOption(name, value) {
 
 function startShow(data) {
     var before = data.renew ? playing : null
+    // before a show ends, as that brings the user's own window to the front
+    var typing = userWindow()
     if (!before) endShow()
 
-    var typing = userWindow()
-    var file = openFile(data.path)
-    var place = before && showWindow() ? placeInNew(before, file.presentation) : { slide: data.slide || 1, click: data.click || 0 }
     var shown = before && showWindow()
+    var file = openFile(data.path)
+    var place = { slide: data.slide || 1, click: data.click || 0 }
+    try {
+        if (shown) place = placeInNew(before, file.presentation)
+    } catch (e) {
+        closeFile(file)
+        throw e
+    }
+    file.data = data
     playing = file
     try {
         runShow(data, place, shown)
     } catch (e) {
         // the one before goes on
-        endShow()
+        try {
+            endShow()
+        } catch (busy) {}
         playing = before
         if (!before) stopShow()
         throw e
@@ -383,7 +409,9 @@ function startShow(data) {
 
     if (before) {
         playing = before
-        endShow()
+        try {
+            endShow()
+        } catch (e) {}
         playing = file
     }
     return giveBack(typing)
@@ -485,26 +513,14 @@ function unchanged(action) {
 
 /** A last slide with a time goes on to the black "End of slide show" page by itself. The user can add another last one meanwhile. */
 function holdLast(index, loops) {
-    var slide = playing.presentation.Slides.Item(index)
-    if (playing.held && (loops || playing.held.id !== slide.SlideID)) releaseLast()
-    if (loops || playing.held || slide.SlideShowTransition.AdvanceOnTime === FALSE) return
+    // never in the user's own file
+    if (playing.isTheirs || loops) return
+    var transition = playing.presentation.Slides.Item(index).SlideShowTransition
+    if (transition.AdvanceOnTime === FALSE) return
 
-    playing.held = { id: slide.SlideID, slide: slide }
     unchanged(function () {
-        slide.SlideShowTransition.AdvanceOnTime = FALSE
+        transition.AdvanceOnTime = FALSE
     })
-}
-
-function releaseLast() {
-    var held = playing.held
-    playing.held = null
-    try {
-        unchanged(function () {
-            held.slide.SlideShowTransition.AdvanceOnTime = TRUE
-        })
-    } catch (e) {
-        // the user removed it
-    }
 }
 
 // ---- the user who works in PowerPoint meanwhile ----
@@ -512,10 +528,12 @@ function releaseLast() {
 /** The window that the user types in. PowerPoint pauses the effects then, and a key must never land in the show. */
 function userWindow() {
     try {
-        if (app.Active === FALSE) return null
-        var show = showWindow()
-        if (show && show.Active !== FALSE) return null
-        return app.ActiveWindow
+        return patient(function () {
+            if (app.Active === FALSE) return null
+            var show = showWindow()
+            if (show && show.Active !== FALSE) return null
+            return app.ActiveWindow
+        })
     } catch (e) {
         return null
     }
@@ -592,8 +610,14 @@ function showState(afterStep) {
         return { running: false, closedFile: !!playing && playing.isTheirs && !isAlive(playing) }
     }
 
-    var view = show.View
     var presentation = playing.presentation
+    // a time was given to the last slide of the user's file: the saved one takes its place
+    if (playing.isTheirs && !afterStep && isTimed(presentation)) {
+        playing.data.renew = true
+        return startShow(playing.data)
+    }
+
+    var view = show.View
     var last = lastSlide(presentation)
     var loops = presentation.SlideShowSettings.LoopUntilStopped !== FALSE
 
@@ -625,7 +649,7 @@ function showState(afterStep) {
     if (playing.isTheirs) {
         out.saved = presentation.Saved !== FALSE
         out.edited = editedSlide(presentation)
-    } else out.opened = !!openedByUser(playing.path)
+    } else out.opened = !playing.passedOver && !!openedByUser(playing.path)
     return out
 }
 
@@ -707,13 +731,15 @@ function endShow() {
     var show = showWindow()
     var places = takePlaces()
     var shown = shownSlide()
-    if (playing && playing.held) releaseLast()
     if (show) {
         try {
             patient(function () {
                 show.View.Exit()
             })
-        } catch (e) {}
+        } catch (e) {
+            // it is still there, and can be asked for again
+            if (isBusy(e)) throw e
+        }
     }
     putBack(places, shown)
     if (playing) closeFile(playing)
@@ -793,4 +819,4 @@ while (!WScript.StdIn.AtEndOfStream) {
 
 // the app was closed, or it crashed: nothing may stay on the screen
 for (var folder in reading) endReading(folder)
-stopShow()
+patient(stopShow, 60000)

@@ -56,7 +56,7 @@ user has open, works. So the ways with a copy after each change, and after a sav
 | Slide 4 shows, and is gone in the new file | Slide 3 |
 | A file of which only the first 9000 bytes are there | An error, the show goes on |
 | The user closes the file while it plays | The show is gone with it. It starts again from the saved file at the same slide. The desktop can be seen for up to two seconds |
-| After `STOP`, and when the app crashes | The user's window is at its slide, `Saved`, the settings and the time of the last slide are as before |
+| After `STOP`, and when the app crashes | The user's window is at its slide, `Saved` and the settings are as before |
 | `GotoClick`: start at slide 5 after 2 of 3 effects | Right, but it plays the last effect again. `GotoClick` of the next one and then `Previous` shows it at its end. `-2`, "after all", shows nothing |
 | A file of 60 slides read in 3 parts, `NEXT` after each | Each press worked and answered in 60 to 580 ms |
 
@@ -68,7 +68,8 @@ user has open, works. So the ways with a copy after each change, and after a sav
   show takes the focus for a moment. NDI and OBS show the picture of the slide until the new window is found.
 - **What the app reads again:** the slide that shows, the next one and the one open in the user's window each second, one other in turn, and all of them
   4 seconds after the last change. A picture that is the same is not sent.
-- **A last slide with a time:** the time is taken off in the user's file while it plays. Undo in PowerPoint can have that as a step.
+- **A last slide with a time:** the time is taken off in the copy that plays, never in the user's file, as a save during the show would keep that. So a file
+  that the user has open with such a slide is not played: the saved file is, and changes show after a save. A time that is given during the show makes it go over.
 - **OneDrive:** PowerPoint can give a web address for a file that is open from there. It is not found as the same file then, and changes show after a save.
   This was not tried.
 

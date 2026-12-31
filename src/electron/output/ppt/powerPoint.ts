@@ -264,10 +264,14 @@ function stopPowerPoint(id?: string) {
 /** PowerPoint comes to the front with each step. What the user types must never land in it, but who works in PowerPoint goes on there. */
 async function move(command: Command): Promise<Answer> {
     const answer = await connector().send(command)
-    if (answer.typing === true || answer.error === "busy") return answer
+    takeFocus(answer)
+    return answer
+}
+
+function takeFocus(answer: Answer) {
+    if (answer.typing === true || answer.error === "busy") return
     const window = getMainWindow()
     if (window && !window.isMinimized()) window.focus()
-    return answer
 }
 
 function received(show: Show, answer: Answer) {
@@ -324,6 +328,8 @@ function lookAgain(show: Show, last?: Answer) {
             // it goes before the parts of a file that is being read
             if (queue) {
                 const answer = await queue.send({ command: "STATE" })
+                // the connector left the user's file for the saved one, in a new show
+                if (show === playing && show.isTheirs && answer.theirs === false) takeFocus(answer)
                 received(show, answer)
                 // they take their time, and the state is asked for meanwhile
                 lookForNewFile(show, answer)
@@ -510,14 +516,18 @@ function finish() {
     // first, as PowerPoint leaves an empty window for some seconds
     placeOutputs([])
     queue?.dropSteps()
-    covered.then(() => {
-        // also after it was closed in PowerPoint: this closes the file, and PowerPoint when nobody else uses it.
-        // One that starts meanwhile ends the show before it by itself.
-        if (playing || !queue) return
-        // the user's own window comes to the front when its show ends
-        if (wasTheirs) move({ command: "STOP" })
-        else queue.send({ command: "STOP" })
-    })
+    covered.then(() => closeShow(!!wasTheirs))
+}
+
+async function closeShow(wasTheirs: boolean) {
+    // also after it was closed in PowerPoint: this closes the file, and PowerPoint when nobody else uses it.
+    // One that starts meanwhile ends the show before it by itself.
+    if (playing || !queue) return
+    const command = { command: "STOP" }
+    // the user's own window comes to the front when its show ends
+    const answer = await (wasTheirs ? move(command) : queue.send(command))
+    // PowerPoint did not take it: the show is still there
+    if (answer.error === "busy") setTimeout(() => closeShow(wasTheirs), TIMES.state)
 }
 
 // ---- the way it is shown ----
@@ -540,7 +550,10 @@ async function follow() {
 
     if ((way.mode === "screen" ? way.monitor : "") === show.monitor) {
         const above = outputs.filter((a) => !a.isStage)
-        if (above.length === behind.length && above.every((a) => behind.includes(a.id))) return
+        const isSame = above.length === behind.length && above.every((a) => behind.includes(a.id))
+        // also one for the stage that came to this monitor, or left it
+        const isPlaced = outputs.every((a) => !!OutputHelper.getOutput(a.id)?.window.isAlwaysOnTop() !== a.isStage) && [...places.keys()].every((id) => outputs.some((a) => a.id === id))
+        if (isSame && isPlaced) return
         placeOutputs(outputs)
         return uncover()
     }

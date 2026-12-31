@@ -207,6 +207,8 @@ export class OutputLifecycle {
         OutputHelper.Bounds.updateBounds(data)
         const output = OutputHelper.getOutput(data.id)
         if (output && data.screen !== undefined) output.screen = data.screen
+        // it can be on another monitor now
+        OutputVisibility.shownChanged?.()
         const config = RenderGroups.getConfig(data.id)
         if (!output || !config || !data.bounds?.width || !data.bounds?.height) return
         if (output.invisible) output.sendSize = { width: data.bounds.width, height: data.bounds.height }

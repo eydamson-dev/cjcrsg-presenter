@@ -167,6 +167,8 @@ export function receivePowerPoint({ slides, ...state }: PowerPointState) {
     const isNew = playing?.id !== state.id
     if (isNew) playing = { id: state.id, name: (isOpening && opening?.name) || getOutputSlide(getShowing(state.id)[0])?.name, stat: state.stat, searches: 0 }
     playing!.stat = state.stat
+    // a new show: the file can have been changed since the one before
+    const isStartedAgain = !!playing!.isGone
     playing!.isGone = false
     // the output was turned off or on, or the file was changed: PowerPoint shows it in another window now
     const isOtherWindow = (playing!.onMonitor !== undefined && playing!.onMonitor !== state.screen) || (!!playing!.windowName && !!state.windowName && playing!.windowName !== state.windowName)
@@ -189,7 +191,7 @@ export function receivePowerPoint({ slides, ...state }: PowerPointState) {
 
     updateShown()
     // it can have been changed since the item was opened
-    if (isNew) readAgain(state.id)
+    if (isNew || isStartedAgain) readAgain(state.id)
     if (state.windowName) findWindow(state.windowName)
     // it is told each second, so it comes when the outputs are not locked any more
     if (state.changed && !get(outLocked)) sendMain(Main.PRESENTATION_CONTROL, { action: "renew", id: state.id })
