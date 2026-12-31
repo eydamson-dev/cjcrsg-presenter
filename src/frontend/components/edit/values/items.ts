@@ -1,7 +1,7 @@
 import type { ItemType } from "../../../../types/Show"
 
 export interface AddItem {
-    id: ItemType | "slide_text" | "more" | "dynamic_values"
+    id: ItemType | "slide_text" | "slide_notes" | "more" | "dynamic_values"
     icon: string
     label: string
     title?: string
@@ -61,7 +61,10 @@ export const slideItems: AddItemGroup[] = [
 
 export const stageItems: AddItemGroup[] = [
     {
-        items: [{ id: "slide_text", icon: "text", label: "items.slide_text", isLarge: true }]
+        items: [
+            { id: "slide_text", icon: "text", label: "items.slide_text", isLarge: true },
+            { id: "slide_notes", icon: "notes", label: "items.slide_notes" }
+        ]
     },
     {
         items: [

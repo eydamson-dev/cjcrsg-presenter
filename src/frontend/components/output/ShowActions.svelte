@@ -1,13 +1,14 @@
 <script lang="ts">
     import type { Output } from "../../../types/Output"
     import type { LayoutRef } from "../../../types/Show"
-    import { activeEdit, activePage, activePopup, activeShow, outLocked, playerVideos, popupData, showsCache } from "../../stores"
+    import { activeEdit, activePage, activePopup, activeShow, outLocked, playerVideos, popupData, presentationData, showsCache } from "../../stores"
     import Icon from "../helpers/Icon.svelte"
     import { refreshOut, setOutput } from "../helpers/output"
     import { OutputHelper } from "../helpers/OutputHelper"
     import { getLayoutRef } from "../helpers/show"
     import { checkActionTrigger, updateOut } from "../helpers/showActions"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { canGoBack, canGoNext } from "../show/ppt/playPowerPoint"
     import { clearSlide } from "./clear"
 
     export let currentOutput: Output
@@ -17,6 +18,11 @@
 
     $: outSlide = currentOutput?.out?.slide
     $: length = ref?.length || 0
+
+    // a PowerPoint has no layout to count in
+    $: isPowerPoint = outSlide?.type === "ppt"
+    $: noPrevious = isPowerPoint ? ![$presentationData, canGoBack()][1] : outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength
+    $: noNext = isPowerPoint ? ![$presentationData, canGoNext()][1] : outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength
 
     // transition
     $: slideData = $showsCache && outSlide && outSlide.id !== "temp" ? getLayoutRef(outSlide.id)[outSlide.index!]?.data : null
@@ -98,10 +104,10 @@
 </script>
 
 <span class="group">
-    <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={$outLocked || outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) < 1 && (linesIndex || 0) < 1 : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("previous")}>
+    <MaterialButton title="preview._previous_slide [Arrow Left]" disabled={$outLocked || outSlide?.id === "temp" || noPrevious} on:click={() => OutputHelper.advanceOutputs("previous")}>
         <Icon id="previous" size={1.2} />
     </MaterialButton>
-    <MaterialButton title="preview._next_slide [Arrow Right]" disabled={$outLocked || outSlide?.id === "temp" || (outSlide ? (outSlide.index || 0) + 1 >= length && (linesIndex || 0) + 1 >= (maxLines || 0) : !layoutLength)} on:click={() => OutputHelper.advanceOutputs("next")}>
+    <MaterialButton title="preview._next_slide [Arrow Right]" disabled={$outLocked || outSlide?.id === "temp" || noNext} on:click={() => OutputHelper.advanceOutputs("next")}>
         <Icon id="next" size={1.2} />
     </MaterialButton>
 
