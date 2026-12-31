@@ -88,8 +88,6 @@
 
     function startDrag(e: PointerEvent) {
         if (e.button !== 0 || !chapterColumn) return
-        // no selected text, and no drag to the service
-        e.preventDefault()
         ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
         startResizing("ew-resize")
         drag = { x: e.clientX, width: chapterColumn.offsetWidth, moved: false }
@@ -177,8 +175,9 @@
                                         {/each}
                                     </div>
 
+                                    <!-- no selected text and no drag to the service. Not on pointerdown: that stops mousedown, which closes the search results -->
                                     <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-                                    <div class="divider" class:isDragging={drag} role="separator" aria-orientation="vertical" style="width: {LINE_WIDTH}px;" use:endWithLine on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:lostpointercapture={endDrag} on:dblclick={normalWidth} />
+                                    <div class="divider" class:isDragging={drag} role="separator" aria-orientation="vertical" style="width: {LINE_WIDTH}px;" use:endWithLine on:mousedown|preventDefault on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:lostpointercapture={endDrag} on:dblclick={normalWidth} />
 
                                     <div class="chapterColumn" class:isList={$isChapterList} bind:this={chapterColumn} style={savedWidth ? `width: clamp(${minWidth}px, ${savedWidth}px, calc(100% - ${MIN_BOOKS_WIDTH + LINE_WIDTH}px));` : ""}>
                                         <div class="switchHead">
