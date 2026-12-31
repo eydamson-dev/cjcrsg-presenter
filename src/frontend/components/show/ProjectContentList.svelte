@@ -4,17 +4,14 @@
     import type { ProjectShowRef, Tree } from "../../../types/Projects"
     import type { ShowType } from "../../../types/Show"
     import { addProjectItem, addToProject, updateRecentlyAddedFiles } from "../../converters/project"
-    import { actions, activeFocus, activePopup, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, fullColors, playerVideos, popupData, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
-    import { openBiblePage, openItemPage } from "../bible/openBible"
-    import { triggerFunction } from "../../utils/common"
+    import { actions, activeFocus, activeProject, activeShow, contentProviderData, contextActive, drawer, drawerTabsData, editingProjectTemplate, focusMode, fullColors, playerVideos, projects, projectTemplates, projectView, providerItemLinks, recentFiles, selected, special } from "../../stores"
+    import { openItemPage } from "../bible/openBible"
     import { getAccess } from "../../utils/profile"
     import { isProjectItemLinked } from "../../utils/providerItemLinks"
     import { getActionIcon } from "../actions/actions"
     import { getTimeUntilClock } from "../drawer/timers/timers"
-    import { openDrawer } from "../edit/scripts/edit"
     import { clone } from "../helpers/array"
     import { brightenDarkColor, fadeColor, getContrast } from "../helpers/color"
-    import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { getExtension, getFileName, getMediaType, removeExtension } from "../helpers/media"
     import T from "../helpers/T.svelte"
@@ -22,12 +19,11 @@
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import ShowButton from "../inputs/ShowButton.svelte"
-    import { createFromButton } from "../main/popups/createShow/newItem"
     import Autoscroll from "../system/Autoscroll.svelte"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
-    import { addFilesToService } from "../service/addFiles"
+    import { getAddChoices } from "../service/addChoices"
     import { clipboardToProject, isProjectLinked } from "./project"
 
     export let tree: Tree[]
@@ -88,24 +84,10 @@
         return type
     }
 
-    function addSection() {
-        let activeShowIndex = $activeShow?.index !== undefined ? $activeShow?.index + 1 : null
-        let index: number = activeShowIndex ?? projectItemsList.length ?? 0
-        history({ id: "UPDATE", newData: { key: "shows", index }, oldData: { id: projectId }, location: { page: "show", id: "section" + (isTemplate ? "_template" : "") } })
-    }
-
-    function addShowPlaceholder() {
-        let activeShowIndex = $activeShow?.index !== undefined ? $activeShow?.index + 1 : null
-        let index: number = activeShowIndex ?? projectItemsList.length ?? 0
-        history({ id: "UPDATE", newData: { key: "shows", index }, oldData: { id: projectId }, location: { page: "show", id: "project_show_placeholder" } })
-    }
-
     $: activeProjectParent = $activeProject ? currentProject?.parent || "" : ""
     $: projectReadOnly = readOnly || profile[activeProjectParent] === "read" || tree.find((a) => a.id === activeProjectParent)?.readOnly
 
     $: projectItemsList = currentProject?.shows || []
-
-    $: lessVisibleSection = projectItemsList.length > 10 || projectItemsList.length < 1 || projectItemsList.some((a) => a.type === "section")
 
     let shouldPasteText = false
     $: if (currentProject && !currentProject.shows?.length && !isTemplate) checkClipboard()
@@ -158,21 +140,6 @@
                 splittedProjectsList.push({ color: a.color || "", items: [] })
             }
         })
-    }
-
-    // function createShow() {
-    //     activePopup.set("show")
-    //     openDrawer("shows")
-    // }
-    function openSearch(page: string) {
-        // the Bible has a page of its own, with its own search
-        if (page === "scripture") {
-            openBiblePage({ search: "" })
-            return
-        }
-
-        openDrawer(page)
-        triggerFunction("drawer_search")
     }
 
     onMount(() => {
@@ -451,89 +418,14 @@
 
 {#if projectId && !$projectView && !$focusMode && !recentlyUsedList.length && !projectReadOnly}
     {#if addMenuOpen}
-        <!-- new show, new media, new PDF/PPT?, new scripture, new section -->
         <div class="addMenu" transition:fade={{ duration: 80 }} role="none" on:click={() => (addMenuOpen = false)}>
-            <MaterialButton variant="outlined" icon="song" title="new.song" on:click={() => createFromButton("song")}>
-                <div class="label">
-                    <p><T id="new.song" /></p>
-                </div>
-            </MaterialButton>
-            <MaterialButton variant="outlined" icon="presentation" title="new.presentation" on:click={() => createFromButton("presentation")}>
-                <div class="label">
-                    <p><T id="new.presentation" /></p>
-                </div>
-            </MaterialButton>
-
-            <div class="group-spacer" />
-
-            <MaterialButton variant="outlined" icon="shows" title="tabs.shows_info" on:click={() => openSearch("shows")} white>
-                <div class="label">
-                    <p><T id="start.from_library" /></p>
-                    <!-- <p class="description" data-title={translateText("tabs.shows_info")}><T id="tabs.shows_info" /></p> -->
-                </div>
-
-                <div class="actionType">
-                    <Icon id="search" size={0.7} white />
-                </div>
-            </MaterialButton>
-
-            {#if isTemplate}
-                <MaterialButton variant="outlined" icon="slide" title="new.placeholder" on:click={addShowPlaceholder} white>
+            {#each getAddChoices(isTemplate, $drawerTabsData.scripture?.enabled !== false) as choice (choice.id)}
+                <MaterialButton variant="outlined" icon={choice.icon} title={choice.tip || choice.label} on:click={choice.add}>
                     <div class="label">
-                        <p><T id="new.placeholder" /></p>
+                        <p><T id={choice.label} /></p>
                     </div>
                 </MaterialButton>
-            {/if}
-
-            {#if $drawerTabsData.scripture?.enabled !== false}
-                <MaterialButton variant="outlined" icon="scripture" title="new.scripture" on:click={() => openSearch("scripture")} white>
-                    <div class="label">
-                        <p><T id="tabs.scripture" /></p>
-                    </div>
-
-                    <div class="actionType">
-                        <Icon id="search" size={0.7} white />
-                    </div>
-                </MaterialButton>
-            {/if}
-
-            <MaterialButton variant="outlined" icon="image" title="start.add_files_tip" on:click={addFilesToService} white>
-                <div class="label">
-                    <p><T id="start.add_files" /></p>
-                </div>
-            </MaterialButton>
-
-            <MaterialButton variant="outlined" icon="youtube" title="start.link_tip" on:click={() => activePopup.set("add_link")} white>
-                <div class="label">
-                    <p><T id="start.add_link" /></p>
-                </div>
-            </MaterialButton>
-
-            <div class="group-spacer" />
-
-            <MaterialButton
-                variant="outlined"
-                icon="import"
-                title="popup.import"
-                on:click={() => {
-                    popupData.set({ mode: "project" })
-                    activePopup.set("import")
-                }}
-                white
-            >
-                <div class="label">
-                    <p><T id="popup.import" /></p>
-                </div>
-            </MaterialButton>
-
-            <div class="group-spacer" />
-
-            <MaterialButton variant="outlined" icon="section" title="new.section" disabled={currentProject?.sectionsLocked} on:click={addSection} white={lessVisibleSection}>
-                <div class="label">
-                    <p><T id="new.section" /></p>
-                    <!-- <p class="description" data-title={translateText("tabs.sections_info")}><T id="tabs.sections_info" /></p> -->
-                </div>
-            </MaterialButton>
+            {/each}
         </div>
     {/if}
 
@@ -652,6 +544,7 @@
         flex-direction: column;
         gap: 2px;
 
+        min-width: 220px;
         max-height: calc(100% - 100px);
         overflow-y: auto;
         overflow-x: hidden;
@@ -682,34 +575,12 @@
         background: rgba(255, 255, 255, 0.03) !important;
     }
 
-    .group-spacer {
-        height: 6px;
-    }
-
     .addMenu .label {
         display: flex;
         flex-direction: column;
         gap: 2px;
 
         align-items: flex-start;
-    }
-    /* .addMenu .description {
-        font-size: 0.8em;
-        opacity: 0.7;
-
-        max-width: 180px;
-    } */
-
-    .actionType {
-        position: absolute;
-        top: 50%;
-        right: 14px;
-        transform: translateY(-50%);
-
-        display: flex;
-        align-items: center;
-
-        opacity: 0.2;
     }
 
     /* +/x rotate animation */

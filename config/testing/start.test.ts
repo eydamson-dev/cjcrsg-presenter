@@ -207,7 +207,8 @@ test("Launch electron app", async () => {
 
         // A presentation has its tools in tabs
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
-        await window.locator(".addMenu").getByText("New presentation", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Presentation", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator("#newShowBtn").click({ timeout: timeoutMs })
         await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
@@ -318,7 +319,7 @@ test("Launch electron app", async () => {
 
         // A pasted link becomes an item in the service, and one button shows it
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
-        await window.locator(".addMenu").getByText("YouTube or website").click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Link", { exact: true }).click({ timeout: timeoutMs })
         await window.locator("#link").fill("not a link", { timeout: timeoutMs })
         await expect(window.locator("#addLink")).toBeDisabled({ timeout: timeoutMs })
         await window.locator("#link").fill("https://example.com/", { timeout: timeoutMs })
@@ -336,7 +337,7 @@ test("Launch electron app", async () => {
             dialog.showOpenDialog = async (): Promise<any> => ({ canceled: false, filePaths })
         }, files)
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
-        await window.locator(".addMenu").getByText("Pictures, videos or sound").click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Import", { exact: true }).click({ timeout: timeoutMs })
         await expect(window.locator("#projectArea").getByText("Bell", { exact: true })).toHaveCount(1, { timeout: timeoutMs })
         await expect(window.locator("#showItem")).toHaveCount(0)
         await window.locator("#projectArea").getByText("icon", { exact: true }).click({ timeout: timeoutMs })

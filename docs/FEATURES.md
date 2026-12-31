@@ -10,8 +10,9 @@ Add a line here when a change people can see is merged.
 
 - Type a name and press "Create service". The name is filled in with the next Sunday that has no service yet. ([#3], [#4])
 - "New service" is one press. ([#4])
-- "Add to service" is one button for songs, presentations, files from the computer (many at once) and pasted YouTube, Vimeo
-  or website links. ([#4], [#8])
+- "Add to service" is one button with five choices: Song, Presentation, Bible verse, Import and Link. Import takes every
+  kind of file from the computer, many at once. Right-click on an empty place in the service list has the same choices.
+  ([#4], [#8])
 - "New song" and "New presentation" open the editor at once, with no window to fill in. ([#8])
 - Songs, presentations, media, audio and overlays have a plus button that adds them to the service. The Bible page has "Add to
   service". ([#3], [#4])
