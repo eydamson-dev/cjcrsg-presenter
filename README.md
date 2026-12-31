@@ -12,6 +12,8 @@ It is our own version of [FreeShow](https://github.com/ChurchApps/FreeShow) by C
 - **One screen for a service.** Edit in the middle, show on the right, and always see what is on the screen.
 - **Songs.** Type or paste the words on one page, or search the lyrics online. Click the words to show them.
 - **Presentations.** Add text, pictures and timers with one press.
+- **PowerPoint.** Play it with its effects and your notes beside it, or turn it into a presentation you can edit. Playing needs
+  Microsoft PowerPoint on Windows.
 - **Bible.** Search by place or by words, pick verses and show them. Connect your own AI to ask in your own words.
 - **Backgrounds.** Drag a picture, video or color onto a song or the verses.
 - **One search** for songs, presentations, media, audio and overlays.
@@ -29,6 +31,10 @@ The songs and names in the pictures are examples.
 | Ask an AI | Search in everything |
 | --- | --- |
 | ![The AI chat beside the Bible](docs/features/bible-ai.png) | ![Search in everything](docs/features/search.png) |
+
+| Play a PowerPoint | Light colors |
+| --- | --- |
+| ![A PowerPoint that plays](docs/features/powerpoint.png) | ![Light colors](docs/features/light.png) |
 
 ## Run it from the code
 

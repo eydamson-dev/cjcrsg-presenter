@@ -67,14 +67,20 @@ Add a line here when a change people can see is merged.
 
 ## PowerPoint
 
-- Importing a PowerPoint, or dropping it on the service, asks how to use it.
+- Importing a PowerPoint, or dropping it on the service, asks how to use it. ([#26])
 - "Play as PowerPoint" keeps its looks and effects, and it cannot be edited here. It needs Microsoft PowerPoint on a Windows
-  computer.
-- "Turn into presentation" makes one whose words and pictures can be edited. Effects are lost.
-- A played PowerPoint moves with the same Next and Back as everything else, a clicker too.
-- Overlays show on top of a played PowerPoint.
-- What is changed in PowerPoint while it plays shows at once, also when it is not saved. A file changed on another computer shows after the save.
-- On the stage, "Current slide text", "Next slide text" and "Slide notes" show its slides and notes.
+  computer. ([#26])
+- "Turn into presentation" makes one whose words and pictures can be edited. Effects are lost. ([#26])
+- While it plays you see the slide on the screen, the next one, your notes, and how many effects are left. Click any slide to
+  show it, or "Start again". ([#26])
+- A played PowerPoint moves with the same Next and Back as everything else, a clicker too. ([#26])
+- Overlays show on top of a played PowerPoint. ([#26])
+- What is changed in PowerPoint while it plays shows at once, also when it is not saved. A file changed on another computer
+  shows after the save. ([#26])
+- On the stage, "Current slide text", "Next slide text" and "Slide notes" show its slides and notes. "Slide notes" has a button
+  of its own under the plus on the Stage page. ([#26])
+
+![A PowerPoint that plays](features/powerpoint.png)
 
 ## Tools for what is selected
 
@@ -104,7 +110,7 @@ Add a line here when a change people can see is merged.
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
-- Big chapter buttons on the Bible page, side by side or in one list, changed with one click.
+- Big chapter buttons on the Bible page, side by side or in one list, changed with one click. ([#26])
 - Put a star on the Bibles you use. They stay in a row, and all others are one press away, by language. ([#20])
 - Pick verses with Ctrl and show them together. Too many for one screen are split, and Next shows the rest. ([#20])
 - Next and Back go on to the verse after or before, also into the next chapter. ([#20])
@@ -162,3 +168,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#19]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/19
 [#20]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/20
 [#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21
+[#26]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/26

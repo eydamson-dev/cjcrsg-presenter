@@ -52,6 +52,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | All app state | `stores.ts` (small per-user choices go in `special`) |
 | Saving, undo | `utils/save.ts`, `components/helpers/history.ts` |
 | Import from other programs | `converters/` |
+| A PowerPoint that plays (read `docs/POWERPOINT.md` first) | `components/show/ppt/`, `src/electron/output/ppt/` |
 | Calls between the window and Electron | `src/types/IPC/`, `IPC/main.ts`, `src/electron/IPC/` |
 | Output windows, NDI, streaming | `src/electron/output/`, `src/electron/ndi/`, `src/electron/streaming/` |
 | OBS, stage and remote | `utils/obsTalk.ts`, `utils/stageTalk.ts`, `utils/remoteTalk.ts`, `src/server/` |
