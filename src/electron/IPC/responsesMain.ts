@@ -333,8 +333,8 @@ export async function startImport(data: { channel: string; format: { name: strin
     lazy.importer().importShow(data.channel, files || null)
 }
 
-function importFiles(data: { id: string; paths: string[] }) {
-    lazy.importer().importShow(data.id, data.paths)
+function importFiles(data: { id: string; paths: string[]; service?: { index?: number } }) {
+    lazy.importer().importShow(data.id, data.paths, data.service)
 }
 
 // BIBLE

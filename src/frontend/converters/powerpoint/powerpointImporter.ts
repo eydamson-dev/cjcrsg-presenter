@@ -12,7 +12,7 @@ import { PowerPointPackage } from "./PowerPointHelper"
 // item/line background, some text color incorrect
 // extract embedded videos/audio
 
-export function convertPowerpoint(files: any[]) {
+export function convertPowerpoint(files: any[], service?: { index?: number }) {
     activePopup.set("alert")
     alertMessage.set("popup.importing")
 
@@ -92,7 +92,7 @@ export function convertPowerpoint(files: any[]) {
             tempShows.push({ id: uid(), show })
         })
 
-        setTempShows(tempShows)
+        setTempShows(tempShows, { service })
     }, 10)
 }
 

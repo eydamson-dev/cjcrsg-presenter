@@ -223,7 +223,7 @@ export interface MainSendPayloads {
     /////
     [Main.GET_CONFIG_DATA]: { key: string }
     [Main.IMPORT]: { channel: string; format: { name: string; extensions: string[] } }
-    [Main.IMPORT_FILES]: { id: string; paths: string[] }
+    [Main.IMPORT_FILES]: { id: string; paths: string[]; service?: { index?: number } }
     [Main.BIBLE]: { id: string; name: string }
     [Main.SHOW]: { id: string; name: string }
     [Main.SAVE]: SaveData

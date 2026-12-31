@@ -6,11 +6,12 @@ import type { Category } from "../../types/Tabs"
 import { history } from "../components/helpers/history"
 import { convertOldShowValues } from "../components/helpers/setShow"
 import { checkName } from "../components/helpers/show"
-import { getCategoryKind, getOtherKind } from "../components/library/kinds"
-import { getOpenCategoryForShow } from "../components/library/openKind"
+import { getCategoryKind, getItemKind, getKindSettings, getOtherKind } from "../components/library/kinds"
+import { getOpenCategoryFor, getOpenCategoryForShow } from "../components/library/openKind"
 import { getSecondCategory } from "../components/library/secondCategory"
-import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, shows } from "../stores"
+import { actionTags, activeDrawerTab, activePopup, activeProject, activeRename, activeShow, alertMessage, categories, drawerTabsData, editingProjectTemplate, projects, shows } from "../stores"
 import { newToast } from "../utils/common"
+import { addProjectItem } from "./project"
 import { convertText } from "./txt"
 
 export function createCategory(name: string, icon = "song", { isDefault, isArchive }: { isDefault?: boolean; isArchive?: boolean } = {}) {
@@ -41,8 +42,30 @@ export function createCategory(name: string, icon = "song", { isDefault, isArchi
     return id
 }
 
-export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean } = {}) {
-    if (tempShows.length === 1) {
+/** For a text or ChordPro file brought into the service: always a song, whatever its words look like. */
+export function makeSong(show: Show) {
+    show.category = getOpenCategoryFor("song")
+    if (getItemKind(show, get(categories)) !== "song") show.settings = getKindSettings(show, "song")
+}
+
+// every one of them, in their order
+function addShowsToService(tempShows: { id: string; show: Show }[], service: { index?: number }) {
+    const templateId = get(editingProjectTemplate)
+    const project = get(activeProject)
+    let index = service.index ?? get(projects)[project || ""]?.shows?.length ?? 0
+
+    tempShows.forEach(({ id, show }) => {
+        // the history action only knows services, not service templates
+        const remember = templateId ? undefined : { project, index: index++ }
+        history({ id: "UPDATE", newData: { data: show, remember }, oldData: { id }, location: { page: "show", id: "show" } })
+        if (templateId) addProjectItem({ id, type: "show" })
+    })
+}
+
+export function setTempShows(tempShows: { id: string; show: Show }[], options: { suppressFinishedToast?: boolean; service?: { index?: number } } = {}) {
+    if (options.service) {
+        addShowsToService(tempShows, options.service)
+    } else if (tempShows.length === 1) {
         const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
         history({ id: "UPDATE", newData: { data: tempShows[0].show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: tempShows[0].id }, location: { page: "show", id: "show" } })
     } else {
