@@ -48,3 +48,23 @@ export function addToOpenService(item: ProjectShowRef) {
 
     return true
 }
+
+/** Takes a song or presentation out of the open service, only from its last place. */
+export function removeFromOpenService(id: string) {
+    const service = get(openService)
+    if (!service || service.isReadOnly) return false
+
+    const items = get(service.isTemplate ? projectTemplates : projects)[service.id].shows || []
+    const index = items.map((a) => a.id === id && (a.type || "show") === "show").lastIndexOf(true)
+    if (index < 0) return false
+
+    history({ id: "UPDATE", newData: { key: "shows", data: items.filter((_a, i) => i !== index) }, oldData: { id: service.id }, location: { page: "show", id: service.isTemplate ? "project_template" : "project_key" } })
+
+    const active = get(activeShow)
+    if (active?.index === index) {
+        const { index: _removed, ...rest } = active
+        activeShow.set(rest)
+    } else if (active?.index !== undefined && active.index > index) activeShow.set({ ...active, index: active.index - 1 })
+
+    return true
+}

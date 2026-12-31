@@ -44,13 +44,16 @@
     }
 
     $: isOptimized = $isOptimizedMode
+
+    // it has its own header and fills the whole card
+    $: isBare = popupId === "pick_items"
 </script>
 
 {#if popupId !== null}
     {#key popupId}
         <div style={isWindows ? `height: calc(100% - ${MENU_BAR_HEIGHT}px);` : null} class="popup" class:isOptimized transition:fade={{ duration: isOptimized ? 20 : 100 }} on:mousedown={mousedown}>
-            <div class="card" transition:scale={{ duration: isOptimized ? 50 : 200 }}>
-                {#if popupId !== "alert"}
+            <div class="card" class:bare={isBare} transition:scale={{ duration: isOptimized ? 50 : 200 }}>
+                {#if popupId !== "alert" && !isBare}
                     <div class="headerContent" style="border-bottom: 1px solid var(--primary-lighter);{scrolled ? 'box-shadow: 2px 2px 4px 5px rgb(0 0 0 / 0.1);' : ''}">
                         <div class="headerMargin">
                             {#key popupId}
@@ -142,6 +145,21 @@
 
         border: 2px solid var(--primary-lighter);
         box-shadow: 0 0 5px 5px rgb(0 0 0 / 0.2);
+    }
+
+    .card.bare {
+        min-width: 0;
+        overflow: hidden;
+        border-radius: 25px;
+        border: 1px solid rgb(255 255 255 / 0.1);
+        box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+    }
+    .card.bare .scroll {
+        max-height: none;
+    }
+    .card.bare .body {
+        margin: 0;
+        min-width: 0;
     }
 
     .headerContent {

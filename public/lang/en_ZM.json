@@ -189,7 +189,12 @@
         "add_files": "Choose files",
         "link": "Link",
         "link_tip": "Paste a link from YouTube, Vimeo or any website.",
-        "not_a_link": "This is not a link. Copy the address from the top of your web browser."
+        "not_a_link": "This is not a link. Copy the address from the top of your web browser.",
+        "search_songs": "Search songs",
+        "search_presentations": "Search presentations",
+        "in_the_service": "In the service",
+        "and_more": "and {} more",
+        "take_out": "Take out of the service"
     },
     "present": {
         "no_background": "No background",

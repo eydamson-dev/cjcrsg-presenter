@@ -208,7 +208,7 @@ test("Launch electron app", async () => {
         // A presentation has its tools in tabs
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
         await window.locator(".addMenu").getByText("Presentation", { exact: true }).click({ timeout: timeoutMs })
-        await window.locator("#newShowBtn").click({ timeout: timeoutMs })
+        await window.locator(".pickItems").getByText("New presentation").click({ timeout: timeoutMs })
         await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
