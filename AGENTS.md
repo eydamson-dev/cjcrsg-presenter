@@ -61,6 +61,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 
 - A change shows on the screen at once when what is edited is on it, typed words too. A click that opens or selects something
   never changes the screen, and editing puts nothing new on it, except a background dropped on the Bible page.
+  A verse accepted in the search of the Bible page is shown at once.
 - Keep the integrations with other programs and equipment. The church uses OBS, NDI and more.
 - The service list never folds away. Outputs are shown as pictures.
 - The owner picks layout changes from sketches. What was accepted is in `docs/sketches/README.md`: read it before

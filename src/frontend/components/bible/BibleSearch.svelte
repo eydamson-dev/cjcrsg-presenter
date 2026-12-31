@@ -160,6 +160,7 @@
 
     $: groups = answer?.groups || []
     $: results = groups.flatMap((a) => a.results)
+    $: isActiveChapter = groups.some((a) => a.type === "books" && a.results.includes(results[active]))
     // a search online shows nothing of the old text
     $: isLoading = isPending && (isOnline || (!answer && !error))
 
@@ -180,7 +181,11 @@
 
     const headings = { verses: "bible.search_verses", books: "bible.search_books", words: "bible.search_words" }
 
-    function choose(found: Found, show = false) {
+    // a book or chapter is only opened, because no verse was asked for
+    // from the answer itself, because Enter can come before "groups" follows it
+    const isChapter = (found: Found) => !!answer?.groups.some((a) => a.type === "books" && a.results.includes(found))
+
+    function choose(found: Found, show = !isChapter(found)) {
         const reference = toReference(found.refs)
         if (!reference) return
 
@@ -200,7 +205,8 @@
         isOpen = false
     }
 
-    async function enter(show: boolean) {
+    /** Ctrl also shows the first verse of a chapter. */
+    async function enter(withCtrl: boolean) {
         // Enter can come before the answer
         const searchId = latest
         if (isPending) {
@@ -210,8 +216,8 @@
         if (searchId !== latest || !isOpen) return
 
         const found = answer?.groups.flatMap((a) => a.results)[active]
-        if (found) choose(found, show)
-        else if (!show && !hasPlace(answer)) askAi()
+        if (found) choose(found, withCtrl || undefined)
+        else if (!withCtrl && !hasPlace(answer)) askAi()
     }
 
     async function move(step: number) {
@@ -390,10 +396,9 @@
                 </button>
             {/if}
 
-            {#if results.length && !isLoading}
+            {#if results[active] && !isLoading}
                 <div class="keys">
-                    <span><b>Enter</b> <T id="bible.enter_opens" /></span>
-                    <span><b>Ctrl + Enter</b> <T id="bible.enter_shows" /></span>
+                    <span><b>Enter</b> <T id={isActiveChapter ? "bible.enter_opens" : "bible.enter_shows"} /></span>
                 </div>
             {/if}
         </div>

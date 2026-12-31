@@ -2060,7 +2060,7 @@
         "search_books": "Books",
         "search_words": "Verses with these words ($1)",
         "verse_count": "$1 verses",
-        "enter_opens": "opens and selects them",
+        "enter_opens": "opens the chapter",
         "enter_shows": "shows them on the screen",
         "old_testament": "Old Testament",
         "find_book": "Find a book",

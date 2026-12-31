@@ -118,6 +118,7 @@ Add a line here when a change people can see is merged.
 - There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing.
 - The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. Drag the line between the books and the chapters to make one side wider. A double click on it brings back the normal width.
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
+- Press Enter or click a verse that was found, and it is on the screen at once. A book or chapter only opens.
 - The names of the books work in English too, whatever language the open Bible has. ([#28])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
