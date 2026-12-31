@@ -240,7 +240,7 @@ test("Launch electron app", async () => {
         await bibleSearch.press("Control+Enter")
         const liveVerse = window.locator(".panel .verse.isLive")
         await expect(liveVerse).toContainText("For God so loved the world", { timeout: 5 * timeoutMs })
-        await biblePage.getByText("Add to service", { exact: true }).click({ timeout: timeoutMs })
+        await window.locator(".panel").getByText("Add to service", { exact: true }).click({ timeout: timeoutMs })
         const serviceScripture = window.locator("#projectArea").getByText("John 3,16")
         await expect(serviceScripture).toHaveCount(1, { timeout: 5 * timeoutMs })
 
@@ -249,7 +249,7 @@ test("Launch electron app", async () => {
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
         await expect(biblePage).toHaveCount(0, { timeout: timeoutMs })
         await serviceScripture.click({ timeout: timeoutMs })
-        await expect(biblePage.locator(".reference")).toHaveText("John 3:16", { timeout: 5 * timeoutMs })
+        await expect(window.locator(".panel .reference")).toHaveText("John 3:16", { timeout: 5 * timeoutMs })
 
         // The search offers to ask an AI, which is connected first
         await bibleSearch.fill("the short man who climbed a tree", { timeout: timeoutMs })

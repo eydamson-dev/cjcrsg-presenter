@@ -2050,7 +2050,7 @@
         "edit_slides": "Edit as slides",
         "not_added": "The verses could not be added. Try again.",
         "try_again": "Try again",
-        "click_verse": "Click a verse to show it",
+        "click_verse": "Click shows it, Ctrl + click selects more",
         "show_one": "Show $1",
         "show_selected": "Show $1 selected verses",
         "screen": "Screen $1 of $2",

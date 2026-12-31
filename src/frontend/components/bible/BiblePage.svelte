@@ -1,8 +1,7 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte"
+    import { tick } from "svelte"
     import { defaultBibleBookNames } from "../../converters/bebliaBible"
-    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, dictionary, drawerTabsData, scriptures, scriptureSettings, selected } from "../../stores"
-    import { translateText } from "../../utils/language"
+    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, drawerTabsData, scriptures, selected } from "../../stores"
     import { getAccess } from "../../utils/profile"
     import EmptyDrawer from "../drawer/EmptyDrawer.svelte"
     import { getVerseIdParts } from "../drawer/bible/scripture"
@@ -12,7 +11,6 @@
     import IconSwitch from "../inputs/IconSwitch.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
-    import { canAddToService } from "../service/openService"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
     import BibleBackground from "./BibleBackground.svelte"
@@ -22,7 +20,7 @@
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
     import { isChapterList, switchChapterView } from "./chapterView"
-    import { addVersesToService, clearSelection, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
+    import { clearSelection, getCloseChapter, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
     import VerseList from "./VerseList.svelte"
 
     selected.set({ id: "scripture", data: [] })
@@ -50,9 +48,6 @@
     $: reference = $activeScripture.reference
     $: selectedInChapter = reference && isSame(reference.book, book) ? reference.verses[reference.chapters.findIndex((a) => isSame(a, chapter))] || [] : []
     $: selectedNumbers = new Set(selectedInChapter.map((a) => getVerseIdParts(a).id))
-    $: selectedCount = reference?.verses.flat().length || 0
-    $: selectedBook = bookNames[books.findIndex((a) => isSame(a.number, reference?.book))] || ""
-    $: selectionName = selectedCount ? `${selectedBook} ${getSelectionName(reference, $openedBible, $scriptureSettings.referenceDivider || ":")}` : ""
 
     $: if ($activeTriggerFunction === "scripture_selectAll") selectChapter()
 
@@ -73,21 +68,6 @@
     $: chapterName = `${bookNames[books.findIndex((a) => isSame(a.number, book))] || ""} ${chapter || ""}`.trim()
     $: previousChapter = getCloseChapter($openedBible, -1)
     $: nextChapter = getCloseChapter($openedBible, 1)
-
-    // ADD
-
-    // long enough to see it, and to not add it again with a double click
-    const ADDED_TIME = 1000
-    let isAdded = false
-    let addedTimeout: NodeJS.Timeout | null = null
-    async function add() {
-        if (isAdded || !(await addVersesToService())) return
-        isAdded = true
-        addedTimeout = setTimeout(() => (isAdded = false), ADDED_TIME)
-    }
-    onDestroy(() => {
-        if (addedTimeout) clearTimeout(addedTimeout)
-    })
 
     // SCROLL
 
@@ -182,21 +162,6 @@
                             </DropArea>
                         </div>
                     </div>
-                </div>
-
-                <div class="bar">
-                    <span class="reference" data-title={selectionName}>{selectionName}</span>
-                    {#if selectedCount > 1}
-                        <button class="clear" on:click={clearSelection}><T id="clear.general" /></button>
-                    {/if}
-
-                    <!-- a button that is off has no title -->
-                    <span class="add" data-title={translateText($canAddToService ? "context.addToProject [Ctrl+N]" : "bible.no_service", $dictionary)}>
-                        <MaterialButton variant="contained" style="padding: 6px 16px;min-height: 33px;" disabled={!selectedCount || !$canAddToService} on:click={add}>
-                            <Icon id={isAdded ? "check" : "add"} white />
-                            <T id="context.addToProject" />
-                        </MaterialButton>
-                    </span>
                 </div>
             </div>
         </div>
@@ -405,44 +370,6 @@
         from {
             opacity: 0;
         }
-    }
-
-    .bar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
-
-        height: 51px;
-        padding-inline: 14px;
-        background-color: var(--primary);
-    }
-    .reference {
-        font-size: 0.95em;
-        font-weight: bold;
-        opacity: 0.8;
-
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .clear {
-        flex-shrink: 0;
-        padding: 6px 2px;
-
-        font: inherit;
-        font-size: 0.9em;
-        color: var(--secondary);
-        background: none;
-        border: none;
-        cursor: pointer;
-    }
-    .clear:hover {
-        text-decoration: underline;
-    }
-    .add {
-        flex-shrink: 0;
-        margin-inline-start: auto;
     }
 
     @media screen and (max-width: 1400px) {
