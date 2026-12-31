@@ -321,11 +321,13 @@
         min-width: 0;
         max-width: none;
     }
+    /* on its own line when it does not fit beside the title, and on two in a narrow window */
     .hint {
-        flex: 1;
+        flex: 1 1 auto;
+        min-width: 0;
         font-size: 0.85em;
         text-align: end;
-        white-space: nowrap;
+        white-space: normal;
         opacity: 0.8;
     }
 
