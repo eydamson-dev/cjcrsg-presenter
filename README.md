@@ -10,6 +10,7 @@ It is our own version of [FreeShow](https://github.com/ChurchApps/FreeShow) by C
 ## What it does
 
 - **One screen for a service.** Edit in the middle, show on the right, and always see what is on the screen.
+- **Easy to fill.** Pick songs from a window, or drag in pictures, videos, PowerPoints and other files.
 - **Songs.** Type or paste the words on one page, or search the lyrics online. Click the words to show them.
 - **Presentations.** Add text, pictures and timers with one press.
 - **PowerPoint.** Play it with its effects and your notes beside it, or turn it into a presentation you can edit. Playing needs
