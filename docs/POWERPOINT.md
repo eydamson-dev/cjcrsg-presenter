@@ -20,7 +20,7 @@ language of Windows: do not show it.
 ## What was tried
 
 2026-12-31, in the Windows 11 VM with Microsoft 365 PowerPoint, Electron 45 and two virtual monitors of 1280x800. The "app" was a small Electron
-window with a text field, not this app: A11 is still to be looked at in the finished app. "Goes on" means that pictures taken during an effect of 8 seconds showed it moving.
+window with a text field, not this app. The finished app is below, "In the finished app". "Goes on" means that pictures taken during an effect of 8 seconds showed it moving.
 
 | Tried | Result |
 | --- | --- |
@@ -73,7 +73,17 @@ user has open, works. So the ways with a copy after each change, and after a sav
 - **OneDrive:** PowerPoint can give a web address for a file that is open from there. It is not found as the same file then, and changes show after a save.
   This was not tried.
 
-**Not tried:** a real projector, monitors with different scales, a monitor that is unplugged during a show, slides with video or sound, 32-bit Office.
+**Not tried:** the church's computer, NDI and OBS with the finished app, a real projector, monitors with different scales, a monitor that is unplugged during a show, slides with video or sound, 32-bit Office.
+
+## In the finished app
+
+2026-12-31, the owner went through it in the same VM, with two monitors of 1280x800, and accepted it: importing, playing, opening another item, a song in its
+place, Clear, an overlay on top, typing and adding a picture in PowerPoint without saving, a save, and the Stage page with slides and notes. The start took about 3
+seconds, and Next 0.6 to 1.4 seconds.
+
+- **Notes on the stage** come from the "Slide notes" item. A text with `{slide_notes}` stays empty for a PowerPoint.
+- **Seen once:** `POWERPNT.EXE` started with the path of the file that was playing did not open it. The same as a double click, through `explorer.exe`, did.
+  The cause is not known.
 
 ## Good to know
 
