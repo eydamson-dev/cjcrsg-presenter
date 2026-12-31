@@ -2121,7 +2121,9 @@
         "try_again": "Try again",
         "restart": "Restart",
         "start": "Start",
-        "choose_window": "Please select a window"
+        "choose_window": "Please select a window",
+        "missing": "This file is not there any more.",
+        "failed": "This PowerPoint could not be played. Open it in PowerPoint to see if it works there, then try again."
     },
     "transition": {
         "current_slide": "for current slide",

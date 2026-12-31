@@ -9,6 +9,7 @@ import type { SyncProviderId } from "../../electron/cloud/syncManager"
 import type { ContentFile, ContentLibraryCategory, ContentProviderId, MediaLicense } from "../../electron/contentProviders/base/types"
 import type { PCOFolderTreeNode } from "../../electron/contentProviders/planningCenter/request"
 import type { _store } from "../../electron/data/store"
+import type { PowerPointSlides } from "../../electron/output/ppt/powerPointState"
 import type { EncoderDetection } from "../../electron/streaming/encoderDetection"
 import type { TimecodeMode } from "../../electron/timecode/timecode"
 import type { PerformanceMetrics } from "../../electron/utils/performance"
@@ -120,6 +121,8 @@ export enum Main {
     SLIDESHOW_GET_APPS = "SLIDESHOW_GET_APPS",
     START_SLIDESHOW = "START_SLIDESHOW",
     PRESENTATION_CONTROL = "PRESENTATION_CONTROL",
+    POWERPOINT_CHECK = "POWERPOINT_CHECK",
+    POWERPOINT_READ = "POWERPOINT_READ",
     START = "START",
     STOP = "STOP",
     SERVER_DATA = "SERVER_DATA",
@@ -253,8 +256,11 @@ export interface MainSendPayloads {
     // [Main.MEDIA_BASE64]: { id: string; path: string }[]
     [Main.READ_AUDIO_METADATA]: { filePath: string }
     [Main.CAPTURE_SLIDE]: { output: { [key: string]: Output }; resolution: Resolution }
-    [Main.START_SLIDESHOW]: { path: string; program: string }
-    [Main.PRESENTATION_CONTROL]: { action: string }
+    [Main.START_SLIDESHOW]: { path: string; program: string; slide?: number }
+    // "goto" needs the slide, 1 is the first. "stop" with an id leaves another file that was started since alone.
+    [Main.PRESENTATION_CONTROL]: { action: string; slide?: number; id?: string }
+    // a file that was not read before can take longer than the 15 seconds that "requestMain" waits
+    [Main.POWERPOINT_READ]: { path: string }
     [Main.START]: { ports: { [key: string]: number }; max: number; disabled: { [key: string]: boolean }; data: { [key: string]: ServerData } }
     [Main.SERVER_DATA]: { [key: string]: any }
     [Main.WEBSOCKET_START]: { port?: number; password?: string }
@@ -400,6 +406,8 @@ export interface MainReturnPayloads {
     [Main.READ_AUDIO_METADATA]: Promise<any>
     [Main.CAPTURE_SLIDE]: Promise<{ base64: string } | null>
     [Main.SLIDESHOW_GET_APPS]: string[]
+    [Main.POWERPOINT_CHECK]: Promise<{ installed: boolean }>
+    [Main.POWERPOINT_READ]: Promise<PowerPointSlides>
     [Main.GET_MIDI_OUTPUTS]: { name: string }[]
     [Main.GET_MIDI_INPUTS]: { name: string }[]
     [Main.GET_HID_DEVICES]: Promise<any[]>

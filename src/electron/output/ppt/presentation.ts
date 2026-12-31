@@ -5,21 +5,25 @@ import { ToMain } from "../../../types/IPC/ToMain"
 import { sendToMain } from "../../IPC/main"
 import { OutputHelper } from "../OutputHelper"
 import { OutputValues } from "../helpers/OutputValues"
+import { controlPowerPoint, drivesPowerPoint, startPowerPoint } from "./powerPoint"
+
+// PowerPoint on Windows is in "powerPoint.ts". The rest of this file is for a Mac.
 
 // from "slideshow" - "connector.js"
 const connectors = {
-    darwin: ["Keynote", "Keynote 5", "Keynote 6", "PowerPoint"], // , "PowerPoint 2011", "PowerPoint 2016"
-    win32: ["PowerPoint"] // , "PowerPoint 2010", "PowerPoint 2013"
+    darwin: ["Keynote", "Keynote 5", "Keynote 6", "PowerPoint"] // , "PowerPoint 2011", "PowerPoint 2016"
 }
 
 export function getPresentationApplications() {
+    if (drivesPowerPoint) return ["PowerPoint"]
     const list: string[] = (connectors as any)[os.platform()] || []
     return list
 }
 
 let alwaysOnTopDisabled: string[] = []
 let starting = false
-export async function startSlideshow(data: { path: string; program: string }) {
+export async function startSlideshow(data: { path: string; program: string; slide?: number }) {
+    if (drivesPowerPoint) return startPowerPoint(data)
     if (closing || starting) return
     starting = true
 
@@ -204,7 +208,8 @@ const presentationActions = {
     stop: () => stopSlideshow()
 }
 
-export async function presentationControl(data: { action: string }) {
+export async function presentationControl(data: { action: string; slide?: number; id?: string }) {
+    if (drivesPowerPoint) return controlPowerPoint(data)
     if (!currentSlideshow) return
 
     try {
