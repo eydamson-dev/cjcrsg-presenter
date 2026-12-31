@@ -1,7 +1,8 @@
 <script lang="ts">
     import { tick } from "svelte"
     import { defaultBibleBookNames } from "../../converters/bebliaBible"
-    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, drawerTabsData, scriptures, selected } from "../../stores"
+    import { activePopup, activeScripture, activeTriggerFunction, customScriptureBooks, drawerTabsData, localeDirection, resized, scriptures, selected } from "../../stores"
+    import { startResizing, stopResizing } from "../../utils/cursor"
     import { getAccess } from "../../utils/profile"
     import EmptyDrawer from "../drawer/EmptyDrawer.svelte"
     import { getVerseIdParts } from "../drawer/bible/scripture"
@@ -18,6 +19,7 @@
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
     import { isChapterList, switchChapterView } from "./chapterView"
+    import { limitChapterWidth, MIN_BOOKS_WIDTH, MIN_CHAPTER_LIST_WIDTH, MIN_CHAPTERS_WIDTH } from "./chapterWidth"
     import { clearSelection, openBibleId, openChapter, openedBible, openSelection, selectChapter } from "./openBible"
     import { bibleSide } from "./liveVerses"
     import { getTestaments } from "./testaments"
@@ -71,6 +73,54 @@
         bibleSide.set("verses")
         // folded tools show no example, so their tab stays
         if (showExample) tab = "verses"
+    }
+
+    // WIDTH OF THE CHAPTERS
+
+    const LINE_WIDTH = 2
+    // each look has its own width, and nothing saved is the width of the styles
+    $: widthId = $isChapterList ? "bibleChapterList" : "bibleChapters"
+    $: savedWidth = $resized[widthId]
+    $: minWidth = $isChapterList ? MIN_CHAPTER_LIST_WIDTH : MIN_CHAPTERS_WIDTH
+
+    let chapterColumn: HTMLElement | undefined
+    let drag: { x: number; width: number; moved: boolean } | null = null
+
+    function startDrag(e: PointerEvent) {
+        if (e.button !== 0 || !chapterColumn) return
+        // no selected text, and no drag to the service
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        startResizing("ew-resize")
+        drag = { x: e.clientX, width: chapterColumn.offsetWidth, moved: false }
+    }
+
+    function moveDrag(e: PointerEvent) {
+        const row = chapterColumn?.parentElement
+        if (!drag || !row) return
+        // the chapters are at the end of the row, so they grow towards its start
+        const way = (drag.x - e.clientX) * ($localeDirection === "rtl" ? -1 : 1)
+        if (!way && !drag.moved) return
+        drag.moved = true
+
+        const width = limitChapterWidth(drag.width + way, row.clientWidth - LINE_WIDTH, $isChapterList)
+        if (width !== $resized[widthId]) resized.update((a) => ({ ...a, [widthId]: width }))
+    }
+
+    function endDrag() {
+        if (!drag) return
+        drag = null
+        stopResizing()
+    }
+
+    // the line goes away with the page, or when the chat takes its place
+    const endWithLine = (_line: HTMLElement) => ({ destroy: endDrag })
+
+    function normalWidth() {
+        resized.update((a) => {
+            const { [widthId]: _removed, ...rest } = a
+            return rest
+        })
     }
 
     // SCROLL
@@ -127,7 +177,10 @@
                                         {/each}
                                     </div>
 
-                                    <div class="chapterColumn" class:isList={$isChapterList}>
+                                    <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+                                    <div class="divider" class:isDragging={drag} role="separator" aria-orientation="vertical" style="width: {LINE_WIDTH}px;" use:endWithLine on:pointerdown={startDrag} on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} on:lostpointercapture={endDrag} on:dblclick={normalWidth} />
+
+                                    <div class="chapterColumn" class:isList={$isChapterList} bind:this={chapterColumn} style={savedWidth ? `width: clamp(${minWidth}px, ${savedWidth}px, calc(100% - ${MIN_BOOKS_WIDTH + LINE_WIDTH}px));` : ""}>
                                         <div class="switchHead">
                                             <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
                                         </div>
@@ -215,7 +268,28 @@
         flex: 1;
         min-width: 0;
         padding: 8px 6px;
-        border-inline-end: 2px solid var(--primary-lighter);
+    }
+    .divider {
+        position: relative;
+        /* above the lists, and as low as what covers them */
+        z-index: 1;
+        flex-shrink: 0;
+        background-color: var(--primary-lighter);
+        cursor: ew-resize;
+        touch-action: none;
+    }
+    /* the place to grab: 10px, less over the books so their scrollbar stays free */
+    .divider::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline-start: -3px;
+        inset-inline-end: -5px;
+    }
+    .divider:hover,
+    .divider.isDragging {
+        background-color: var(--secondary);
     }
     /* down, and then on to the next column */
     .group {

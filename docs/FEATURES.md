@@ -116,7 +116,7 @@ Add a line here when a change people can see is merged.
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
 - There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing.
-- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them.
+- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. Drag the line between the books and the chapters to make one side wider. A double click on it brings back the normal width.
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
 - The names of the books work in English too, whatever language the open Bible has. ([#28])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
