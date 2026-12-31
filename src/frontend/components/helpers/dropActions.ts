@@ -8,7 +8,7 @@ import type { DropData, Selected } from "../../../types/Main"
 import type { Item, Slide, SlideAction } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
 import { changeLayout, changeSlideGroups } from "../../show/slides"
-import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
+import { actions, actionTags, activeDrawerTab, activeEdit, activePage, activePopup, activeProject, activeShow, alertMessage, audioFolders, audioPlaylists, audioStreams, drawerTabsData, editingProjectTemplate, effectsLibrary, media, mediaFolders, overlays, playerVideos, popupData, projects, projectTemplates, refreshEditSlide, scenes, scriptureSettings, shows, showsCache, slidesOptions, templates, timers, timerTags, variables, variableTags } from "../../stores"
 import { newToast } from "../../utils/common"
 import { getAccess } from "../../utils/profile"
 import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
@@ -18,6 +18,7 @@ import { getActiveScripturesContent, getReferenceText, getScriptureShow, getScri
 import { getVimeoData, getYouTubeData, trimPlayerId } from "../drawer/player/playerHelper"
 import { addItem, DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
 import { putInCategory } from "../library/moveItems"
+import { splitPowerPointFiles } from "../main/popups/powerPointFiles"
 import { getBackgroundSource } from "../present/backgroundSource"
 import { applyBackground } from "../present/backgroundTarget"
 import { applyLiveBackground, applyScriptureBackground } from "../present/liveBackground"
@@ -235,8 +236,14 @@ export const dropActions = {
 
             // add folders
             if (extraFiles.length) projectDropFolders(extraFiles, drop.index)
-            // auto convert PPT to slides
-            if (pptFiles.length) sendMain(Main.IMPORT_FILES, { id: "powerpoint", paths: pptFiles })
+            const { powerPoints, others } = splitPowerPointFiles(pptFiles)
+            // one question for all of them: play, or turn into presentation
+            if (powerPoints.length) {
+                popupData.set({ paths: powerPoints })
+                activePopup.set("import_powerpoint")
+            }
+            // auto convert other presentation files to slides
+            if (others.length) sendMain(Main.IMPORT_FILES, { id: "powerpoint", paths: others })
             // iport projects
             if (projectFiles.length) sendMain(Main.IMPORT_FILES, { id: "freeshow_project", paths: projectFiles })
         } else if (drag.id === "urls") {

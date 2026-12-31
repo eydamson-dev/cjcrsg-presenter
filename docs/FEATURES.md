@@ -65,6 +65,14 @@ Add a line here when a change people can see is merged.
 
 ![A presentation](features/presentation.png)
 
+## PowerPoint
+
+- Importing a PowerPoint, or dropping it on the service, asks how to use it.
+- "Play as PowerPoint" keeps its looks and effects, and it cannot be edited here. It needs Microsoft PowerPoint on a Windows
+  computer.
+- "Turn into presentation" makes one whose words and pictures can be edited. Effects are lost.
+- A played PowerPoint moves with the same Next and Back as everything else, a clicker too.
+
 ## Tools for what is selected
 
 - Songs have the tabs Text, Background and Common. Presentations have the selected item, Slide, Background and Common. All

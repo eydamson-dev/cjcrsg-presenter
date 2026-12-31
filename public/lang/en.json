@@ -798,6 +798,7 @@
         "outro": "Outro"
     },
     "popup": {
+        "import_powerpoint": "Import",
         "show": "New",
         "search_lyrics": "Search lyrics online",
         "select_show": "Select a song or presentation",
@@ -2112,6 +2113,17 @@
         "cameras": "Cameras",
         "microphones": "Microphones",
         "audio_streams": "Audio streams"
+    },
+    "powerpoint": {
+        "question": "How do you want to use this PowerPoint?",
+        "play": "Play as PowerPoint",
+        "play_info": "Looks and moves just like in PowerPoint, with all effects.\nYou cannot edit it here.",
+        "convert": "Turn into presentation",
+        "convert_info": "You can edit the words and pictures here.\nEffects are lost, and some slides may look a little different.",
+        "pictures": "Or as pictures that cannot be changed:",
+        "pdf_info": "Requires LibreOffice or PowerPoint installed.",
+        "pdf_online_info": "Requires network connection, and manual steps.",
+        "needs_powerpoint": "This needs Microsoft PowerPoint on a Windows computer."
     },
     "presentation_control": {
         "unsupported": "Presentation controller not supported on",
