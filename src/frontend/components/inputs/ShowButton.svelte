@@ -15,6 +15,7 @@
     import { playPdf, swichProjectItem, updateOut } from "../helpers/showActions"
     import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
+    import { getItemIcon } from "../library/kinds"
     import { showMedia } from "../present/showItem"
     import { makeRoomForItem } from "../service/drawerSpace"
     import { getTextSnippet, highlightText } from "../quicksearch/searchHighlight"
@@ -65,16 +66,17 @@
             subicon = ""
             if (type === "show") {
                 if ($shows[show.id]?.private) iconID = "private"
-                else if ($shows[show.id]?.category && $categories[$shows[show.id].category || ""]) {
-                    custom = true
-                    iconID = $categories[$shows[show.id].category || ""].icon || null
-                } else if ($showsCache[show.id]?.reference?.type === "scripture") {
+                else if ($showsCache[show.id]?.reference?.type === "scripture") {
                     custom = true
                     iconID = "scripture"
                 } else if ($showsCache[show.id]?.reference?.type === "calendar") {
                     custom = true
                     iconID = "event"
-                } else iconID = "noIcon"
+                } else {
+                    const itemIcon = $shows[show.id] ? getItemIcon($shows[show.id], $categories) : ""
+                    custom = !!itemIcon
+                    iconID = itemIcon || "noIcon"
+                }
 
                 if (show.locked) subicon = "locked"
             } else if (type === "audio") {

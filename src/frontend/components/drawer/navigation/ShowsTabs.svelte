@@ -7,7 +7,7 @@
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import { getCounts, getItems, getOwnCategories, type ItemCounts } from "../../library/kinds"
+    import { getCounts, getItems, getKindIcon, getOwnCategories, type ItemCounts } from "../../library/kinds"
     import { createOwnCategory } from "../../library/moveItems"
     import { getOpenCategory, getOpenKind } from "../../library/openKind"
     import NavigationSections from "./NavigationSections.svelte"
@@ -51,7 +51,7 @@
             const metadata = a.metadata?.display
             const count = counts.categories[a.id] || 0
             const readOnly = profile.global === "read" || profile[a.id] === "read"
-            return { id: a.id, label: a.name, icon: a.icon, action, template, metadata, count, readOnly, customIcon: true, boxedIcon: true }
+            return { id: a.id, label: a.name, icon: getKindIcon(a.icon, a.kind), action, template, metadata, count, readOnly, customIcon: true, boxedIcon: true }
         })
     }
 

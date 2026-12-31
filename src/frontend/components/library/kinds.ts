@@ -97,6 +97,17 @@ export function getKindSource(show: Show, categories: Categories) {
     return JSON.stringify([getKindInfo(show).editor, show.category, getCategoryKind(show.category, categories)])
 }
 
+/** The icon of a category in the list of this kind. A second category has the icon of the first one, that can be the one of the other kind. */
+export function getKindIcon(icon: string | null | undefined, kind: ItemKind | null): string {
+    return kind && KINDS.includes(icon as ItemKind) ? kind : icon || ""
+}
+
+/** A presentation always has its own icon, whatever its category is. A song has the one of its category. */
+export function getItemIcon(item: Show | TrimmedShow, categories: Categories): string {
+    if (getItemKind(item, categories) === "presentation") return "presentation"
+    return getKindIcon(categories[item.category || ""]?.icon, "song")
+}
+
 /** The settings that make it an item of this kind, whatever its category and content are. */
 export function getKindSettings(show: Show, kind: ItemKind): Show["settings"] {
     return { ...show.settings, editor: EDITORS[kind] }

@@ -12,7 +12,7 @@
     import { loadShows } from "../helpers/setShow"
     import { getCachedShow } from "../helpers/show"
     import MaterialButton from "../inputs/MaterialButton.svelte"
-    import type { ItemKind } from "../library/kinds"
+    import { getItemIcon, type ItemKind } from "../library/kinds"
     import { createFromButton } from "../main/popups/createShow/newItem"
     import { openLyricsSearch } from "../main/popups/SearchLyrics.svelte"
     import LiveLyrics from "../present/LiveLyrics.svelte"
@@ -59,12 +59,11 @@
 
     // the same icon as in the library
     function getIcon(show: ShowList) {
-        const category = $categories[show.category || ""]
-        if (category) return { id: category.icon || "noIcon", custom: true }
         const reference = $showsCache[show.id]?.reference?.type
         if (reference === "scripture") return { id: "scripture", custom: true }
         if (reference === "calendar") return { id: "event", custom: true }
-        return { id: "noIcon", custom: false }
+        const icon = getItemIcon(show, $categories)
+        return { id: icon || "noIcon", custom: !!icon }
     }
 
     function createNew() {

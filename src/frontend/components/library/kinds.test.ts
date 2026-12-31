@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ShowList } from "../../../types/Show"
 import type { Categories } from "../../../types/Tabs"
-import { canPutInCategory, getCategoryKind, getCounts, getItemKind, getItems, getOwnCategories, isKindKnown, mayBeWrongKind } from "./kinds"
+import { canPutInCategory, getCategoryKind, getCounts, getItemIcon, getItemKind, getItems, getKindIcon, getOwnCategories, isKindKnown, mayBeWrongKind } from "./kinds"
 
 const categories: Categories = {
     song: { name: "category.song", icon: "song", default: true },
@@ -25,6 +25,33 @@ describe("the kind of a category", () => {
     })
     it("is the name for the two that are always there", () => {
         expect(getCategoryKind("presentation", { presentation: { name: "", icon: "song" } })).toBe("presentation")
+    })
+})
+
+describe("the icon of an item", () => {
+    it("is always the same for a presentation, whatever its category is", () => {
+        expect(getItemIcon(item("a", "news"), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", "old"), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", null), categories)).toBe("presentation")
+        expect(getItemIcon(item("a", "hymns", { editor: "slides" }), categories)).toBe("presentation")
+    })
+    it("is the one of the category for a song", () => {
+        expect(getItemIcon(item("a", "hymns"), categories)).toBe("star")
+        expect(getItemIcon(item("a", "song"), categories)).toBe("song")
+        expect(getItemIcon(item("a", null, { hasSongParts: true }), categories)).toBe("")
+    })
+})
+
+describe("the icon of a category", () => {
+    it("is never the one of the other kind", () => {
+        expect(getKindIcon("song", "presentation")).toBe("presentation")
+        expect(getKindIcon("presentation", "song")).toBe("song")
+        expect(getKindIcon("song", "song")).toBe("song")
+    })
+    it("is the one the user chose for the category", () => {
+        expect(getKindIcon("star", "presentation")).toBe("star")
+        expect(getKindIcon("song", null)).toBe("song")
+        expect(getKindIcon(null, "song")).toBe("")
     })
 })
 
