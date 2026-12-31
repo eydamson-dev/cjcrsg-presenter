@@ -2003,6 +2003,7 @@
         "ask_ai_about": "Ask AI about \"$1\"",
         "previous_chapter": "Previous chapter",
         "next_chapter": "Next chapter",
+        "switch_chapters": "Change how the chapters look",
         "all_bibles": "All Bibles",
         "internet": "Internet",
         "background_tip": "Drag it onto the verses, or right-click it, to use it as background for all scripture",

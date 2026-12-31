@@ -9,6 +9,7 @@
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { getDropWords } from "../helpers/templateDrop"
+    import IconSwitch from "../inputs/IconSwitch.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
     import { canAddToService } from "../service/openService"
@@ -20,6 +21,7 @@
     import BibleTools from "./BibleTools.svelte"
     import BibleChat from "./chat/BibleChat.svelte"
     import { isChatOpen } from "./chat/bibleChats"
+    import { isChapterList, switchChapterView } from "./chapterView"
     import { addVersesToService, clearSelection, getCloseChapter, getSelectionName, openBibleId, openChapter, openedBible, openSelection, reopenChapter, selectChapter } from "./openBible"
     import VerseList from "./VerseList.svelte"
 
@@ -92,8 +94,8 @@
     let booksElem: HTMLElement | undefined
     let chaptersElem: HTMLElement | undefined
     $: scrollToOpen(booksElem, books, book)
-    $: scrollToOpen(chaptersElem, chapters, chapter)
-    async function scrollToOpen(list: HTMLElement | undefined, _items: any[], _open: number | string | null) {
+    $: scrollToOpen(chaptersElem, chapters, chapter, $isChapterList)
+    async function scrollToOpen(list: HTMLElement | undefined, _items: any[], _open: number | string | null, _isList?: boolean) {
         await tick()
         const elem = list?.querySelector<HTMLElement>(".isOpen")
         if (!list || !elem) return
@@ -133,10 +135,16 @@
                             {/each}
                         </div>
 
-                        <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
-                            {#each chapters as number}
-                                <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
-                            {/each}
+                        <div class="chapterColumn" class:isList={$isChapterList}>
+                            <div class="switchHead">
+                                <IconSwitch id="switchChapters" isOn={$isChapterList} title="bible.switch_chapters" iconOff="dots" iconOn="lines" on:click={switchChapterView} />
+                            </div>
+
+                            <div class="chapterList context #scripture_chapter" bind:this={chaptersElem}>
+                                {#each chapters as number}
+                                    <button class="chapter" class:isOpen={number === chapter} on:click={() => openChapter(book, number)} on:contextmenu={() => openChapterMenu(number)}>{number}</button>
+                                {/each}
+                            </div>
                         </div>
                     {/if}
 
@@ -229,32 +237,67 @@
     .books,
     .chapterList {
         position: relative;
-        flex-shrink: 0;
         overflow: hidden auto;
+    }
+    .books,
+    .chapterColumn {
+        flex-shrink: 0;
         border-inline-end: 2px solid var(--primary-lighter);
     }
     .books {
         width: 158px;
     }
+
+    .chapterColumn {
+        display: flex;
+        flex-direction: column;
+        width: 226px;
+    }
+    /* the switch starts at the same place in both looks, so it does not move when pressed */
+    .switchHead {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+
+        height: 42px;
+        padding-inline-start: 10px;
+        border-bottom: 1px solid var(--primary-lighter);
+    }
     .chapterList {
-        width: 52px;
+        display: grid;
+        flex: 1;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-rows: 44px;
+        align-content: start;
+        gap: 5px;
+
+        min-height: 0;
+        padding: 8px;
+    }
+    .chapterColumn.isList {
+        width: 92px;
+    }
+    .isList .chapterList {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: 46px;
+        padding: 6px;
     }
 
     .book,
     .chapter {
         display: block;
         width: 100%;
-        height: 30px;
 
         font: inherit;
-        font-size: 0.95em;
         color: inherit;
         background: none;
         border: none;
         cursor: pointer;
     }
     .book {
+        height: 30px;
         padding: 0 8px 0 12px;
+        font-size: 0.95em;
         border-inline-start: 2px solid transparent;
 
         text-align: start;
@@ -264,16 +307,24 @@
     }
     .chapter {
         padding: 0;
+
+        font-size: 1.1em;
+        font-weight: 600;
         text-align: center;
+        background-color: var(--primary-darkest);
+        border-radius: 5px;
     }
     .book:hover,
     .chapter:hover {
         background-color: var(--hover);
     }
-    .book.isOpen,
-    .chapter.isOpen {
+    .book.isOpen {
         background-color: var(--focus);
         font-weight: bold;
+    }
+    .chapter.isOpen {
+        color: var(--secondary-text);
+        background-color: var(--secondary);
     }
 
     .testament {
@@ -384,12 +435,28 @@
         margin-inline-start: auto;
     }
 
+    @media screen and (max-width: 1400px) {
+        .chapterColumn {
+            width: 176px;
+        }
+        .chapterList {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
     @media screen and (max-width: 1150px) {
         .books {
             width: 126px;
         }
+        .chapterColumn {
+            width: 126px;
+        }
         .chapterList {
-            width: 44px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        /* the verses give way, so nothing is pushed out of the page */
+        .text {
+            min-width: 0;
         }
         .testament {
             padding-inline-end: 0;
