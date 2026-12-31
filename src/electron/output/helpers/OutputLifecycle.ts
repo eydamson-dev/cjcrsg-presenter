@@ -1,7 +1,7 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type Rectangle } from "electron"
 import { OUTPUT_CONSOLE, getMainWindow, hardwareAccelerationDisabled, isMac, loadWindowContent, toApp } from "../.."
 import { OUTPUT, STARTUP } from "../../../types/Channels"
-import type { Output } from "../../../types/Output"
+import type { Output, PowerPointBehind } from "../../../types/Output"
 import { BlackmagicBridge as BlackmagicSender } from "../../blackmagic/BlackmagicBridge"
 import { initializeSender } from "../../blackmagic/bmdTalk"
 import { CaptureHelper } from "../../capture/CaptureHelper"
@@ -301,6 +301,9 @@ export class OutputLifecycle {
         })
 
         loadWindowContent(window, "output")
+        window.webContents.ipc.on(STARTUP, (_event, msg) => {
+            if (msg?.channel === "READY") this.updatePowerPointBehind(id)
+        })
         this.setWindowListeners(window, { id, name })
 
         if (OUTPUT_CONSOLE) window.webContents.openDevTools({ mode: "detach" })
@@ -447,6 +450,34 @@ export class OutputLifecycle {
         } catch (err) {
             console.error(err)
         }
+    }
+
+    // outputs with PowerPoint full screen behind their window
+    private static powerPointBehind = new Map<string, PowerPointBehind>()
+
+    static setPowerPointBehind(id: string, state: PowerPointBehind) {
+        if (state) this.powerPointBehind.set(id, state)
+        else if (!this.powerPointBehind.delete(id)) return
+        this.applyPowerPointBehind(id)
+    }
+
+    /** again after its window was made anew, or its capture started or stopped */
+    static updatePowerPointBehind(id: string) {
+        if (this.powerPointBehind.has(id)) this.applyPowerPointBehind(id)
+    }
+
+    // The window is made see-through while it is open: each output window is created with "transparent".
+    private static applyPowerPointBehind(id: string) {
+        const output = OutputHelper.getOutput(id)
+        if (!output?.window || output.window.isDestroyed()) return
+
+        // without a capture surface NDI and the others take the window itself, so that one keeps the picture of PowerPoint
+        const isCapturedItself = !!output.captureOptions && !output.captureWindow
+        const state = isCapturedItself ? "" : this.powerPointBehind.get(id) || ""
+
+        output.window.setBackgroundColor(state === "visible" || output.transparent ? "#00000000" : "#000000")
+        // not to the capture surface
+        output.window.webContents.send(OUTPUT, { channel: "POWERPOINT_BEHIND", data: state })
     }
 
     // when the worker last forwarded a frame for this output; main stays idle while it is recent

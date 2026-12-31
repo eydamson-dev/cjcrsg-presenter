@@ -48,6 +48,10 @@ window with a text field, not this app: A11 is still to be looked at in the fini
   [System.Windows.Forms.Screen]::AllScreens | % { "$($_.DeviceName) $($_.Bounds)" }
   ```
 
+- **The output is above PowerPoint** and see-through while it shows it, so overlays are on top (`setPowerPointBehind`). Only the window on the monitor:
+  the capture for NDI and OBS, and the pictures in the app, show the mirror. Without a graphics card there is no page of its own for the capture. Then an
+  output that is also sent to NDI shows the mirror on the monitor too.
+- **No desktop between two shows.** The output covers PowerPoint first, and `STOP` or the next `START` comes 150 ms later.
 - **`bounds`** is for `window`: `getBounds()` of the app's window, so PowerPoint is exactly behind it. When the app is moved or minimized, it can be seen.
 - **The window to mirror** has `name` in its title. PowerPoint has no window handle to ask for. Take the mirror away before `STOP`: the window
   becomes an empty PowerPoint for about 3 seconds.

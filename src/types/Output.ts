@@ -1,6 +1,9 @@
 import type { Cropping, Resolution } from "./Settings"
 import type { OutBackground, OutScene, OutSlide, OutTransition } from "./Show"
 
+/** PowerPoint is full screen behind the window of an output: seen through it, or covered while it starts or is replaced */
+export type PowerPointBehind = "" | "visible" | "covered"
+
 export interface Outputs {
     [key: string]: Output
 }

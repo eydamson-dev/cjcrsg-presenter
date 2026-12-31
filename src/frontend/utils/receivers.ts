@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, STAGE } from "../../types/Channels"
+import type { PowerPointBehind } from "../../types/Output"
 import type { ClientMessage } from "../../types/Socket"
 import { AudioMicrophone } from "../audio/audioMicrophone"
 import { MIN_DB } from "../audio/dBUtils"
@@ -51,6 +52,7 @@ import {
     projects,
     shows,
     showsCache,
+    powerPointBehind,
     presenting,
     slideTimelineSpeedMultiplier,
     special,
@@ -200,6 +202,8 @@ export const receiveOUTPUTasOUTPUT: any = {
     },
     // this window draws a capture's frames instead of rendering the content
     PRESENT: ({ active }: { id: string; active: boolean }) => presenting.set(!!active),
+    // only sent to the window on the monitor, never to the page it is captured from
+    POWERPOINT_BEHIND: (a: PowerPointBehind) => powerPointBehind.set(a),
     CLOSE_AD: () => closeAd.set(true),
     LANGUAGE: (a: any) => setLanguage(a),
     STYLES: (a: any) => styles.set(a),

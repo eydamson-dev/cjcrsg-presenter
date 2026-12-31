@@ -7,7 +7,7 @@
     import Output from "./components/output/Output.svelte"
     import { getStyleResolution } from "./components/slide/getStyleResolution"
     import StageLayout from "./components/stage/StageLayout.svelte"
-    import { currentWindow, livePrepare, outputs, presenting, special, styles } from "./stores"
+    import { currentWindow, livePrepare, outputs, powerPointBehind, presenting, special, styles } from "./stores"
     import { onStreamFrame } from "./utils/streamPort"
     import { StreamCanvasRenderer } from "./components/drawer/live/streamCanvas"
     import { hideDisplay } from "./utils/common"
@@ -52,6 +52,9 @@
             }
         })
     }
+    // the capture has a picture of PowerPoint, but here the real one is seen behind the window. The frames go on, for when it ends.
+    $: isPowerPointBehind = !!$powerPointBehind && $outputs[outputId]?.out?.slide?.type === "ppt"
+    $: drawsCapture = $presenting && presentReady && !isPowerPointBehind
     onDestroy(() => {
         unlistenPresent?.()
         presentRenderer.destroy()
@@ -144,9 +147,9 @@
     {/if}
 
     {#if $presenting}
-        <canvas class="presentCanvas" class:hidden={!presentReady} bind:this={presentCanvas}></canvas>
+        <canvas class="presentCanvas" class:hidden={!drawsCapture} bind:this={presentCanvas}></canvas>
     {/if}
-    {#if !($presenting && presentReady)}
+    {#if !drawsCapture}
         {#if $outputs[outputId]?.stageOutput}
             <StageLayout {outputId} stageId={$outputs[outputId].stageOutput} edit={false} />
         {:else if loaded}

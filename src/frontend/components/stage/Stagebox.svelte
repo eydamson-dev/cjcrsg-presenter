@@ -28,7 +28,9 @@
     import Clock from "../system/Clock.svelte"
     import Movebox from "../system/Movebox.svelte"
     import SlideNotes from "./items/SlideNotes.svelte"
+    import SlidePicture from "./items/SlidePicture.svelte"
     import SlideText from "./items/SlideText.svelte"
+    import { getPowerPointItem } from "./powerPointItem"
     import { getCustomStageLabel, getSlideTextItems, stageItemToItem, updateStageShow } from "./stage"
     import StageLayout from "./StageLayout.svelte"
 
@@ -205,7 +207,7 @@
     let alignElem
     let size = 100
     let prevAutoSizeKey = ""
-    $: autoSizeKey = `${currentSlide?.id || ""}_${item?.style || ""}_${item?.textFit || ""}_${currentItemText || ""}_${JSON.stringify(item?.tracker || item?.clock || item?.timer || "")}`
+    $: autoSizeKey = `${currentSlide?.id || ""}_${item?.style || ""}_${item?.textFit || ""}_${currentItemText || ""}_${powerPointNotes}_${JSON.stringify(item?.tracker || item?.clock || item?.timer || "")}`
     $: if (alignElem && autoSizeEnabled && autoSizeKey !== prevAutoSizeKey) {
         prevAutoSizeKey = autoSizeKey
         autoSizeRetryCount = 0
@@ -253,6 +255,10 @@
     $: stageOutputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
     $: currentOutput = outputStores[stageOutputId] || {}
     $: currentSlide = currentOutput.out?.slide || (slideOffset !== 0 ? $outputSlideCache[stageOutputId] || null : null)
+
+    $: powerPoint = getPowerPointItem(currentSlide, slideOffset)
+    // only the notes are text that needs another size
+    $: powerPointNotes = item?.type === "slide_notes" ? powerPoint?.notes || "" : ""
 
     $: outputWindowId = item?.currentOutput?.source || stageOutputId
 
@@ -484,6 +490,8 @@
                             <p>{$outputs[outputWindowId]?.name || $allOutputs[outputWindowId]?.name || ""}</p>
                         </div>
                     {/if}
+                {:else if powerPoint && (item.type ? item.type === "slide_text" : id.includes("slide"))}
+                    <SlidePicture picture={powerPoint.picture} />
                 {:else if item.type === "slide_text" || id.includes("slide")}
                     {#if (item.type ? item.includeMedia : !id.includes("_text")) && currentBackground}
                         {@const slideBackground = slideOffset === 0 ? currentBackground : slideOffset === 1 ? currentBackground.next : slideOffset === 2 ? currentBackground.next2 : null}

@@ -19,6 +19,8 @@ const isStandIn = !app.isPackaged && process.env.CJCRSG_POWERPOINT === "stand-in
 export const drivesPowerPoint = isWindows || isStandIn
 
 const STATE_EVERY = 1000
+// an output needs a moment to cover PowerPoint, or the desktop is seen when the show ends
+const COVER_TIME = 150
 // a file with hundreds of slides
 const READ_TIME = 10 * 60 * 1000
 
@@ -170,7 +172,10 @@ export async function startPowerPoint(data: { path: string; slide?: number }) {
     const { way, outputs } = await chooseWay()
     if (show !== playing) return isSent()
     show.screen = way.mode === "screen"
-    keepBelow(outputs)
+    // the show before ends first when this one starts
+    placeOutputs(outputs)
+    await covered
+    if (show !== playing) return isSent()
 
     // both at once, so a press meanwhile comes after them
     const starting = move({ command: "START", path: data.path, ...way })
@@ -184,7 +189,11 @@ export async function startPowerPoint(data: { path: string; slide?: number }) {
         return ended(show, readError(started))
     }
 
-    received(show, (going && readState(await going)) || readState(started), started)
+    const stat = (going && readState(await going)) || readState(started)
+    if (show !== playing) return
+    // before the app hears of it, so the output shows PowerPoint as soon as it has the slide
+    uncover()
+    received(show, stat, started)
     lookAgain(show)
 }
 
@@ -267,10 +276,13 @@ function finish() {
     if (nextLook) clearTimeout(nextLook)
 
     // first, as PowerPoint leaves an empty window for some seconds
-    keepBelow([])
+    placeOutputs([])
     queue?.dropSteps()
-    // also after it was closed in PowerPoint: this closes the file, and PowerPoint when nobody else uses it
-    queue?.send({ command: "STOP" })
+    covered.then(() => {
+        // also after it was closed in PowerPoint: this closes the file, and PowerPoint when nobody else uses it.
+        // One that starts meanwhile ends the show before it by itself.
+        if (!playing) queue?.send({ command: "STOP" })
+    })
 }
 
 // ---- the way it is shown ----
@@ -278,7 +290,7 @@ function finish() {
 type Way = { mode: "screen"; monitor: string } | { mode: "window"; bounds?: Electron.Rectangle }
 
 // Full screen on the church's monitor works, says docs/POWERPOINT.md. Without such a monitor it is in a window behind the app.
-async function chooseWay(): Promise<{ way: Way; outputs: string[] }> {
+async function chooseWay(): Promise<{ way: Way; outputs: Place[] }> {
     const appBounds = getMainWindow()?.getBounds()
     const isShown = (id: string) => OutputHelper.Visibility.isShown(id)
     const outputs = OutputHelper.getAllOutputs()
@@ -290,7 +302,7 @@ async function chooseWay(): Promise<{ way: Way; outputs: string[] }> {
     const monitor = display ? await getMonitorName(display) : ""
     if (!display || !monitor) return { way: { mode: "window", bounds: appBounds }, outputs: [] }
 
-    return { way: { mode: "screen", monitor }, outputs: outputs.filter((a) => liesOn(a.bounds, display.bounds)).map((a) => a.id) }
+    return { way: { mode: "screen", monitor }, outputs: outputs.filter((a) => liesOn(a.bounds, display.bounds)) }
 }
 
 // The names of the monitors with their place. The first line is needed, or the places are wrong on a scaled monitor.
@@ -320,13 +332,41 @@ async function getMonitorName(display: Display) {
     }
 }
 
-let lowered: string[] = []
-/** an output that is always on top would hide PowerPoint. The others get back what they had. */
-function keepBelow(ids: string[]) {
+// ---- the outputs on the monitor of PowerPoint ----
+
+type Place = { id: string; isStage: boolean }
+
+// if each was always on top before
+const places = new Map<string, boolean>()
+let behind: string[] = []
+let isUncovered = false
+let covered: Promise<void> = Promise.resolve()
+
+/** The church's output goes above PowerPoint, for the overlays. One for the stage would hide it. The others get back what they had. */
+function placeOutputs(outputs: Place[]) {
     const setOnTop = (id: string, value: boolean) => OutputHelper.Values.updateValue({ id, key: "alwaysOnTop", value })
 
-    lowered.filter((id) => !ids.includes(id)).forEach((id) => setOnTop(id, true))
-    const onTop = ids.filter((id) => OutputHelper.getOutput(id)?.window.isAlwaysOnTop())
-    onTop.forEach((id) => setOnTop(id, false))
-    lowered = ids.filter((id) => lowered.includes(id) || onTop.includes(id))
+    if (isUncovered) covered = new Promise((resolve) => setTimeout(resolve, COVER_TIME))
+    isUncovered = false
+    const above = outputs.filter((a) => !a.isStage).map((a) => a.id)
+    behind.filter((id) => !above.includes(id)).forEach((id) => OutputHelper.Lifecycle.setPowerPointBehind(id, ""))
+    above.forEach((id) => OutputHelper.Lifecycle.setPowerPointBehind(id, "covered"))
+    behind = above
+
+    places.forEach((wasOnTop, id) => {
+        if (outputs.some((a) => a.id === id)) return
+        places.delete(id)
+        setOnTop(id, wasOnTop)
+    })
+    outputs.forEach(({ id, isStage }) => {
+        const isOnTop = !!OutputHelper.getOutput(id)?.window.isAlwaysOnTop()
+        if (isOnTop !== isStage) return
+        if (!places.has(id)) places.set(id, isOnTop)
+        setOnTop(id, !isStage)
+    })
+}
+
+function uncover() {
+    isUncovered = behind.length > 0
+    behind.forEach((id) => OutputHelper.Lifecycle.setPowerPointBehind(id, "visible"))
 }

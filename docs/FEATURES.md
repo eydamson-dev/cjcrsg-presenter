@@ -72,6 +72,8 @@ Add a line here when a change people can see is merged.
   computer.
 - "Turn into presentation" makes one whose words and pictures can be edited. Effects are lost.
 - A played PowerPoint moves with the same Next and Back as everything else, a clicker too.
+- Overlays show on top of a played PowerPoint.
+- On the stage, "Current slide text", "Next slide text" and "Slide notes" show its slides and notes.
 
 ## Tools for what is selected
 

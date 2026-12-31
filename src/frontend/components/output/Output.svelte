@@ -8,7 +8,7 @@
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
-    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, showsCache, styles, transitionData } from "../../stores"
+    import { allOutputs, colorbars, currentWindow, drawSettings, drawTool, effects, outputs, overlays, powerPointBehind, showsCache, styles, transitionData } from "../../stores"
     import { wait } from "../../utils/common"
     import { custom } from "../../utils/transitions"
     import Draw from "../draw/Draw.svelte"
@@ -19,6 +19,7 @@
     import Image from "../media/Image.svelte"
     import { shownMedia, shownTemplates } from "../present/heldEdits"
     import Zoomed from "../slide/Zoomed.svelte"
+    import SlidePicture from "../stage/items/SlidePicture.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
     import Background from "./layers/Background.svelte"
@@ -376,10 +377,14 @@
 
     $: cropping = currentOutput?.cropping || currentStyle?.cropping
 
+    // the real PowerPoint is behind this window. All pictures of the output have the capture of it.
+    $: isPowerPointBehind = !mirror && !!$powerPointBehind
+    $: showsPowerPointBehind = isPowerPointBehind && $powerPointBehind === "visible" && slide?.type === "ppt" && layers.includes("slide") && !sceneHideLayers
+
     // values
     // a composited layer is drawn under the captured page, so it goes transparent; a mirror never does
     $: opaqueBackground = styleTemplate?.settings?.backgroundColor || currentSlide?.settings?.color || slide?.settings?.backgroundColor || currentStyle?.background || "black"
-    $: layerUnder = !mirror && !!($compositedOutputs[outputId] || $mediaLayered[outputId])
+    $: layerUnder = !mirror && !!($compositedOutputs[outputId] || $mediaLayered[outputId] || showsPowerPointBehind)
     $: backgroundColor = currentOutput?.transparent || layerUnder ? "transparent" : opaqueBackground
     // the backdrop switches unfaded, so it never covers the video
     let layerSwitching = false
@@ -459,36 +464,38 @@
 </script>
 
 <Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={layerSwitching || isAtOnce || transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} styleIdOverride={styleId} {mirror} {drawZoom} {cropping} bind:ratio>
-    <!-- always show style background (behind other backgrounds) -->
-    {#if styleBackground && actualSlide?.type !== "pdf"}
-        <Background data={styleBackgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
-    {/if}
+    <div class="underSlide" class:hidden={showsPowerPointBehind}>
+        <!-- always show style background (behind other backgrounds) -->
+        {#if styleBackground && actualSlide?.type !== "pdf"}
+            <Background data={styleBackgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
+        {/if}
 
-    <!-- scene media -->
-    {#if sceneMedia}
-        <SceneMedia media={sceneMedia} {mirror} {outputId} />
-    {/if}
+        <!-- scene media -->
+        {#if sceneMedia}
+            <SceneMedia media={sceneMedia} {mirror} {outputId} />
+        {/if}
 
-    <!-- background -->
-    {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
-        <Background data={backgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
-    {/if}
+        <!-- background -->
+        {#if (backgroundData?.isStandalone ? layers.includes("background") || !layers.includes("!standalone") : layers.includes("background")) && !sceneHideLayers && backgroundData}
+            <Background data={backgroundData} {isAtOnce} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
+        {/if}
 
-    <!-- colorbars for testing -->
-    {#if $colorbars[outputId]}
-        <Image path="./assets/{$colorbars[outputId]}" mediaStyle={{ rendering: "pixelated", fit: "fill" }} />
-    {/if}
+        <!-- colorbars for testing -->
+        {#if $colorbars[outputId]}
+            <Image path="./assets/{$colorbars[outputId]}" mediaStyle={{ rendering: "pixelated", fit: "fill" }} />
+        {/if}
 
-    <!-- effects -->
-    {#if effectsUnderSlide && !layers.includes("!effects")}
-        <EffectOutput ids={effectsUnderSlide} transition={transitions.overlay} {mirror} />
-    {/if}
+        <!-- effects -->
+        {#if effectsUnderSlide && !layers.includes("!effects")}
+            <EffectOutput ids={effectsUnderSlide} transition={transitions.overlay} {mirror} />
+        {/if}
 
-    <!-- "underlays" -->
-    {#if overlaysActive}
-        <!-- && outUnderlays?.length -->
-        <Overlays {outputId} overlays={clonedOverlays} activeOverlays={outUnderlays} transition={transitions.overlay} {mirror} {preview} styleIdOverride={styleIdOverride || sceneStyleId} />
-    {/if}
+        <!-- "underlays" -->
+        {#if overlaysActive}
+            <!-- && outUnderlays?.length -->
+            <Overlays {outputId} overlays={clonedOverlays} activeOverlays={outUnderlays} transition={transitions.overlay} {mirror} {preview} styleIdOverride={styleIdOverride || sceneStyleId} />
+        {/if}
+    </div>
 
     <!-- slide -->
     {#if actualSlide?.type === "pdf" && layers.includes("background")}
@@ -497,7 +504,12 @@
         </span>
     {:else if actualSlide?.type === "ppt" && layers.includes("slide")}
         <span style="zoom: {1 / ratio};">
-            {#if actualSlide?.screen?.id}
+            {#if isPowerPointBehind}
+                <!-- while another PowerPoint takes its place -->
+                {#if !showsPowerPointBehind}
+                    <SlidePicture picture={actualSlide.powerPoint?.picture || ""} />
+                {/if}
+            {:else if actualSlide?.screen?.id}
                 <Window id={actualSlide?.screen?.id} class="media" style="width: 100%;height: 100%;" />
             {/if}
         </span>
@@ -541,6 +553,14 @@
 </Zoomed>
 
 <style>
+    .underSlide {
+        display: contents;
+    }
+    /* not taken away, or it would fade in again after the PowerPoint */
+    .underSlide.hidden {
+        visibility: hidden;
+    }
+
     .attributionString {
         position: absolute;
         bottom: 15px;

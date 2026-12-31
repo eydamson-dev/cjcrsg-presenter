@@ -21,6 +21,7 @@ vi.mock("../OutputHelper", () => ({
         getOutput: (id: string) => mocks.outputs[id],
         getAllOutputs: () => Object.entries(mocks.outputs).map(([id, a]) => ({ ...a, id })),
         Visibility: { isShown: (id: string) => mocks.outputs[id].isOn },
+        Lifecycle: { setPowerPointBehind: (id: string, state: string) => mocks.outputs[id]?.behind.push(state) },
         Values: { updateValue: ({ id, value }: any) => (mocks.outputs[id].onTop = value) }
     }
 }))
@@ -40,7 +41,7 @@ const laptop = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }
 const projector = { id: 2, bounds: { x: 1920, y: 0, width: 1280, height: 720 } }
 
 function addOutput(id: string, bounds: any, data: any = {}) {
-    mocks.outputs[id] = { isOn: true, onTop: true, window: { getBounds: () => bounds, isAlwaysOnTop: () => mocks.outputs[id].onTop }, ...data }
+    mocks.outputs[id] = { isOn: true, onTop: true, behind: [], window: { getBounds: () => bounds, isAlwaysOnTop: () => mocks.outputs[id].onTop }, ...data }
 }
 
 const states = () => mocks.sent.filter((a) => a.id === "PRESENTATION_STATE").map((a) => a.value)
@@ -162,24 +163,69 @@ describe("a PowerPoint that plays", () => {
 })
 
 describe("the church's screen", () => {
-    it("has the output below PowerPoint while it plays, and only that one", async () => {
+    const church = () => mocks.outputs.church
+
+    it("has PowerPoint behind the output, seen when it has started and covered before it ends", async () => {
+        const starting = startPowerPoint({ path: file("a.pptx") })
+        await vi.waitFor(() => expect(church().behind).toEqual(["covered"]))
+        await starting
+        expect(church()).toMatchObject({ onTop: true, behind: ["covered", "visible"] })
+
+        await press("stop")
+        expect(church()).toMatchObject({ onTop: true, behind: ["covered", "visible", ""] })
+    })
+
+    it("is covered while a second file takes the place of the first", async () => {
+        await startPowerPoint({ path: file("a.pptx") })
+        await startPowerPoint({ path: file("b.pptx") })
+        expect(church().behind).toEqual(["covered", "visible", "covered", "visible"])
+        expect(last()).toMatchObject({ stat: { state: "running", position: 1 } })
+    })
+
+    it("plays a file that is started right after the last one was stopped", async () => {
+        await startPowerPoint({ path: file("a.pptx") })
+        press("stop")
+        await startPowerPoint({ path: file("b.pptx") })
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await press("next")
+        expect(last()).toMatchObject({ windowName: "b.pptx", stat: { state: "running", position: 2 } })
+    })
+
+    it("is never seen through when it cannot be opened", async () => {
+        await startPowerPoint({ path: file("broken.pptx") })
+        expect(church().behind).toEqual(["covered", ""])
+    })
+
+    it("has an output that is not always on top above PowerPoint, only while it plays", async () => {
+        church().onTop = false
+        await startPowerPoint({ path: file("a.pptx") })
+        await startPowerPoint({ path: file("b.pptx") })
+        expect(church().onTop).toBe(true)
+        await press("stop")
+        expect(church().onTop).toBe(false)
+    })
+
+    it("has only an output of the stage below PowerPoint, when it is on the same monitor", async () => {
         const third = { id: 3, bounds: { x: -1280, y: 0, width: 1280, height: 720 } }
         mocks.displays = [third, laptop, projector]
         mocks.outputs = {}
         addOutput("singers", third.bounds, { isStage: true })
         addOutput("church", projector.bounds)
+        addOutput("notes", projector.bounds, { isStage: true })
 
+        const { singers, notes } = mocks.outputs
         await startPowerPoint({ path: file("a.pptx") })
-        expect([mocks.outputs.church.onTop, mocks.outputs.singers.onTop]).toEqual([false, true])
+        expect([church().onTop, singers.onTop, notes.onTop]).toEqual([true, true, false])
+        expect([singers.behind, notes.behind]).toEqual([[], []])
         await press("stop")
-        expect(mocks.outputs.church.onTop).toBe(true)
+        expect(notes.onTop).toBe(true)
     })
 
     it("is not used with one monitor", async () => {
         mocks.displays = [laptop]
         await startPowerPoint({ path: file("a.pptx") })
         expect(last().screen).toBe(false)
-        expect(mocks.outputs.church.onTop).toBe(true)
+        expect(church()).toMatchObject({ onTop: true, behind: [] })
     })
 
     it("is not used when the output is off", async () => {

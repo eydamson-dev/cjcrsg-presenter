@@ -41,6 +41,7 @@ export class CaptureLifecycle {
 
         // a displayed output is captured from a hidden offscreen surface, not capturePage on main
         OutputHelper.Lifecycle.createCaptureSurface(id)
+        OutputHelper.Lifecycle.updatePowerPointBehind(id)
         captureOptions.window = OutputHelper.renderWindow(output) || output.window
 
         this.activeCaptures.add(id)
@@ -194,6 +195,7 @@ export class CaptureLifecycle {
         // a displayed output that shares a render keeps its surface: that is its page
         if (!OutputHelper.Lifecycle.sharesThroughSurface(id)) OutputHelper.Lifecycle.destroyCaptureSurface(id)
         delete output.captureOptions
+        OutputHelper.Lifecycle.updatePowerPointBehind(id)
         this.updateWebRtcHostState()
         this.updateEncoderState()
     }
