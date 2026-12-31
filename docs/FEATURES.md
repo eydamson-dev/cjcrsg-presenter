@@ -95,7 +95,7 @@ Add a line here when a change people can see is merged.
   controls are in view, with labels. ([#19])
 - Pictures, videos and timers have their own tools, such as the start and end of a video. ([#19])
 - Select several items to line them up. ([#19])
-- Hide the tools at the top with one click, on all pages. Their tabs stay.
+- Hide the tools at the top with one click, on all pages. Their tabs stay. ([#29])
 
 ## Templates
 
@@ -115,10 +115,10 @@ Add a line here when a change people can see is merged.
 ## Bible
 
 - The Bible has a page of its own at the top, with whole verses to read. ([#20])
-- There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing.
-- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. Drag the line between the books and the chapters to make one side wider. A double click on it brings back the normal width.
+- There is one list of verses, on the right. A click shows a verse. Ctrl or Shift + click selects without showing. ([#29])
+- The books fill the middle in columns, under "Old Testament" and "New Testament", with the chapters beside them. Drag the line between the books and the chapters to make one side wider. A double click on it brings back the normal width. ([#29])
 - Type "John 3 16", "John 3:16-20" or words from a verse in one search. A spelling mistake like "jhon 3" is fine. ([#20])
-- Press Enter or click a verse that was found, and it is on the screen at once. A book or chapter only opens.
+- Press Enter or click a verse that was found, and it is on the screen at once. A book or chapter only opens. ([#29])
 - The names of the books work in English too, whatever language the open Bible has. ([#28])
 - Press "/" or "Books" to find a book by a few letters of its name. ([#19])
 - The tools at the top have the tabs Verses, Text and Background. ([#19])
@@ -182,3 +182,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#21]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/21
 [#26]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/26
 [#28]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/28
+[#29]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/29
