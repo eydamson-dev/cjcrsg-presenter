@@ -1,5 +1,6 @@
 import { get } from "svelte/store"
 import { activePopup, activeShow, editingProjectTemplate, popupData, projectTemplates } from "../../stores"
+import { getAccess } from "../../utils/profile"
 import { openBiblePage } from "../bible/openBible"
 import { history } from "../helpers/history"
 import type { ItemKind } from "../library/kinds"
@@ -39,6 +40,8 @@ export const rightClickChoices: AddChoice[] = [{ id: "new_song", icon: "song", l
 export function isChoiceShown(id: AddChoice["id"], isTemplate: boolean, bibleOn: boolean) {
     if (id === "scripture") return bibleOn
     if (id === "placeholder") return isTemplate
+    // a profile that can only read songs and presentations can not make one
+    if (id === "new_song" || id === "new_presentation") return !["read", "none"].includes(getAccess("shows").global)
     return true
 }
 

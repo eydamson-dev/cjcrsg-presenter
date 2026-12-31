@@ -23,7 +23,7 @@
     const isSong = kind === "song"
 
     $: access = $activeProfile ? getAccess("shows") : {}
-    $: canCreate = access.global !== "read"
+    $: canCreate = !["read", "none"].includes(access.global || "")
 
     let search = ""
     $: list = getPickList(kind, $sortedShowsList, $categories, access, search)

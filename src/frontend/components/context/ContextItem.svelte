@@ -95,6 +95,8 @@
             check()
             if (showId) loadShows([showId]).then(check)
         },
+        service_new_song: () => (hide = !isChoiceShown("new_song", !!$editingProjectTemplate, true)),
+        service_new_presentation: () => (hide = !isChoiceShown("new_presentation", !!$editingProjectTemplate, true)),
         service_scripture: () => (hide = !isChoiceShown("scripture", !!$editingProjectTemplate, $drawerTabsData.scripture?.enabled !== false)),
         service_placeholder: () => (hide = !isChoiceShown("placeholder", !!$editingProjectTemplate, true)),
         // slide views

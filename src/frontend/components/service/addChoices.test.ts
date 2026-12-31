@@ -2,6 +2,7 @@ import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("../../stores", async (original) => Object.fromEntries(Object.keys(await original<object>()).map((id) => [id, writable(null)])))
+vi.mock("../actions/actions", () => ({ runActionId: vi.fn() }))
 vi.mock("../bible/openBible", () => ({ openBiblePage: vi.fn() }))
 vi.mock("../edit/scripts/edit", () => ({ openDrawer: vi.fn() }))
 vi.mock("../helpers/history", () => ({ history: vi.fn() }))
@@ -12,9 +13,9 @@ import * as stores from "../../stores"
 import { contextMenuItems, contextMenuLayouts } from "../context/contextMenus"
 import { openDrawer } from "../edit/scripts/edit"
 import { createFromButton } from "../main/popups/createShow/newItem"
-import { addChoices, getAddChoices, rightClickChoices, runAddChoice } from "./addChoices"
+import { addChoices, getAddChoices, isChoiceShown, rightClickChoices, runAddChoice } from "./addChoices"
 
-const { activePopup, popupData } = stores as any
+const { activePopup, activeProfile, popupData, profiles } = stores as any
 
 const ids = (isTemplate: boolean, bibleOn: boolean) => getAddChoices(isTemplate, bibleOn).map((a) => a.id)
 
@@ -22,6 +23,7 @@ beforeEach(() => {
     vi.clearAllMocks()
     activePopup.set(null)
     popupData.set({})
+    activeProfile.set(null)
 })
 
 describe("add to service", () => {
@@ -32,6 +34,19 @@ describe("add to service", () => {
     it("has a placeholder only in a template, and no Bible verse when the Bible is off", () => {
         expect(ids(true, true)).toEqual(["song", "presentation", "scripture", "import", "link", "placeholder"])
         expect(ids(false, false)).toEqual(["song", "presentation", "import", "link"])
+    })
+
+    it("offers no new song or presentation to a profile that can not change them", () => {
+        const shown = () => rightClickChoices.filter(({ id }) => isChoiceShown(id, false, true)).map((a) => a.id)
+        profiles.set({ helper: { access: { shows: { global: "read" } } } })
+        expect(shown()).toContain("new_song")
+
+        activeProfile.set("helper")
+        expect(shown()).toEqual(["scripture", "import", "link"])
+        profiles.set({ helper: { access: { shows: { global: "none" } } } })
+        expect(shown()).toEqual(["scripture", "import", "link"])
+        profiles.set({ helper: { access: {} } })
+        expect(shown()).toContain("new_presentation")
     })
 
     it("opens the window with songs, and not the bottom", () => {
