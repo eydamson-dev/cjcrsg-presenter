@@ -199,11 +199,14 @@ function readFolders(tab: "media" | "audio"): Promise<boolean> {
     return current.reading
 }
 
+// the same icons as in the service
+const FILE_ICONS = { image: "image", video: "video", audio: "music" }
+
 function getFile(tab: "media" | "audio", id: string, name: string): FoundItem[] {
     const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase()
-    if (tab === "audio") return audioExtensions.includes(extension) ? [{ id, type: "audio", name, icon: "audio", kind: "tabs.audio" }] : []
-    if (videoExtensions.includes(extension)) return [{ id, type: "video", name, icon: "media", kind: "items.video" }]
-    if (imageExtensions.includes(extension)) return [{ id, type: "image", name, icon: "media", kind: "drawer.picture" }]
+    if (tab === "audio") return audioExtensions.includes(extension) ? [{ id, type: "audio", name, icon: FILE_ICONS.audio, kind: "tabs.audio" }] : []
+    if (videoExtensions.includes(extension)) return [{ id, type: "video", name, icon: FILE_ICONS.video, kind: "items.video" }]
+    if (imageExtensions.includes(extension)) return [{ id, type: "image", name, icon: FILE_ICONS.image, kind: "drawer.picture" }]
     return []
 }
 
@@ -237,7 +240,7 @@ function getFavorites(tab: "media" | "audio"): FoundItem[] {
         const type = tab === "audio" ? "audio" : getMediaType(getExtension(path))
         if (type !== "image" && type !== "video" && type !== "audio") return []
         if (tab === "media" && type === "audio") return []
-        return [{ id: path, type, name: getFileName(path), icon: "star", kind: FAVORITE_KINDS[type] }]
+        return [{ id: path, type, name: getFileName(path), icon: FILE_ICONS[type], kind: FAVORITE_KINDS[type] }]
     })
 }
 

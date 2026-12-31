@@ -102,10 +102,11 @@ export function getKindIcon(icon: string | null | undefined, kind: ItemKind | nu
     return kind && KINDS.includes(icon as ItemKind) ? kind : icon || ""
 }
 
-/** A presentation always has its own icon, whatever its category is. A song has the one of its category. */
-export function getItemIcon(item: Show | TrimmedShow, categories: Categories): string {
-    if (getItemKind(item, categories) === "presentation") return "presentation"
-    return getKindIcon(categories[item.category || ""]?.icon, "song")
+/** Every item of a kind has the same icon, whatever its category is. A Bible verse and a calendar event are known by their reference. */
+export function getItemIcon(item: Show | TrimmedShow, categories: Categories, reference?: string): string {
+    if (reference === "scripture") return "scripture"
+    if (reference === "calendar") return "event"
+    return getItemKind(item, categories)
 }
 
 /** The settings that make it an item of this kind, whatever its category and content are. */

@@ -35,10 +35,13 @@ describe("the icon of an item", () => {
         expect(getItemIcon(item("a", null), categories)).toBe("presentation")
         expect(getItemIcon(item("a", "hymns", { editor: "slides" }), categories)).toBe("presentation")
     })
-    it("is the one of the category for a song", () => {
-        expect(getItemIcon(item("a", "hymns"), categories)).toBe("star")
-        expect(getItemIcon(item("a", "song"), categories)).toBe("song")
-        expect(getItemIcon(item("a", null, { hasSongParts: true }), categories)).toBe("")
+    it("is always the same for a song", () => {
+        expect(getItemIcon(item("a", "hymns"), categories)).toBe("song")
+        expect(getItemIcon(item("a", null, { hasSongParts: true }), categories)).toBe("song")
+    })
+    it("is its own for a Bible verse and a calendar event", () => {
+        expect(getItemIcon(item("a", "news"), categories, "scripture")).toBe("scripture")
+        expect(getItemIcon(item("a", null), categories, "calendar")).toBe("event")
     })
 })
 

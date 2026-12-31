@@ -17,7 +17,7 @@ export async function getAllProjectItems(projectShows: ProjectShowRef[]) {
         if ((a.type || "show") === "show") {
             const show = get(showsCache)[a.id] || {}
             a.name = show.name
-            a.icon = getItemIcon(show, get(categories))
+            a.icon = getItemIcon(show, get(categories), show.reference?.type)
         } else if (a.type === "audio") {
             a.icon = "music"
         } else if (a.type === "overlay") {

@@ -1,7 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte"
     import { get } from "svelte/store"
-    import type { ShowList } from "../../../types/Show"
     import { activePopup, activeProfile, cachedShowsData, categories, contextActive, dictionary, popupData, projects, projectTemplates, quickSearchActive, shows, showsCache, sortedShowsList } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -57,15 +56,6 @@
         else addToOpenService({ id })
     }
 
-    // the same icon as in the library
-    function getIcon(show: ShowList) {
-        const reference = $showsCache[show.id]?.reference?.type
-        if (reference === "scripture") return { id: "scripture", custom: true }
-        if (reference === "calendar") return { id: "event", custom: true }
-        const icon = getItemIcon(show, $categories)
-        return { id: icon || "noIcon", custom: !!icon }
-    }
-
     function createNew() {
         const query = search.trim()
         const name = isSearch(query) ? query.charAt(0).toUpperCase() + query.slice(1) : ""
@@ -106,12 +96,12 @@
         <div class="list" bind:this={listElem}>
             {#if list.length}
                 <VirtualList items={list} itemHeight={40} let:item={show}>
-                    {@const icon = getIcon(show)}
+                    {@const icon = getItemIcon(show, $categories, $showsCache[show.id]?.reference?.type)}
                     {@const added = inServiceIds.has(show.id)}
                     <!-- the cursor stays in the search when these are pressed -->
                     <div class="row" class:open={show.id === openId}>
                         <button class="name" on:mousedown|preventDefault on:click={() => (pressedId = show.id)}>
-                            <Icon id={icon.id} custom={icon.custom} color={customIconsColors[icon.id] || ""} white boxed />
+                            <Icon id={icon} custom color={customIconsColors[icon] || ""} white boxed />
                             <span>{show.name}</span>
                         </button>
                         <button class="mark" class:added disabled={!$canAddToService} data-title={translateText(added ? "start.take_out" : "context.addToProject", $dictionary)} on:mousedown|preventDefault on:click={() => toggle(show.id)}>

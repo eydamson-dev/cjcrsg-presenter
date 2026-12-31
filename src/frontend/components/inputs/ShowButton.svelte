@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ClickEvent } from "../../../types/Main"
     import { AudioPlayer } from "../../audio/audioPlayer"
-    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlayCategories, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, textCache } from "../../stores"
+    import { activeEdit, activeFocus, activePage, activeProject, activeShow, categories, editingProjectTemplate, effects, focusMode, globalTags, media, notFound, outLocked, outputs, overlays, playerVideos, playingAudio, projects, projectTemplates, refreshEditSlide, shows, showsCache, special, textCache } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { customIconsColors } from "../../values/customIcons"
@@ -65,30 +65,15 @@
             custom = false
             subicon = ""
             if (type === "show") {
-                if ($shows[show.id]?.private) iconID = "private"
-                else if ($showsCache[show.id]?.reference?.type === "scripture") {
-                    custom = true
-                    iconID = "scripture"
-                } else if ($showsCache[show.id]?.reference?.type === "calendar") {
-                    custom = true
-                    iconID = "event"
-                } else {
-                    const itemIcon = $shows[show.id] ? getItemIcon($shows[show.id], $categories) : ""
-                    custom = !!itemIcon
-                    iconID = itemIcon || "noIcon"
-                }
+                custom = !!$shows[show.id]
+                iconID = custom ? getItemIcon($shows[show.id], $categories, $showsCache[show.id]?.reference?.type) : "noIcon"
 
                 if (show.locked) subicon = "locked"
+                else if ($shows[show.id]?.private) subicon = "private"
             } else if (type === "audio") {
                 iconID = "music"
             } else if (type === "overlay") {
-                if ($overlays[show.id]?.category && $overlayCategories[$overlays[show.id].category || ""]) {
-                    custom = true
-                    iconID = $overlayCategories[$overlays[show.id].category || ""].icon || null
-                    subicon = "overlays"
-                } else {
-                    iconID = "overlays"
-                }
+                iconID = "overlays"
                 // } else if (type === "image" || type === "video") {
                 //     subicon = type
             } else if (type === "effect") {

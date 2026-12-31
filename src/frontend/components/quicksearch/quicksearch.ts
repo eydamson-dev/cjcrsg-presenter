@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import { KINDS } from "../library/kinds"
+import { getItemIcon, KINDS } from "../library/kinds"
 import { switchKind } from "../library/openKind"
 import { KIND_TABS } from "../library/tabButtons"
 import { uid } from "uid"
@@ -227,8 +227,8 @@ export async function quicksearch(searchValue: string, categoryFilter: null | Se
         const allShows = get(sortedShowsList).filter((a) => !get(categories)[a.category || ""]?.isArchive)
         // const shows = fastSearch(searchValue, allShows)
         const shows = showSearch(rawSearchValue, allShows)
-        const showsWithPreview = trimValues(shows, MAX_RESULTS_LARGE).map((show) => showResult(show, rawSearchValue))
-        addValues(showsWithPreview, "show", "slide")
+        const showsWithPreview = trimValues(shows, MAX_RESULTS_LARGE).map((show) => ({ ...showResult(show, rawSearchValue), icon: getItemIcon(show, get(categories), get(showsCache)[show.id]?.reference?.type) }))
+        addValues(showsWithPreview, "show")
     }
 
     // --- MEDIA ---
