@@ -2103,13 +2103,19 @@
         "needs_powerpoint": "This needs Microsoft PowerPoint on a Windows computer."
     },
     "presentation_control": {
-        "unsupported": "Presentation controller not supported on",
+        "unsupported": "PowerPoint cannot be played on",
         "unsupported_tip": "You can convert them to images and create a presentation, or turn off 'Always on top' to present from any other app.",
         "opening": "Opening! Please wait...",
         "retry": "Please try opening manually, or",
         "try_again": "Try again",
         "restart": "Restart",
         "start": "Start",
+        "start_again": "Start again",
+        "slide_of": "$1 of $2",
+        "one_more_effect": "1 more effect",
+        "more_effects": "$1 more effects",
+        "no_notes": "No notes for this slide",
+        "opening_powerpoint": "Opening PowerPoint…",
         "choose_window": "Please select a window",
         "missing": "This file is not there any more.",
         "failed": "This PowerPoint could not be played. Open it in PowerPoint to see if it works there, then try again."

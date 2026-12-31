@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { activeProject, activeShow, autoOpenedTimeline, outLocked, projects, resized, showsCache, special, templateApplied } from "../../stores"
+    import { activeProject, activeShow, autoOpenedTimeline, os, outLocked, projects, resized, showsCache, special, templateApplied } from "../../stores"
     import { DEFAULT_WIDTH } from "../../utils/common"
     import Capture from "../drawer/live/Capture.svelte"
     import NdiStream from "../drawer/live/NDIStream.svelte"
@@ -23,6 +23,7 @@
     import PdfPreview from "./pdf/PdfPreview.svelte"
     import ProjectShowPlaceholder from "./placeholder/ProjectShowPlaceholder.svelte"
     import PowerPointPreview from "./ppt/PowerPointPreview.svelte"
+    import PowerPointView from "./ppt/PowerPointView.svelte"
     import Section from "./Section.svelte"
     import ShowNotes from "./ShowNotes.svelte"
     import Slides from "./Slides.svelte"
@@ -93,8 +94,11 @@
                     <PdfPreview {show} index={show.index || 0} />
                 {/key}
             {:else if show.type === "ppt"}
-                <!-- DEPRECATED -->
-                <PowerPointPreview {show} />
+                {#if $os.platform === "darwin"}
+                    <PowerPointPreview {show} />
+                {:else}
+                    <PowerPointView {show} />
+                {/if}
             {:else if show.type === "camera"}
                 <HoverButton
                     icon="play"
