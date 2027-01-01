@@ -64,6 +64,20 @@ export function editTemplates(ids: string[], change: (template: Template, id: st
     if (existing.length) editAll(templates, heldTemplates, existing, change)
 }
 
+/** For what changes the template in the store itself, like typing in it and an older step to undo. The screen keeps the old one while the outputs are locked. */
+export function keepShownTemplate(id: string, apply: () => void) {
+    const old = get(templates)[id]
+    // first, so the outputs never get the new one
+    if (old && !get(heldTemplates)[id] && isOnScreen(id)) heldTemplates.update((a) => ({ ...a, [id]: clone(old) }))
+
+    apply()
+
+    const held = get(heldTemplates)[id]
+    const value = get(templates)[id]
+    // it's changed back to what is on the screen
+    if (held && value && !getChangedKeys(held, value).length) take(heldTemplates, [id])
+}
+
 /** Changes some items of a template or overlay without a step to undo. The screen keeps the old template while the outputs are locked. */
 export function editTargetItems(type: "template" | "overlay", id: string, indexes: number[], change: (item: any) => void) {
     const apply = (value: { items: Item[]; modified?: number }) => {
