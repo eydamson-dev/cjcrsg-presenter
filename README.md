@@ -65,7 +65,8 @@ To try the newest test version, use this line:
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.ps1))) -Beta
 ```
 
-Or download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it. If Windows says that it protected your PC, press "More info" and then "Run anyway".
+Or download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it.
+If Windows says that it protected your PC, press "More info" and then "Run anyway".
 
 There is no version for Mac yet.
 
