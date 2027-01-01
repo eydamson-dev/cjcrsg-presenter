@@ -72,6 +72,9 @@ install_linux() {
     chmod +x "$TMP/app"
     (cd "$TMP" && ./app --appimage-extract "usr/share/icons/*" >/dev/null) || stop "The downloaded file does not work. Try again."
     cp "$TMP/squashfs-root/usr/share/icons/hicolor/512x512/apps/cjcrsg-presenter.png" "$icons/"
+    # Other programs can leave a list of these icons in the folder (icon-theme.cache). A desktop trusts a list that is newer
+    # than the folder, so it would not see the new icon. Touching the folder makes a list from before count as old.
+    touch "$data/icons/hicolor"
     mv -f "$TMP/app" "$app"
 
     cat >"$data/applications/cjcrsg-presenter.desktop" <<DESKTOP

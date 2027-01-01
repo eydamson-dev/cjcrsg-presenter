@@ -1,3 +1,7 @@
+## 1.7.1
+
+- The Linux install script: the icon of the app shows at once, also on a computer where another program keeps a list of icons.
+
 ## 1.7.0
 
 - The app updates itself with one press, on Windows and Linux. It asks before it restarts.
