@@ -68,7 +68,7 @@
 
 <ToolRow name="present.items">
     {#if items.length}
-        <ItemButtons {items} indexes={items.map((_, i) => i)} active={chosen} canArrange {disabled} on:pick={(e) => dispatch("pick", e.detail)} on:order={(e) => dispatch("order", e.detail)} />
+        <ItemButtons buttons={items.map((item, i) => ({ item, index: i }))} active={chosen} canArrange {disabled} on:pick={(e) => dispatch("pick", e.detail)} on:order={(e) => dispatch("order", e.detail)} />
         <span class="tip"><T id="present.click_to_select" /></span>
     {:else}
         <span class="tip"><T id="present.empty_slide" /></span>

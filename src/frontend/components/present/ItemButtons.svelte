@@ -8,8 +8,8 @@
 
     // the names of the items on a slide, from the back to the front
 
-    export let items: Item[]
-    export let indexes: number[]
+    /** Each item with its place on the slide. They come together: in a slot, two values can be of different slides for a moment */
+    export let buttons: { item: Item; index: number }[]
     /** the ones that are lit */
     export let active: number[] = []
     /** drag one to change the order, or right-click it */
@@ -19,10 +19,11 @@
     const dispatch = createEventDispatcher<{ pick: { index: number; add: boolean }; order: number[] }>()
 
     // the buttons stay where they are while dragging, as they are not equally wide. A line shows where it goes
+    $: indexes = buttons.map(({ index }) => index)
     const drag = createDragReorder((from, to) => dispatch("order", reorderArray(indexes, from, to)))
     const { draggedIndices, dragOverIndex } = drag
     $: isAfter = ($dragOverIndex ?? 0) > Math.max(...$draggedIndices)
-    $: canDrag = canArrange && !disabled && indexes.length > 1
+    $: canDrag = canArrange && !disabled && buttons.length > 1
 
     function getTitle(item: Item, _updater: any) {
         const { words, file } = getItemName(item)
@@ -53,12 +54,12 @@
 </script>
 
 <div class="itemButtons" role="group">
-    {#each indexes as index, i (index)}
-        {@const { key, words } = getItemName(items[index])}
+    {#each buttons as { item, index }, i (index)}
+        {@const { key, words } = getItemName(item)}
         {@const isTarget = $dragOverIndex === i && !$draggedIndices.includes(i)}
         <div class="spot" class:dragged={$draggedIndices.includes(i)} class:before={isTarget && !isAfter} class:after={isTarget && isAfter} role="none" draggable={canDrag} on:dragstart={(e) => startDrag(e, i)} on:dragover={(e) => dragOver(e, i)} on:drop={(e) => drop(e, i)} on:dragend={() => canDrag && drag.onDragEnd()}>
             <!-- the menu reads the index from the id -->
-            <button type="button" id={canArrange ? `#${index}` : undefined} class="itemButton {canArrange ? 'context #arrange_item' : ''}" class:active={active.includes(index)} aria-pressed={active.includes(index)} data-title={getTitle(items[index], $timers)} {disabled} on:click={(e) => dispatch("pick", { index, add: e.ctrlKey || e.metaKey || e.shiftKey })}>
+            <button type="button" id={canArrange ? `#${index}` : undefined} class="itemButton {canArrange ? 'context #arrange_item' : ''}" class:active={active.includes(index)} aria-pressed={active.includes(index)} data-title={getTitle(item, $timers)} {disabled} on:click={(e) => dispatch("pick", { index, add: e.ctrlKey || e.metaKey || e.shiftKey })}>
                 {words || translateText(key, $dictionary)}
             </button>
         </div>
