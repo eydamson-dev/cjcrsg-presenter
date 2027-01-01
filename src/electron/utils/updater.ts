@@ -1,3 +1,4 @@
+import { spawn } from "child_process"
 import { app } from "electron"
 import { autoUpdater, CancellationToken, type ProgressInfo } from "electron-updater"
 import { existsSync } from "fs"
@@ -119,6 +120,16 @@ export function stopDownload() {
     tell({ state: "stopped" })
 }
 
+// "$1" is the process to wait for, the rest is the file to open and its arguments
+const OPEN_AFTER_EXIT = 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"'
+
+// app.relaunch() does nothing inside an AppImage: https://github.com/electron-userland/electron-builder/issues/1727
+function openAfterExit(file: string) {
+    const waiter = spawn("/bin/sh", ["-c", OPEN_AFTER_EXIT, "sh", String(process.pid), file, ...process.argv.slice(1)], { detached: true, stdio: "ignore" })
+    waiter.on("error", (err) => console.error("Could not open the app again:", err))
+    waiter.unref()
+}
+
 // this closes the app, so everything else has to be closed before
 export function installAndRestart() {
     if (!canUpdate() || !ready) return app.quit()
@@ -134,7 +145,7 @@ export function installAndRestart() {
 
     // The updater would start the new app before this one is closed, and without its arguments.
     const oldFile = process.env.APPIMAGE
-    let newFile = oldFile
+    let newFile = oldFile || ""
     // the file only gets another name when it has been replaced
     updater.once("appimage-filename-updated", (file: string) => (newFile = file))
     updater.quitAndInstall(true, false)
@@ -142,5 +153,5 @@ export function installAndRestart() {
     // Asked for after the install, as it can fail. The app only quits later.
     if (!oldFile) return app.relaunch()
     // the old file can be removed already when the new one could not be moved there
-    app.relaunch({ execPath: existsSync(newFile!) ? newFile : ready.file, args: process.argv.slice(1) })
+    openAfterExit(existsSync(newFile) ? newFile : ready.file)
 }

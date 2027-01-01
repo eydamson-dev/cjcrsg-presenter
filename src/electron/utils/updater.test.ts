@@ -1,3 +1,4 @@
+import type * as ChildProcess from "child_process"
 import { EventEmitter } from "events"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,6 +13,12 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock("fs", () => ({ existsSync: (file: string) => !mocks.gone.includes(file) }))
+vi.mock("child_process", () => ({
+    spawn: (...options: any[]) => {
+        mocks.calls.push(["spawn", ...options])
+        return { on: () => {}, unref: () => mocks.calls.push("unref") }
+    }
+}))
 vi.mock("electron", () => ({
     app: {
         get isPackaged() {
@@ -265,17 +272,30 @@ describe("closing the app", () => {
         expect(names()).toEqual(["CLOSE", "closeServers", "stopMidi", "quit"])
     })
 
-    const opened = () => mocks.calls.find((a) => a[0] === "relaunch")[1].execPath
+    // what the waiter gets: the script, its name, the process to wait for, the file and its arguments
+    const waiter = (): string[] => mocks.calls.find((a) => a[0] === "spawn")[2].slice(1)
+    const opened = () => waiter()[3]
 
-    it("opens the AppImage again with its arguments, before the app quits", async () => {
+    it("opens the AppImage again with its arguments, when this process has ended", async () => {
         setPlatform("linux", "/home/me/App.AppImage")
         await getReady()
         app.installAndRestart()
-        expect(mocks.calls).toEqual([
-            ["quitAndInstall", true, false],
-            ["relaunch", { execPath: "/home/me/App.AppImage", args: ["--no-sandbox", "--ozone-platform=x11"] }]
-        ])
+        expect(mocks.calls).toEqual([["quitAndInstall", true, false], ["spawn", "/bin/sh", ["-c", expect.any(String), "sh", String(process.pid), "/home/me/App.AppImage", "--no-sandbox", "--ozone-platform=x11"], { detached: true, stdio: "ignore" }], "unref"])
+        expect(waiter()[0]).toContain('while kill -0 "$1"')
         expect(updater.autoInstallOnAppQuit).toBe(false)
+    })
+
+    it.skipIf(process.platform === "win32")("keeps spaces and quotes in the file and the arguments", async () => {
+        setPlatform("linux", "/home/me/App.AppImage")
+        await getReady()
+        app.installAndRestart()
+
+        const { spawnSync } = await vi.importActual<typeof ChildProcess>("child_process")
+        const ended = String(spawnSync("/bin/sh", ["-c", ":"]).pid)
+        const values = ['it\'s my "app"', "$HOME; `id`", ""]
+        const print = 'printf "[%s]" "$0" "$@"'
+        const result = spawnSync("/bin/sh", ["-c", waiter()[0], "sh", ended, "/bin/sh", "-c", print, ...values], { encoding: "utf8", timeout: 4000 })
+        expect(result.stdout).toBe(values.map((a) => `[${a}]`).join(""))
     })
 
     it("opens the new file when the updater gave the file a new name", async () => {
@@ -284,6 +304,7 @@ describe("closing the app", () => {
         updater.install = () => updater.emit("appimage-filename-updated", NEW)
         app.installAndRestart()
         expect(opened()).toBe(NEW)
+        expect(names()).not.toContain("relaunch")
     })
 
     it("opens the old file again when it could not be replaced", async () => {
@@ -292,6 +313,7 @@ describe("closing the app", () => {
         await getReady()
         app.installAndRestart()
         expect(opened()).toBe(OLD)
+        expect(waiter()[2]).toBe(String(process.pid))
     })
 
     it("opens the downloaded file when the old one is removed and the new one did not arrive", async () => {
