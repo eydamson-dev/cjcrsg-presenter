@@ -20,6 +20,8 @@
 
     const dispatch = createEventDispatcher<{ pick: { index: number; add: boolean }; lineUp: LineUpTo; reset: void }>()
 
+    $: buttons = indexes.map((index) => ({ item: items[index], index }))
+
     $: across = [
         { value: "left", text: translateText("screen.left", $dictionary) },
         { value: "center", text: translateText("present.center", $dictionary) },
@@ -35,7 +37,7 @@
 
 <div class="severalItems">
     <ToolRow name="present.selected">
-        <ItemButtons {items} {indexes} {disabled} on:pick={(e) => dispatch("pick", { index: e.detail.index, add: false })} />
+        <ItemButtons {buttons} {disabled} on:pick={(e) => dispatch("pick", { index: e.detail.index, add: false })} />
         <span class="tip"><T id="present.click_for_tools" /></span>
     </ToolRow>
 

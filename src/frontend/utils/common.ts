@@ -8,6 +8,7 @@ import { getActiveOutputs, toggleOutputs } from "../components/helpers/output"
 import { sendMain } from "../IPC/main"
 import { activePopup, activeTriggerFunction, autosave, currentWindow, disabledServers, drawer, errorHasOccurred, focusedArea, os, outputs, quickSearchActive, resized, serverData, statusIndicator, theme, themes, toastMessages, version } from "../stores"
 import { convertAutosave } from "../values/autosave"
+import { keepDrawing } from "./keepDrawing"
 import { send } from "./request"
 import { save } from "./save"
 
@@ -162,6 +163,9 @@ export const ERROR_FILTER = [
     " is not defined\n    at eval" // inputting text into number input
 ]
 export function logerror(err) {
+    // after the update that failed has ended
+    setTimeout(() => keepDrawing())
+
     const msg = err.type === "unhandledrejection" ? err.reason?.message : err.message
     if (!msg || ERROR_FILTER.find((a) => msg.includes(a))) return
 
