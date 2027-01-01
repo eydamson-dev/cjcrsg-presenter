@@ -23,7 +23,6 @@
     import { getOpenKind } from "../library/openKind"
     import { getOpenButtonId, getTabButtons, openTabButton, type TabButton } from "../library/tabButtons"
     import { getOpenHeight } from "../service/drawerSpace"
-    import { getVisibleTabs } from "../service/drawerTabs"
     import Resizeable from "../system/Resizeable.svelte"
     import { takeKeptSearch } from "./alsoFound"
     import Info from "./info/Info.svelte"
@@ -253,10 +252,7 @@
 
     const tabs = getTabButtons()
 
-    // the tabs that are not used every week are behind "More"
-    let showAllTabs = false
-    $: allowedTabs = tabs.filter(({ tab }) => $drawerTabsData[tab]?.enabled !== false && getAccess(tab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab)))
-    $: visibleTabs = getVisibleTabs(allowedTabs, activeTab, showAllTabs || $focusMode)
+    $: visibleTabs = tabs.filter(({ tab }) => $drawerTabsData[tab]?.enabled !== false && getAccess(tab).global !== "none" && (!$focusMode || !hiddenInFocusMode.includes(tab)))
 
     $: if ($activeTriggerFunction === "drawer_search") focusSearch()
     function focusSearch() {
@@ -300,13 +296,6 @@
                     </MaterialButton>
                 {/if}
             {/each}
-            {#if !$focusMode && (showAllTabs || visibleTabs.length < allowedTabs.length)}
-                <span class="moreTabs" role="none" on:click|stopPropagation>
-                    <MaterialButton id="moreTabs" style="height: 100%;border-radius: 0;padding: 0.2em 0.8em;" title={showAllTabs ? "drawer.fewer_tabs" : "drawer.more_tabs"} on:click={() => (showAllTabs = !showAllTabs)}>
-                        <T id={showAllTabs ? "drawer.fewer" : "drawer.more"} />
-                    </MaterialButton>
-                </span>
-            {/if}
         </span>
 
         <span class="searchField" bind:this={searchField}>
@@ -390,7 +379,6 @@
         overflow-y: hidden;
     }
 
-    .moreTabs,
     .closeDrawer {
         display: flex;
         flex-shrink: 0;

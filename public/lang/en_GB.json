@@ -2362,10 +2362,6 @@
         "confidence_medium": "If medium confidence"
     },
     "drawer": {
-        "more": "More…",
-        "fewer": "Less",
-        "more_tabs": "Templates, calendar and functions",
-        "fewer_tabs": "Show fewer tabs",
         "close_tip": "Close this and get more room",
         "also_found": "Also found",
         "open_songs": "Open Songs",
