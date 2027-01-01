@@ -13,6 +13,8 @@
     import { slideItems, stageItems } from "./values/items"
 
     export let isLocked = false
+    /** a template and overlay add their items with the buttons above the editor */
+    export let hasPlus = true
 
     let isOpen = false
     let hoveredId: string | null = null
@@ -194,11 +196,13 @@
         </div>
     {/if}
 
-    <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
-        <MaterialButton class="addButton" title={isOpen ? "actions.close" : "edit.add_items"} style="width: 50px; height: 50px;" on:click={() => (isOpen = !isOpen)} on:dblclick={handleDoubleClick}>
-            <Icon id="add" size={1.5} style={isOpen ? "transform: rotate(135deg);" : ""} white />
-        </MaterialButton>
-    </FloatingInputs>
+    {#if hasPlus}
+        <FloatingInputs gradient style="width: 50px;height: 50px;border: none;">
+            <MaterialButton class="addButton" title={isOpen ? "actions.close" : "edit.add_items"} style="width: 50px; height: 50px;" on:click={() => (isOpen = !isOpen)} on:dblclick={handleDoubleClick}>
+                <Icon id="add" size={1.5} style={isOpen ? "transform: rotate(135deg);" : ""} white />
+            </MaterialButton>
+        </FloatingInputs>
+    {/if}
 
     <!-- Centered Generate Button -->
     {#if $ai?.enabled && !isStage}

@@ -460,7 +460,15 @@
         "scripture_output_template": "The style of the screen has its own template for scripture. Change it in Settings, Styles.",
         "scripture_old_template": "This template has no places for the verse and the reference.",
         "scripture_default_template": "Use the default template",
-        "scripture_text_not_changed": "The text could not be changed. It may be locked."
+        "scripture_text_not_changed": "The text could not be changed. It may be locked.",
+        "nothing_on_it": "There is nothing on it yet",
+        "words": "Words",
+        "words_per_line": "Words per line, at most",
+        "extra": "Extra",
+        "overlay": "Overlay",
+        "first_slide": "First slide",
+        "same_template": "Same template",
+        "style_overwrites": "Style overwrites…"
     },
     "clear": {
         "general": "Clear",
