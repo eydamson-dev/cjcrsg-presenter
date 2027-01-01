@@ -1,4 +1,5 @@
 extends: config/building/electron-builder.yaml
 
 mac:
-    identity: null
+    # "-" is a signature without an Apple account. Without any signature a Mac with an Apple chip says that the app is damaged
+    identity: "-"

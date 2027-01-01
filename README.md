@@ -39,6 +39,23 @@ The songs and names in the pictures are examples.
 | --- | --- |
 | ![A PowerPoint that plays](docs/features/powerpoint.png) | ![Light colors](docs/features/light.png) |
 
+## Install
+
+**Linux and Mac:** open the terminal and paste this line. Paste it again later to get the newest version.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash
+```
+
+To try the newest test version, use this line:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash -s -- --beta
+```
+
+**Windows:** download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it.
+If Windows says that it protected your PC, press "More info" and then "Run anyway".
+
 ## Run it from the code
 
 1. Install [Node.js](https://nodejs.org/) 22.12 or newer, [Python 3.12](https://www.python.org/downloads/) and its
