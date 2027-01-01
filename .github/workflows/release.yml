@@ -21,8 +21,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # a version such as 1.7.0-beta.1 is a test version
+          case "$GITHUB_REF_NAME" in *-beta.*) test_version=--prerelease ;; *) test_version= ;; esac
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" ||
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "CJCRSG Presenter ${GITHUB_REF_NAME#v}" --notes ""
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft $test_version --verify-tag --title "CJCRSG Presenter ${GITHUB_REF_NAME#v}" --notes ""
 
   build:
     name: ${{ matrix.name }}
@@ -91,3 +93,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           USE_SYSTEM_FPM: ${{ matrix.fpm }}
         run: npm run release
+
+      # there is no Mac to try it on, so at least see that it is signed and keeps running
+      - name: Start the Mac app
+        if: runner.os == 'macOS'
+        run: |
+          app="dist/mac-arm64/CJCRSG Presenter.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$app/Contents/MacOS/CJCRSG Presenter" > start.log 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid"; then cat start.log; exit 1; fi
+          kill "$pid"
