@@ -19,7 +19,7 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, findWorktree, forReader, markProgress, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findWorktree, forReader, markProgress, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, reportProblems, versionProblem } from "./plan.mjs"
 
 const argv = process.argv.slice(2)
 const inApp = argv.includes("--look") || argv.includes("--find") // the long test in the real app
@@ -393,7 +393,18 @@ function checkOnePull({ branch }) {
     if (other) finish("plan", `Pull request ${other.number} is still open, and there is only one at a time. Put "branch: ${other.headRefName}" in the plan: the build then goes into it.`)
 }
 
+/** Looks at what is committed: that is what gets pushed. */
+function checkVersion() {
+    git(state.tree, "fetch", "-q", "origin", "main")
+    const read = (ref, path) => git(state.tree, "show", `${ref}:${path}`)
+    const getVersion = (ref) => JSON.parse(read(ref, "package.json")).version
+    const changelog = git(state.tree, "ls-tree", "--name-only", "HEAD", "docs/CHANGELOG.md") ? read("HEAD", "docs/CHANGELOG.md") : ""
+    const problem = versionProblem(getVersion("HEAD"), getVersion("origin/main"), changelog)
+    if (problem) throw new Stop("checks", problem)
+}
+
 function publish(plan) {
+    checkVersion()
     const gh = (...args) => pulls(state.tree, ...args)
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""

@@ -2,6 +2,7 @@
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { hasNotes, isNewer, isNormalVersion } from "../../../scripts/changelog.mjs"
 
 export const MODELS = ["haiku", "sonnet", "opus"]
 export const EFFORTS = ["low", "medium", "high"]
@@ -272,4 +273,12 @@ export function markProgress(folder, finished) {
 /** The open pull request that a new build must go into: there is only one at a time. Nothing when this branch is in it already. */
 export function pullToJoin(open, branch) {
     return open.some((pull) => pull.headRefName === branch) ? null : open[0] || null
+}
+
+/** Why the pull request cannot be made yet, or "". Each one raises the version, and says what is new in it. */
+export function versionProblem(version, main, changelog) {
+    const how = "Then commit, and start the same command again."
+    if (!isNormalVersion(version) || !isNewer(version, main)) return `The version in package.json is ${version}, and it must be higher than ${main}, the one in main. Raise it in package.json and package-lock.json (fixes: the last number, new things: the middle one), and write its lines in docs/CHANGELOG.md. ${how}`
+    if (!hasNotes(changelog, version)) return `docs/CHANGELOG.md has no lines for ${version}. Add "## ${version}" with lines that start with "- ". ${how}`
+    return ""
 }

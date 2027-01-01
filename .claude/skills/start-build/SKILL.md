@@ -27,6 +27,9 @@ test. `--look` adds the old test in the real app (about 40 minutes for 45 rows):
 
 - **Only one pull request is open at a time.** The owner: "i want that you create just one PR whenvere we do a build". Is one open, also from
   another session or for other work: its branch goes in the plan, and the build goes into it. The script refuses a new branch then.
+- **Every pull request raises the version** in `package.json` and `package-lock.json` (fixes 1.7.1, new things 1.8.0) and writes its
+  lines under `## <version>` in `docs/CHANGELOG.md`: plain words, each line starts with `- `. A release takes both from there. Put it in
+  the last step of the plan. The script makes no pull request without it.
 - Big work is one plan with more steps, never a second plan for the second half.
 - Several items at once: give their plans the same `branch`. The script goes on in the same folder and adds each to the same pull request.
 - It needs work that still waits for the owner's test: use that branch, so it comes in that pull request. Never one on top of another.

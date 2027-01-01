@@ -6,8 +6,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { notesSince, releaseProblem } from "../../../scripts/changelog.mjs"
 import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, readCode, reportProblems, withProgress } from "./plan.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, readCode, reportProblems, versionProblem, withProgress } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -299,4 +300,30 @@ test("a new build goes into the pull request that is open", () => {
     assert.equal(pullToJoin(open, "feat/template-tools").number, 35)
     assert.equal(pullToJoin(open, "feat/all-bottom-tabs"), null)
     assert.equal(pullToJoin([], "feat/template-tools"), null)
+})
+
+const CHANGELOG = "## 1.7.1\r\n\r\n- A fix - with a hyphen\r\n\r\n## 1.7.0\n- New\nnot a line\n\n## 1.7.0-beta.2\n- Second beta\n\n## 1.7.0-beta.1\n- First beta\n"
+
+test("the notes are the lines of all versions since the last release", () => {
+    assert.equal(notesSince(CHANGELOG, "v1.7.0", "1.7.1"), "- A fix - with a hyphen")
+    assert.equal(notesSince(CHANGELOG, "v1.7.0-beta.2", "1.7.0"), "- New")
+    assert.equal(notesSince(CHANGELOG, "v1.7.0-beta.1", "1.7.1"), "- A fix - with a hyphen\n- New\n- Second beta")
+    assert.equal(notesSince(CHANGELOG, "v1.7.1", "1.7.2"), "")
+})
+
+test("a version is released once, and only with its lines", () => {
+    assert.equal(releaseProblem("1.7.0", "v1.7.0-beta.2", false, CHANGELOG), "")
+    const released = "1.7.0 is released already. Merge a pull request with a higher version first."
+    assert.equal(releaseProblem("1.7.0", "v1.7.0", false, CHANGELOG), released)
+    assert.equal(releaseProblem("1.7.0", "v1.6.9", true, CHANGELOG), released)
+    assert.match(releaseProblem("1.8.0", "v1.7.0", false, CHANGELOG), /no lines for 1\.8\.0/)
+    assert.match(releaseProblem("1.8.0-beta.1", "v1.7.0", false, CHANGELOG), /three numbers/)
+})
+
+test("a pull request raises the version and says what is new", () => {
+    assert.equal(versionProblem("1.7.1", "1.7.0", CHANGELOG), "")
+    assert.equal(versionProblem("1.7.0", "1.6.9-beta.1", CHANGELOG), "")
+    assert.match(versionProblem("1.7.1", "1.7.1", CHANGELOG), /must be higher than 1\.7\.1/)
+    assert.match(versionProblem("1.8.0", "1.7.1", CHANGELOG), /no lines for 1\.8\.0/)
+    assert.match(versionProblem("1.8.0", "1.7.1", ""), /no lines/)
 })

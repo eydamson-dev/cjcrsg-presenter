@@ -1,13 +1,9 @@
 name: Release
-# Makes the installers. It starts from a version tag such as v1.7.0 or from the button, never from a commit or a merge.
-# `npm run release:tag -- 1.7.0` makes that tag, after the tests passed on the own computer.
+# Makes the installers of the version in package.json. It starts from a version tag such as v1.7.0 or from the button, never from a
+# commit or a merge. `npm run release:tag` makes that tag, after the tests passed on the own computer.
 # The button: Actions > Release > Run workflow. It makes the tag itself, without the tests.
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version, such as 1.7.0, or 1.7.0-beta.2 for a test version"
-        required: true
   push:
     tags:
       - "v[0-9]*"
@@ -33,17 +29,17 @@ jobs:
       # a tag made here does not start this workflow a second time
       - name: Make the tag
         id: tag
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
+          version="v$(node -p 'require("./package.json").version')"
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            node scripts/releaseTag.mjs "$VERSION" --on-github
-            echo "tag=v${VERSION#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            node scripts/releaseTag.mjs --on-github
+          elif [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "The tag $GITHUB_REF_NAME is not the version in package.json, $version."
+            exit 1
           fi
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
 
       # all installers go into this one draft: it is public only after somebody presses "Publish release" on GitHub
       - name: Make the draft release
@@ -51,10 +47,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          # a version such as 1.7.0-beta.1 is a test version
-          case "$TAG" in *-beta.*) test_version=--prerelease ;; *) test_version= ;; esac
+          node scripts/changelog.mjs > "$RUNNER_TEMP/notes.md"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" ||
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft $test_version --verify-tag --title "CJCRSG Presenter ${TAG#v}" --notes ""
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "CJCRSG Presenter ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
 
   build:
     name: ${{ matrix.name }}
@@ -115,11 +110,6 @@ jobs:
       - name: Install dmg-license
         if: runner.os == 'macOS'
         run: npm i --no-save dmg-license
-
-      - name: Use the version of the tag
-        env:
-          TAG: ${{ needs.draft.outputs.tag }}
-        run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
 
       - name: Build and upload
         env:
