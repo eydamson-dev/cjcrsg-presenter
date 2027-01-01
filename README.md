@@ -69,6 +69,8 @@ There is no version for Mac yet.
 
 `npm start` uses the same songs and settings as an installed copy, and stops whatever is using port 3000.
 
+To make a new version for everybody, see [how to make a release](docs/RELEASE.md).
+
 ## Credit and license
 
 FreeShow is made by ChurchApps. If it helps you, you can [support them](https://churchapps.org/partner).

@@ -1,7 +1,13 @@
 name: Release
-# Makes the installers. It starts only from a version tag such as v1.7.0, never from a commit or a merge.
+# Makes the installers. It starts from a version tag such as v1.7.0 or from the button, never from a commit or a merge.
 # `npm run release:tag -- 1.7.0` makes that tag, after the tests passed on the own computer.
+# The button: Actions > Release > Run workflow. It makes the tag itself, without the tests.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.7.0, or 1.7.0-beta.2 for a test version"
+        required: true
   push:
     tags:
       - "v[0-9]*"
@@ -14,17 +20,41 @@ jobs:
     name: "Draft"
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
 
     steps:
+      # with all tags, to see that the version is higher than the last one
+      - name: Check out Git repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # a tag made here does not start this workflow a second time
+      - name: Make the tag
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            node scripts/releaseTag.mjs "$VERSION" --on-github
+            echo "tag=v${VERSION#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          fi
+
       # all installers go into this one draft: it is public only after somebody presses "Publish release" on GitHub
       - name: Make the draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           # a version such as 1.7.0-beta.1 is a test version
-          case "$GITHUB_REF_NAME" in *-beta.*) test_version=--prerelease ;; *) test_version= ;; esac
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" ||
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft $test_version --verify-tag --title "CJCRSG Presenter ${GITHUB_REF_NAME#v}" --notes ""
+          case "$TAG" in *-beta.*) test_version=--prerelease ;; *) test_version= ;; esac
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" ||
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft $test_version --verify-tag --title "CJCRSG Presenter ${TAG#v}" --notes ""
 
   build:
     name: ${{ matrix.name }}
@@ -52,6 +82,8 @@ jobs:
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.draft.outputs.tag }}
 
       - name: Install Node.js and NPM
         uses: actions/setup-node@v5
@@ -85,7 +117,9 @@ jobs:
         run: npm i --no-save dmg-license
 
       - name: Use the version of the tag
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+        env:
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
 
       - name: Build and upload
         env:
