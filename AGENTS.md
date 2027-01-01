@@ -41,6 +41,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
 | "Search lyrics online" | `components/lyricsSearch/` |
 | Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
+| Tools of a template and overlay (shared ones: `components/present/ItemTools.svelte`) | `components/edit/TemplateEditTools.svelte` |
 | Slide drawing area, text style tools | `components/edit/editors/SlideEditor.svelte`, `components/edit/tools/BoxStyle.svelte`, `components/edit/scripts/textStyle.ts` |
 | Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |
 | Right-click menus | `components/context/` |

@@ -8,7 +8,7 @@ import { clone } from "../helpers/array"
 import { history } from "../helpers/history"
 import { downloadOnlineMedia } from "../helpers/media"
 import { getAllNormalOutputs } from "../helpers/output"
-import { changeTemplateBackground, changeTemplateStyle, getUsedScriptureTemplates, SCRIPTURE_STYLE_KEYS } from "../helpers/templateBackground"
+import { changeTemplateBackground, changeTemplateStyle, getUsedScriptureTemplates, SCRIPTURE_STYLE_KEYS, setTemplateBackgroundPath } from "../helpers/templateBackground"
 import { loadAll } from "../library/moveItems"
 import type { BackgroundSource } from "./backgroundSource"
 import { getBackgroundChanges, getStyleChanges } from "./setBackground"
@@ -35,6 +35,26 @@ export async function setTemplateBackground(templateId: string, source: Backgrou
     // one step to undo each time, and it stays on the page that is open
     history({ id: "BACKGROUNDS", newData: { templates: { [templateId]: settings }, shows: {} }, location: { page: "none" } })
     return true
+}
+
+/** Changes how the background of this template looks, and of no other. Returns false if nothing could be changed. */
+export function setTemplateBackgroundStyle(templateId: string, change: BackgroundStyle) {
+    if (!canChangeTemplate(templateId)) return false
+    const settings = changeTemplateStyle(clone(get(templates)[templateId].settings), change)
+    if (!settings) return false
+
+    // one step to undo while a slider moves
+    history({ id: "BACKGROUNDS", newData: { templates: { [templateId]: settings }, shows: {} }, location: { page: "none", override: `template_style_${templateId}_${Object.keys(change).join("_")}` } })
+    return true
+}
+
+/** Takes the picture or video away. The background color stays. */
+export function removeTemplateBackground(templateId: string) {
+    if (!canChangeTemplate(templateId)) return
+    // an online picture that is still being saved should not come back
+    startChoice(`template_${templateId}`)
+    const settings = setTemplateBackgroundPath(clone(get(templates)[templateId].settings), "")
+    history({ id: "BACKGROUNDS", newData: { templates: { [templateId]: settings }, shows: {} }, location: { page: "none" } })
 }
 
 /** A show in an arrangement that might not be the open one. */

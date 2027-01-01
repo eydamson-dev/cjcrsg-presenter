@@ -13,7 +13,8 @@ vi.mock("../../utils/common", () => ({ newToast: mocks.toast, wait: () => Promis
 vi.mock("../../utils/profile", () => ({ getAccess: () => mocks.access }))
 
 import * as stores from "../../stores"
-import { setScriptureBackground, setScriptureBackgroundStyle, setTemplateBackground } from "./templateBackgrounds"
+import { setTemplateSettings } from "../edit/templateSettings"
+import { removeTemplateBackground, setScriptureBackground, setScriptureBackgroundStyle, setTemplateBackground, setTemplateBackgroundStyle } from "./templateBackgrounds"
 
 const { activeProject, activeShow, editingProjectTemplate, projects, scriptureSettings, showsCache, styles, templates } = stores as any
 const PICTURE = { type: "media", media: { path: "/new.png", name: "new", type: "image" } } as const
@@ -174,5 +175,37 @@ describe("background for a template", () => {
     })
     it("does nothing without a template", async () => {
         expect(await setTemplateBackground("missing", PICTURE)).toBe(false)
+    })
+})
+
+describe("the background in the tools of a template", () => {
+    const settings = { backgroundPath: "/a.png", backgroundColor: "#123456" }
+    beforeEach(() => templates.set({ custom: { settings }, scripture: { settings }, scripture_2: { settings }, plain: {} }))
+
+    it("changes the style of that template only, also when it is used for scripture", () => {
+        expect(setTemplateBackgroundStyle("scripture_2", { dim: 30 })).toBe(true)
+        expect(changes()).toEqual({ templates: { scripture_2: { ...settings, backgroundStyle: { dim: 30 } } }, shows: {} })
+        expect(mocks.history.mock.calls[0][0].id).toBe("BACKGROUNDS")
+    })
+    it("stores nothing without a picture or when it can only be read", () => {
+        expect(setTemplateBackgroundStyle("plain", { dim: 30 })).toBe(false)
+        expect(setTemplateBackgroundStyle("missing", { dim: 30 })).toBe(false)
+        mocks.access.global = "read"
+        expect(setTemplateBackgroundStyle("custom", { dim: 30 })).toBe(false)
+        removeTemplateBackground("custom")
+        expect(mocks.history).not.toHaveBeenCalled()
+    })
+    it("keeps the color when the picture is removed", () => {
+        removeTemplateBackground("custom")
+        expect(changes().templates.custom).toEqual({ backgroundPath: "", backgroundColor: "#123456" })
+    })
+    it("has its own step to undo for each control and for the color", () => {
+        setTemplateBackgroundStyle("custom", { dim: 30 })
+        setTemplateBackgroundStyle("custom", { dim: 31 })
+        setTemplateBackgroundStyle("custom", { zoom: 120 })
+        setTemplateSettings("custom", { backgroundColor: "#000000" })
+        const keys = mocks.history.mock.calls.map(([a]) => a.location.override)
+        expect(keys[1]).toBe(keys[0])
+        expect(new Set(keys).size).toBe(3)
     })
 })

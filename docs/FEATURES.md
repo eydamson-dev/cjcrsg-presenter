@@ -103,6 +103,8 @@ Add a line here when a change people can see is merged.
 - One template button everywhere, with a small picture of the template and a pencil to edit it. ([#19])
 - One window to choose a template, with folders and a search. ([#19])
 - Drag a template onto a song, one slide or the Bible page. ([#19])
+- A template or overlay is edited with the same tools above it as a presentation. A template also has its settings, and its
+  background color, picture or video.
 
 ## Backgrounds
 

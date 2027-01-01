@@ -7,7 +7,12 @@
     import { clone } from "../helpers/array"
     import { getFirstActiveOutput } from "../helpers/output"
     import { getStyles } from "../helpers/style"
+    import { getTemplateBackground } from "../helpers/templateBackground"
+    import Icon from "../helpers/Icon.svelte"
+    import T from "../helpers/T.svelte"
+    import MaterialColorInput from "../inputs/MaterialColorInput.svelte"
     import AddItems from "../present/AddItems.svelte"
+    import BackgroundTools from "../present/BackgroundTools.svelte"
     import { changeSlideItems } from "../present/itemActions"
     import { canChangeTarget, storeTargetItems, type ItemTarget } from "../present/itemTarget"
     import ItemTools from "../present/ItemTools.svelte"
@@ -19,6 +24,7 @@
     import { autoSizeChange, changeItemWithTool } from "../present/textTools"
     import { addItem } from "./scripts/itemHelpers"
     import { addStyleString } from "./scripts/textStyle"
+    import { setTemplateSettings } from "./templateSettings"
     import TemplateTab from "./tools/TemplateTab.svelte"
 
     // The tools above a template or overlay, the same as those of a presentation.
@@ -40,6 +46,15 @@
     $: chosen = $activeEdit.items.filter((i) => items[i])
     $: selection = getSelection(items, chosen)
     $: hideItemTab = type === "template" && $templates[id]?.settings?.mode === "item" && !!selection.kind && isTextItem(items[selection.indexes[0]])
+
+    // BACKGROUND
+
+    $: templateSettings = type === "template" ? $templates[id]?.settings : undefined
+    $: backgroundColor = templateSettings?.backgroundColor || ""
+
+    function setColor(value: string) {
+        if (!isLocked) setTemplateSettings(id, { backgroundColor: value })
+    }
 
     // TEXT
 
@@ -117,6 +132,20 @@
             <svelte:fragment slot="middle" let:chosen let:pick let:order>
                 <TemplateTab templateId={type === "template" ? id : ""} {items} {chosen} disabled={isLocked} on:pick={(e) => pick(e.detail)} on:order={(e) => order(e.detail)} />
             </svelte:fragment>
+
+            <div slot="background" class="background" class:hasPicture={!!getTemplateBackground(templateSettings)}>
+                <div class="colorField" class:isLocked>
+                    <span class="label"><T id="edit.background_color" /></span>
+                    <div class="field">
+                        <!-- with no color the label is written in the field -->
+                        <MaterialColorInput label={backgroundColor ? "edit.background_color" : "main.none"} value={backgroundColor} noLabel allowEmpty allowGradients disabled={isLocked} on:input={(e) => setColor(e.detail)} />
+                        <span class="arrow"><Icon id="arrow_down" white /></span>
+                    </div>
+                </div>
+                <div class="pictureTools">
+                    <BackgroundTools templateId={id} layout="slides" disabled={isLocked} />
+                </div>
+            </div>
         </ItemTools>
     </div>
 {/if}
@@ -129,5 +158,77 @@
 
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
+    }
+
+    .background {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+    }
+    .pictureTools {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-self: stretch;
+        min-width: 0;
+    }
+    .colorField {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        gap: 3px;
+        padding: 10px 0 10px 14px;
+    }
+    /* the message stays in the middle of the panel */
+    .background:not(.hasPicture) .colorField {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+    }
+    .background:not(.hasPicture) .pictureTools :global(.empty) {
+        padding-inline: 140px;
+    }
+    .label {
+        font-size: 0.72em;
+        opacity: 0.8;
+    }
+    .isLocked {
+        opacity: 0.5;
+    }
+
+    .field {
+        position: relative;
+        width: 112px;
+    }
+    .field :global(.textfield) {
+        height: 32px;
+        min-height: 32px;
+    }
+    .field :global(.textfield label) {
+        left: 38px;
+        font-size: 0.9em;
+    }
+    .field :global(.color-display) {
+        width: 24px;
+        height: 18px;
+        margin-left: 6px !important;
+        border-color: var(--primary-lighter);
+    }
+    /* it would be cut off by the tools, which scroll */
+    .field :global(.picker) {
+        position: fixed;
+        top: auto;
+        left: auto !important;
+        right: auto;
+        transform: none !important;
+    }
+    .arrow {
+        position: absolute;
+        top: 50%;
+        right: 4px;
+        display: flex;
+        transform: translateY(-50%);
+        pointer-events: none;
     }
 </style>
