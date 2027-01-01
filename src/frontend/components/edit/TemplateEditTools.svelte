@@ -160,6 +160,11 @@
         border-bottom: 1px solid var(--primary-lighter);
     }
 
+    /* the picture tools are high: more room for the template */
+    :global(.templateTools:has(.backgroundContent) > .add) {
+        display: none;
+    }
+
     .background {
         position: relative;
         display: flex;
