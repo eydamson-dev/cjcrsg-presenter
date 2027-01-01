@@ -68,6 +68,7 @@ export function template(strings: Dictionary): any {
             { label: strings.popup?.shortcuts || "Shortcuts", click: () => mc("shortcuts") },
             { label: strings.main?.docs || "Docs", click: () => openURL("https://freeshow.app/docs") },
             { label: strings.guide?.start || "Quick start guide", click: () => mc("quick_start_guide") },
+            { label: strings.about?.check_updates || "Check for updates", click: () => mc("check_updates") },
             { label: strings.main?.about || "About", click: () => mc("about") }
         ]
     }

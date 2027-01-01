@@ -7,6 +7,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import UpdateNotes from "./UpdateNotes.svelte"
     import UpdateProgress from "./UpdateProgress.svelte"
+    import UpdateReady from "./UpdateReady.svelte"
 
     $: state = $updateState?.state
     $: isReady = state === "ready"
@@ -23,30 +24,10 @@
     function close() {
         activePopup.set(null)
     }
-
-    // "Restart now" comes where "Go on working" was, so a press in the first moment was meant for that one
-    let readyTime = 0
-    $: if (isReady) readyTime = Date.now()
-
-    let isRestarting = false
-    function restart() {
-        if (isRestarting || Date.now() - readyTime < 800) return
-        isRestarting = true
-        sendMain(Main.UPDATE_RESTART)
-    }
 </script>
 
 {#if isReady}
-    <p class="text"><T id="about.restart_text" /></p>
-
-    <div class="buttons">
-        <MaterialButton variant="outlined" style="flex: 1;" on:click={close}>
-            <T id="about.later_close" />
-        </MaterialButton>
-        <MaterialButton variant="contained" style="flex: 1;" on:click={restart}>
-            <T id="about.restart_now" />
-        </MaterialButton>
-    </div>
+    <UpdateReady />
 {:else}
     <p class="version"><T id="about.you_have" replace={[$version]} /></p>
 
@@ -67,12 +48,6 @@
 {/if}
 
 <style>
-    .text {
-        margin: 0;
-        line-height: 1.5;
-        white-space: normal;
-    }
-
     .version {
         margin: 0 0 14px;
         opacity: 0.8;

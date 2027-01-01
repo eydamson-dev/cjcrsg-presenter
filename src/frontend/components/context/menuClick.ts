@@ -274,6 +274,7 @@ const clickActions = {
     about: () => activePopup.set("about"),
     quick_search: () => quickSearchActive.set(true),
     quick_start_guide: () => guideActive.set(true),
+    check_updates: () => activePopup.set("update_manager"),
 
     // main
     custom_text: () => activePopup.set("custom_text"),

@@ -143,6 +143,15 @@ describe("the window", () => {
         expect(get(activePopup)).toBe("new_update")
     })
 
+    it('does not open over or after "Updates", which shows it itself', () => {
+        activePopup.set("update_manager")
+        receiveUpdateState({ state: "ready", version: "1.7.0" })
+        vi.advanceTimersByTime(1000)
+        activePopup.set(null)
+        vi.advanceTimersByTime(1000)
+        expect(get(activePopup)).toBeNull()
+    })
+
     it("opens once, and not when it was open already", () => {
         activePopup.set("new_update")
         receiveUpdateState({ state: "ready", version: "1.7.0" })

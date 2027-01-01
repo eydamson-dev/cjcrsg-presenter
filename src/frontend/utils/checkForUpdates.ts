@@ -98,14 +98,15 @@ export function receiveUpdateState(state: UpdateState) {
     if (state.state === "ready") stopWaiting = openWhenFree(state.version)
 }
 
-// Opens the window when no other one is open. One pop-up can open the next, so it has to stay closed for a moment.
+// Opens the window when no other one is open. "Updates" shows that it is ready by itself.
+// One pop-up can open the next, so it has to stay closed for a moment.
 function openWhenFree(latestVersion: string) {
     let timeout: NodeJS.Timeout | undefined
 
     const unsubscribe = activePopup.subscribe((popup) => {
         clearTimeout(timeout)
         // the first call is before "unsubscribe" exists
-        if (popup === "new_update") timeout = setTimeout(stop)
+        if (popup === "new_update" || popup === "update_manager") timeout = setTimeout(stop)
         else if (popup === null) timeout = setTimeout(open, 500)
     })
 
