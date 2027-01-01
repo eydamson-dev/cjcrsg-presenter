@@ -19,6 +19,7 @@ It is our own version of [FreeShow](https://github.com/ChurchApps/FreeShow) by C
 - **Bible.** Search by place or by words, and the verse you pick is on the screen at once. Or show several verses together.
   Connect your own AI to ask in your own words.
 - **Backgrounds.** Drag a picture, video or color onto a song or the verses.
+- **Templates and overlays.** Edit them with the same tools as a presentation.
 - **One search** for songs, presentations, media, audio and overlays.
 - **Kept from FreeShow:** more than one output, stage display, phone remote, OBS, NDI, streaming, MIDI and imports from other
   programs.

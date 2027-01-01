@@ -37,7 +37,8 @@ GitHub builds them in about 10 minutes. See how far it is under
 ## 4. Publish it
 
 1. Open [Releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases). The new one says "Draft", and only you can see it.
-2. Press the pencil. Write what is new, if you want.
+2. Press the pencil and write what is new. The app shows this text in its update window, so always fill it in (the AI writes it when
+   you ask it for the release). Use short lines that start with `- `, without titles or bold: the window shows plain text.
 3. For a test version, "Set as a pre-release" must be on.
 4. Press "Publish release".
 
