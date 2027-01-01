@@ -387,7 +387,7 @@ export interface MainReturnPayloads {
     [Main.USAGE]: any
     [Main.CACHE]: any
     // WINDOW
-    [Main.CLOSE]: boolean | void
+    [Main.CLOSE]: boolean | "restart" | void
     [Main.MAXIMIZED]: boolean
     /////////////////////
     [Main.CAN_UPDATE]: boolean

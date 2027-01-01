@@ -7,10 +7,11 @@ const mocks = vi.hoisted(() => {
     const load = nodeModule._load
     nodeModule._load = (request: string, ...rest: any[]) => (request === "../servers" ? { closeServers: () => mocks.calls.push("closeServers") } : load(request, ...rest))
 
-    const mocks = { calls: [] as any[], sent: [] as any[], updater: null as any, reads: 0, isPackaged: true, closeWindows: () => Promise.resolve() }
+    const mocks = { gone: [] as string[], calls: [] as any[], sent: [] as any[], updater: null as any, reads: 0, isPackaged: true, closeWindows: () => Promise.resolve() }
     return mocks
 })
 
+vi.mock("fs", () => ({ existsSync: (file: string) => !mocks.gone.includes(file) }))
 vi.mock("electron", () => ({
     app: {
         get isPackaged() {
@@ -71,12 +72,16 @@ class PretendedUpdater extends EventEmitter {
     progress(transferred: number) {
         this.emit("download-progress", { transferred, total: 150 })
     }
+    install = () => {}
     quitAndInstall(...options: boolean[]) {
         mocks.calls.push(["quitAndInstall", ...options])
+        this.install()
     }
 }
 
 const FILE = "/cache/CJCRSG-Presenter-1.7.0-x86_64.AppImage"
+const OLD = "/opt/CJCRSG-Presenter-1.6.9-x86_64.AppImage"
+const NEW = "/opt/CJCRSG-Presenter-1.7.0-x86_64.AppImage"
 const STARTED = { state: "downloading", done: 0, total: 0 }
 const READY = { state: "ready", version: "1.7.0" }
 
@@ -101,7 +106,7 @@ beforeEach(async () => {
     vi.useFakeTimers()
     vi.spyOn(console, "error").mockImplementation(() => {})
     vi.spyOn(console, "info").mockImplementation(() => {})
-    Object.assign(mocks, { calls: [], sent: [], reads: 0, isPackaged: true, closeWindows: () => Promise.resolve() })
+    Object.assign(mocks, { gone: [], calls: [], sent: [], reads: 0, isPackaged: true, closeWindows: () => Promise.resolve() })
     mocks.updater = updater = new PretendedUpdater()
     vi.resetModules()
     app = { ...(await import("./updater")), ...(await import("./close")) }
@@ -232,7 +237,7 @@ describe("closing the app", () => {
         setPlatform("win32")
         await getReady()
         app.saveAndRestart()
-        expect(mocks.calls).toEqual([["CLOSE", true]])
+        expect(mocks.calls).toEqual([["CLOSE", "restart"]])
         expect(app.isRestarting()).toBe(true)
 
         await app.exitApp()
@@ -260,28 +265,55 @@ describe("closing the app", () => {
         expect(names()).toEqual(["CLOSE", "closeServers", "stopMidi", "quit"])
     })
 
-    it("opens the AppImage again with its arguments, asked before the install", async () => {
+    const opened = () => mocks.calls.find((a) => a[0] === "relaunch")[1].execPath
+
+    it("opens the AppImage again with its arguments, before the app quits", async () => {
         setPlatform("linux", "/home/me/App.AppImage")
         await getReady()
         app.installAndRestart()
         expect(mocks.calls).toEqual([
-            ["relaunch", { execPath: "/home/me/App.AppImage", args: ["--no-sandbox", "--ozone-platform=x11"] }],
-            ["quitAndInstall", true, false]
+            ["quitAndInstall", true, false],
+            ["relaunch", { execPath: "/home/me/App.AppImage", args: ["--no-sandbox", "--ozone-platform=x11"] }]
         ])
         expect(updater.autoInstallOnAppQuit).toBe(false)
     })
 
-    it("opens the new file when the name has the version", async () => {
-        setPlatform("linux", "/home/me/CJCRSG-Presenter-1.6.9-x86_64.AppImage")
+    it("opens the new file when the updater gave the file a new name", async () => {
+        setPlatform("linux", OLD)
+        await getReady()
+        updater.install = () => updater.emit("appimage-filename-updated", NEW)
+        app.installAndRestart()
+        expect(opened()).toBe(NEW)
+    })
+
+    it("opens the old file again when it could not be replaced", async () => {
+        setPlatform("linux", OLD)
+        mocks.gone = [NEW]
         await getReady()
         app.installAndRestart()
-        expect(mocks.calls[0][1].execPath).toBe("/home/me/CJCRSG-Presenter-1.7.0-x86_64.AppImage")
+        expect(opened()).toBe(OLD)
+    })
+
+    it("opens the downloaded file when the old one is removed and the new one did not arrive", async () => {
+        setPlatform("linux", OLD)
+        await getReady()
+        updater.install = () => (mocks.gone = [OLD, NEW])
+        app.installAndRestart()
+        expect(opened()).toBe(FILE)
+    })
+
+    it("opens the app again when Windows could not start the install", async () => {
+        setPlatform("win32")
+        await getReady()
+        updater.install = () => updater.emit("error", new Error("no file"))
+        app.installAndRestart()
+        expect(names()).toEqual(["quitAndInstall", "relaunch"])
     })
 
     it("opens other Linux packages again", async () => {
         setPlatform("linux")
         await getReady()
         app.installAndRestart()
-        expect(mocks.calls).toEqual(["relaunch", ["quitAndInstall", true, false]])
+        expect(mocks.calls).toEqual([["quitAndInstall", true, false], "relaunch"])
     })
 })

@@ -1,6 +1,6 @@
 import { app } from "electron"
 import { autoUpdater, CancellationToken, type ProgressInfo } from "electron-updater"
-import path from "path"
+import { existsSync } from "fs"
 import { ToMain, type UpdateState } from "../../types/IPC/ToMain"
 import { sendToMain } from "../IPC/main"
 
@@ -127,16 +127,20 @@ export function installAndRestart() {
     // it would try once more on quit when it fails here, and ask for the password again
     updater.autoInstallOnAppQuit = false
 
-    if (process.platform !== "linux") return updater.quitAndInstall(true, true)
+    if (process.platform !== "linux") {
+        updater.once("error", () => app.relaunch())
+        return updater.quitAndInstall(true, true)
+    }
 
     // The updater would start the new app before this one is closed, and without its arguments.
-    if (process.env.APPIMAGE) app.relaunch({ execPath: getNewAppImage(process.env.APPIMAGE, ready.file), args: process.argv.slice(1) })
-    else app.relaunch()
+    const oldFile = process.env.APPIMAGE
+    let newFile = oldFile
+    // the file only gets another name when it has been replaced
+    updater.once("appimage-filename-updated", (file: string) => (newFile = file))
     updater.quitAndInstall(true, false)
-}
 
-// the updater gives the file the new name when there is a version in the old one
-function getNewAppImage(oldFile: string, downloadedFile: string) {
-    if (!/\d+\.\d+\.\d+/.test(path.basename(oldFile))) return oldFile
-    return path.join(path.dirname(oldFile), path.basename(downloadedFile))
+    // Asked for after the install, as it can fail. The app only quits later.
+    if (!oldFile) return app.relaunch()
+    // the old file can be removed already when the new one could not be moved there
+    app.relaunch({ execPath: existsSync(newFile!) ? newFile : ready.file, args: process.argv.slice(1) })
 }

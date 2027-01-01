@@ -21,15 +21,15 @@ export function callClose(e: Electron.Event) {
     sendMain(Main.CLOSE, false)
 }
 
-export function saveAndClose() {
-    sendMain(Main.CLOSE, true)
+export function saveAndClose(reason: true | "restart" = true) {
+    sendMain(Main.CLOSE, reason)
 }
 
 // "Restart now" in the update window was pressed, and the app did not close yet
 let restartAsked = false
 export function saveAndRestart() {
     restartAsked = true
-    saveAndClose()
+    saveAndClose("restart")
 }
 
 export function isRestarting() {
