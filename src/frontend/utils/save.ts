@@ -9,6 +9,7 @@ import { stopAllInteractions } from "../components/drawer/pages/interactions"
 import { clone, keysToID, removeDeleted } from "../components/helpers/array"
 import { isOutCleared, updateSyncedOutputs } from "../components/helpers/output"
 import { sendMain } from "../IPC/main"
+import { askBeforeClose, mustAskBeforeClose } from "./closeQuestion"
 import {
     actionTags,
     actions,
@@ -47,7 +48,6 @@ import {
     effects,
     effectsLibrary,
     emitters,
-    errorHasOccurred,
     events,
     folders,
     formatNewShow,
@@ -363,9 +363,11 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
     syncDrive(false, closeWhenFinished)
 }
 
-export function initializeClosing(skipPopup = false) {
-    // don't save automatically if an error has happened in case it breaks something
-    if (!skipPopup && (get(special).showClosePopup || get(errorHasOccurred))) activePopup.set("unsaved")
+export function initializeClosing(skipPopup: boolean | "restart" = false) {
+    // "Restart now" skips the popup. After any other way to close, the app stays closed.
+    if (!skipPopup) sendMain(Main.UPDATE_FORGET_RESTART)
+
+    if (mustAskBeforeClose(skipPopup)) askBeforeClose(skipPopup)
     // "saved" does not count for all minor changes, but should be fine
     else if (get(saved) && get(statusIndicator) !== "saving") saveComplete({ closeWhenFinished: true })
     else save(true)

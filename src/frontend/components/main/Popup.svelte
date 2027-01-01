@@ -2,7 +2,7 @@
     import { fade, scale } from "svelte/transition"
     import type { Popups } from "../../../types/Main"
     import { EFFECTS_LIST } from "../../audio/effects/audioEffectsHelpers"
-    import { activePopup, alertMessage, isOptimizedMode, os, popupData } from "../../stores"
+    import { activePopup, alertMessage, isOptimizedMode, os, popupData, updateState } from "../../stores"
     import { MENU_BAR_HEIGHT } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { clearPopupSubmit, popups } from "../../utils/popup"
@@ -63,8 +63,10 @@
                                 <h2 style="font-size: 1.3em;margin-top: -2px;">
                                     {#if $popupData?.popupTitle}
                                         {translateText($popupData.popupTitle)}
+                                    {:else if popupId === "new_update" && $updateState?.state === "ready"}
+                                        <T id="about.ready" index={0} /><span style="color: var(--secondary);">{$updateState.version}</span><T id="about.ready" index={1} />
                                     {:else if popupId === "new_update"}
-                                        <T id="about.new_update" />: <span style="color: var(--secondary);">v{$popupData.latestVersion}</span>
+                                        <T id="about.new_version" />: <span style="color: var(--secondary);">{$popupData.latestVersion}</span>
                                     {:else if popupId === "pco_picker"}
                                         Planning Center
                                     {:else if popupId === "audio_effect" && $popupData?.effect}

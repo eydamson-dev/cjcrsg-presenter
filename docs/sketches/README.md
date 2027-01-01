@@ -362,3 +362,18 @@ along with Next and Back; the message when a Bible cannot be read, "Try again" a
 
 Chosen by Claude, not by the owner: an overlay has no Background tab, and its Overlay tab only has the row Items; "Always place empty
 slide first" shows only after a first slide is chosen; the background color keeps the color field it had, with gradients and "None".
+
+## The update window and simple releases (accepted 2027-01-01)
+
+![The update window, before and after](72-update-window.png)
+![Settings, Other, the Updates window](73-update-settings.png)
+
+- **The update window:** "looks right, and i want a check for updates on the help menu which will trigger the check updates too."
+  "Update now" downloads in the window, then "Restart now" or "Later, when I close the app".
+- **Updates in Settings, Other:** the same window opens from Help, "Check for updates". One switch for new versions, one for
+  downloading by itself, and "What's new".
+- **Releases:** "when we trigger a build it will just look at the package.json and we dont manually put the version".
+
+Chosen by Claude, told to the owner with the sketches: "Auto updates" becomes "Download new versions by itself", off as before,
+and it still asks before a restart. When a download fails, the window says so and has "Try again". The switch for betas goes away.
+A `.deb` or `.rpm` installation asks for the password. The changelog comes from `docs/CHANGELOG.md`.

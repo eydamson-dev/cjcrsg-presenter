@@ -12,7 +12,7 @@ import { receiveMain, sendMain } from "./IPC/main"
 import { autoErrorReport } from "./IPC/responsesMain"
 import { RenderGroups } from "./output/helpers/RenderGroups"
 import { OutputHelper } from "./output/OutputHelper"
-import { callClose, exitApp, saveAndClose } from "./utils/close"
+import { callClose, exitApp, isRestarting, saveAndClose } from "./utils/close"
 import { applyCommandLineSwitches } from "./utils/commandLineSwitches"
 import { applyGraphicsDeviceSelection, scheduleGpuHealthCheck } from "./utils/gpu"
 import { isDraggableAreaVisible, isWithinDisplayBounds, mainWindowInitialize, openDevTools, parseCommandLineArgs } from "./utils/init"
@@ -361,6 +361,9 @@ export function setGlobalMenu(strings: Dictionary = {}) {
 
 // quit app when all windows have been closed
 app.on("window-all-closed", () => {
+    // exitApp() is still closing the rest, and then it installs the update and quits
+    if (isRestarting()) return
+
     cleanupBeforeQuit()
     app.quit()
 })

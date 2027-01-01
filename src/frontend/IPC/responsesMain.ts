@@ -93,6 +93,7 @@ import {
     variables,
     windowState
 } from "../stores"
+import { receiveUpdateState } from "../utils/checkForUpdates"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -204,6 +205,7 @@ export const mainResponses: MainResponses = {
         alertMessage.set(html)
         activePopup.set("alert")
     },
+    [ToMain.UPDATE_STATE]: (a) => receiveUpdateState(a),
     [ToMain.SPELL_CHECK]: (a) => spellcheck.set(a),
     [Main.CLOSE]: (a) => initializeClosing(a ?? false),
     [ToMain.RECEIVE_MIDI2]: (a) => receivedMidi(a),

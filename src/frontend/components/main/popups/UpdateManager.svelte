@@ -1,23 +1,42 @@
 <script lang="ts">
     import { onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
-    import { sendMain } from "../../../IPC/main"
-    import { alertUpdates, special, version } from "../../../stores"
+    import { requestMain, sendMain } from "../../../IPC/main"
+    import { alertUpdates, special, updateState, version } from "../../../stores"
     import { getUpdateData } from "../../../utils/checkForUpdates"
-    import Loader from "../Loader.svelte"
+    import { registerPopupSubmit } from "../../../utils/popup"
     import T from "../../helpers/T.svelte"
+    import Icon from "../../helpers/Icon.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
-    import InputRow from "../../input/InputRow.svelte"
-    import { registerPopupSubmit } from "../../../utils/popup"
-
-    registerPopupSubmit(downloadLatest)
+    import Loader from "../Loader.svelte"
+    import UpdateNotes from "./UpdateNotes.svelte"
+    import UpdateProgress from "./UpdateProgress.svelte"
+    import UpdateReady from "./UpdateReady.svelte"
 
     let loading = true
     let hasError = false
     let latestVersion = ""
     let changelog = ""
     let hasUpdate = false
+    // null until Electron has answered
+    let canUpdate: boolean | null = null
+
+    $: state = $updateState?.state
+    // what is downloaded can be higher than what was found now, or the check did not work
+    $: newVersion = $updateState?.state === "ready" ? $updateState.version : hasUpdate ? latestVersion : ""
+    // the notes belong to the newest version only
+    $: notes = newVersion && newVersion !== latestVersion ? "" : changelog
+    $: canDownload = !!canUpdate && hasUpdate && state !== "ready" && state !== "downloading"
+
+    // Enter never restarts
+    registerPopupSubmit(() => {
+        if (canDownload) download()
+    })
+
+    function download() {
+        sendMain(Main.UPDATE_DOWNLOAD)
+    }
 
     function updateSpecial(value: any, key: string) {
         special.update((a) => {
@@ -29,19 +48,11 @@
     }
 
     async function checkUpdates() {
-        loading = true
-        hasError = false
-        latestVersion = ""
-        changelog = ""
-        hasUpdate = false
-
         try {
-            const currentVersion = $version
-            const includeBeta = currentVersion.includes("-beta") || $special.betaVersionAlert
-            const updateData = await getUpdateData(currentVersion, includeBeta)
+            const updateData = await getUpdateData($version)
 
             latestVersion = updateData.latestVersion
-            changelog = (updateData.changelog || "").replaceAll("\r\n", "<br>").replaceAll("-", "•")
+            changelog = updateData.changelog
             hasUpdate = updateData.hasUpdate
         } catch (error) {
             console.warn(error)
@@ -51,105 +62,98 @@
         loading = false
     }
 
-    function downloadLatest() {
-        if (!hasUpdate || !latestVersion) return
-
-        sendMain(Main.URL, "https://github.com/eydamson-dev/cjcrsg-presenter/releases")
-    }
-
-    onMount(checkUpdates)
-
-    $: isBeta = $version.includes("-beta")
-    $: versionsMatch = !!latestVersion && $version === latestVersion
+    onMount(async () => {
+        checkUpdates()
+        canUpdate = (await requestMain(Main.CAN_UPDATE)) ?? null
+    })
 </script>
 
-<div class="settings">
-    <InputRow arrow={$alertUpdates}>
-        <MaterialToggleSwitch style="flex: 1;" label="settings.alert_updates" checked={$alertUpdates} defaultValue={true} on:change={(e) => alertUpdates.set(e.detail)} />
-        <div slot="menu">
-            <MaterialToggleSwitch label="settings.alert_updates_beta" disabled={isBeta} checked={isBeta ? $alertUpdates : $special.betaVersionAlert} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "betaVersionAlert")} />
-        </div>
-    </InputRow>
-
-    <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates} on:change={(e) => updateSpecial(e.detail, "autoUpdates")} />
-</div>
-
-{#if !loading && !versionsMatch && latestVersion}
-    <div class="versions">
-        <span class="value">v{$version}</span>
-        <span class="label" style="color: var(--secondary);font-weight: bold;">→</span>
-        <span class="value">v{latestVersion}</span>
-    </div>
-{/if}
-
-{#if hasUpdate}
-    <MaterialButton variant="contained" style="margin-top: 10px;" icon="download" on:click={downloadLatest}>
-        <T id="about.download_latest" />
-    </MaterialButton>
-{:else if !loading && !hasError}
-    <div class="versions">
-        <span class="label" style="color: var(--secondary);font-weight: bold;">✓</span>
-        <span class="value">v{latestVersion}</span>
-    </div>
-{/if}
-
-{#if loading}
+{#if newVersion}
+    <p class="newVersion"><T id="about.new_version" />: <span class="number">{newVersion}</span></p>
+    <p class="ownVersion"><T id="about.you_have" replace={[$version]} /></p>
+{:else if loading}
     <div class="loading">
         <Loader />
     </div>
-{:else if hasError || hasUpdate}
-    <div class="changelog">
-        <h3><T id="about.changes" /></h3>
+{:else if hasError}
+    <p class="status"><T id="about.check_failed" /></p>
+{:else}
+    <p class="status">
+        <Icon id="check" size={1.1} white={false} />
+        <span><T id="about.newest" /><strong>{$version}</strong></span>
+    </p>
+{/if}
 
-        {#if hasError}
-            <p>Error: Could not check for updates right now.</p>
-        {:else if changelog}
-            <div class="changelog-content">{@html changelog}</div>
-        {/if}
+<div class="settings">
+    <MaterialToggleSwitch label="settings.alert_updates" checked={$alertUpdates} defaultValue={true} on:change={(e) => alertUpdates.set(e.detail)} />
+    <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "autoUpdates")} />
+</div>
+<p class="tip"><T id="settings.auto_updates_tip" /></p>
+
+<UpdateNotes changelog={notes} />
+
+{#if canUpdate === false}
+    <p class="built"><T id="about.built_from_code" /></p>
+{:else if state === "ready"}
+    <div class="ready">
+        <UpdateReady />
     </div>
+{:else if state === "downloading" || (state === "failed" && hasUpdate)}
+    <UpdateProgress />
+{:else if canDownload}
+    <MaterialButton variant="contained" style="margin-top: 16px;" icon="download" on:click={download}>
+        <T id="about.update_now" />
+    </MaterialButton>
 {/if}
 
 <style>
-    .settings {
+    .status {
         display: flex;
-        flex-direction: column;
-        margin-bottom: 10px;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 14px;
+        white-space: normal;
     }
 
-    .versions {
-        display: flex;
-        justify-content: center;
-        gap: 5px;
-        margin-top: 5px;
-    }
-
-    .value {
-        color: var(--text);
+    .newVersion {
+        margin: 0 0 4px;
         font-weight: 600;
     }
 
+    .number {
+        color: var(--secondary);
+    }
+
+    .ownVersion {
+        margin: 0 0 14px;
+        opacity: 0.8;
+        font-size: 0.9em;
+    }
+
     .loading {
-        margin-top: 15px;
         display: flex;
         justify-content: center;
+        margin-bottom: 14px;
     }
 
-    .changelog {
-        margin-top: 15px;
-        padding: 16px;
-        background-color: var(--primary-darker);
-        border-radius: 8px;
-        max-height: 300px;
-        overflow-y: auto;
+    .settings {
+        display: flex;
+        flex-direction: column;
     }
 
-    h3 {
-        color: var(--text);
-        text-decoration: underline solid var(--secondary);
-        margin-bottom: 8px;
+    .tip {
+        margin: 8px 2px 14px;
+        opacity: 0.8;
+        font-size: 0.8em;
+        white-space: normal;
     }
 
-    .changelog-content {
-        line-height: 1.4;
+    .built {
+        margin: 16px 0 0;
+        white-space: normal;
+    }
+
+    .ready {
+        margin-top: 16px;
     }
 </style>

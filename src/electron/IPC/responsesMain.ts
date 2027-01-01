@@ -36,7 +36,7 @@ import { setWebsiteCapture } from "../output/websiteCapture"
 import { detectEncoders, setRtmpEncoderSetting } from "../streaming/encoderDetection"
 import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
 import { apiReturnData, emitChatMessage, emitChatResponse, emitOSC, startWebSocketAndRest, stopApiListener } from "../utils/api"
-import { closeMain } from "../utils/close"
+import { closeMain, forgetRestart, saveAndRestart } from "../utils/close"
 import { addToMediaFolder, bundleMediaFiles, createFolder, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { listGraphicsDevices } from "../utils/gpu"
 import { getPerformanceMetrics } from "../utils/performance"
@@ -44,7 +44,7 @@ import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
 import { correctSpelling } from "../utils/spellcheck"
-import checkForUpdates from "../utils/updater"
+import { canUpdate, downloadUpdate, stopDownload } from "../utils/updater"
 import { sendToMain } from "./main"
 
 const lazy = {
@@ -103,7 +103,12 @@ export const mainResponses: MainResponses = {
     [Main.SHOW]: (data) => loadShow(data),
     // MAIN
     [Main.SHOWS]: (() => loadShowsAsync()) as any,
-    [Main.AUTO_UPDATE]: () => checkForUpdates(),
+    [Main.AUTO_UPDATE]: () => void downloadUpdate(false),
+    [Main.CAN_UPDATE]: () => canUpdate(),
+    [Main.UPDATE_DOWNLOAD]: () => void downloadUpdate(),
+    [Main.UPDATE_STOP]: () => stopDownload(),
+    [Main.UPDATE_RESTART]: () => saveAndRestart(),
+    [Main.UPDATE_FORGET_RESTART]: () => forgetRestart(),
     [Main.URL]: (data) => openURL(data),
     [Main.LANGUAGE]: (data) => setGlobalMenu(data.strings),
     [Main.GET_PATHS]: () => getPaths(),
