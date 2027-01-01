@@ -19,15 +19,17 @@
     import SegmentedButtons from "./SegmentedButtons.svelte"
     import { setBackgroundStyle } from "./setBackground"
     import { getShownBackgrounds, type BackgroundChange } from "./slideBackgrounds"
-    import { setScriptureBackgroundStyle } from "./templateBackgrounds"
+    import { removeTemplateBackground, setScriptureBackgroundStyle, setTemplateBackgroundStyle } from "./templateBackgrounds"
 
-    // The background of a song, of some slides, or of all scripture: two rows of controls, with the looks at the side.
+    // The background of a song, of some slides, of all scripture, or of one template: two rows of controls, with the looks at the side.
     // The slot is after them. In a presentation the rows have names, and the slot "for" is under the looks.
 
     export let layout: "song" | "slides" = "song"
 
     /** empty for scripture that is not a show */
     export let showId = ""
+    /** only this template is changed, without a show */
+    export let templateId = ""
     /** places in the arrangement. A song uses "all" */
     export let indexes: number[] | "all" = "all"
     export let openIndex = 0
@@ -44,12 +46,13 @@
     $: shown = show?.layouts?.[layoutId] ? getShownBackgrounds({ layouts: show.layouts, media: show.media || {}, slides: show.slides }, layoutId) : []
     $: index = getControlSlide(layoutSlides, shown, indexes, openIndex)
 
-    $: templateBackground = !showId && isScripture && [$templates, $scriptureSettings] ? getTemplateBackground($templates[getScriptureTemplateId()]?.settings) : null
+    $: ownTemplate = templateId ? $templates[templateId] : null
+    $: templateBackground = templateId ? getTemplateBackground(ownTemplate?.settings) : !showId && isScripture && [$templates, $scriptureSettings] ? getTemplateBackground($templates[getScriptureTemplateId()]?.settings) : null
     $: media = (showId ? shown[index] : templateBackground) || null
 
     $: path = media?.path || media?.id || ""
     $: kind = getBackgroundKind(media, $playerVideos)
-    $: controls = getBackgroundControls(kind, isScripture)
+    $: controls = getBackgroundControls(kind, isScripture || !!templateId)
     $: style = changeStyle(media?.style) || {}
     $: name = getBackgroundName(media, $playerVideos)
 
@@ -106,9 +109,9 @@
         if (disabled) return
 
         let changed: boolean
-        if (isScripture) {
+        if (templateId || isScripture) {
             const { loop: _loop, ...styleChange } = values
-            changed = await setScriptureBackgroundStyle(styleChange)
+            changed = templateId ? setTemplateBackgroundStyle(templateId, styleChange) : await setScriptureBackgroundStyle(styleChange)
         } else {
             storeTypedWords(showId)
             changed = setBackgroundStyle(showId, indexes, values)
@@ -117,6 +120,8 @@
     }
 
     function remove() {
+        if (templateId) return removeTemplateBackground(templateId)
+
         const type = isScripture ? "scripture" : indexes === "all" ? "song" : "presentation"
         applyBackground({ type: "none" }, "ticked", { type, showId })
     }

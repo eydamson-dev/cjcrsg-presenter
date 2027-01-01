@@ -16,6 +16,8 @@
     import { itemBoxes, setBoxInputValue } from "../values/boxes"
     import { VideoPlayer } from "../../media/video/videoPlayer"
     import { isShownAsButtons } from "../../present/editButtons"
+    import { editTargetItems } from "../../present/heldEdits"
+    import { storeTargetItems } from "../../present/itemTarget"
     import EditValues from "./EditValues.svelte"
 
     export let id: ItemType
@@ -349,9 +351,7 @@
         // UPDATE
 
         if ($activeEdit.id) {
-            if ($activeEdit.type === "overlay") overlays.update(updateItemValues)
-            else if ($activeEdit.type === "template") templates.update(updateItemValues)
-
+            if ($activeEdit.type === "overlay" || $activeEdit.type === "template") editTargetItems($activeEdit.type, $activeEdit.id, allItems, setItemValue)
             return
         }
 
@@ -371,29 +371,15 @@
 
         return
 
-        function updateItemValues(a: any) {
-            if (!a[$activeEdit.id!]?.items) return a
+        function setItemValue(edited: any) {
+            if (!targetId.includes(".")) {
+                edited[targetId] = value
+                return
+            }
 
-            allItems.forEach((i: number) => {
-                if (!a[$activeEdit.id!].items[i]) return
-
-                delete a[$activeEdit.id!].items[i].autoFontSize
-
-                if (!targetId.includes(".")) {
-                    a[$activeEdit.id!].items[i][targetId] = value
-                    return
-                }
-
-                let splitted = targetId.split(".")
-                let nested = a[$activeEdit.id!].items[i][splitted[0]]
-                if (typeof nested !== "object" || nested === null) {
-                    a[$activeEdit.id!].items[i][splitted[0]] = {}
-                }
-                a[$activeEdit.id!].items[i][splitted[0]][splitted[1]] = value
-            })
-
-            a[$activeEdit.id!].modified = Date.now()
-            return a
+            const [group, subkey] = targetId.split(".")
+            if (typeof edited[group] !== "object" || edited[group] === null) edited[group] = {}
+            edited[group][subkey] = value
         }
     }
 
@@ -405,25 +391,13 @@
 
     function disableAutoSize(items: number[]) {
         if ($activeEdit.id) {
-            if ($activeEdit.type === "overlay") overlays.update(updateAutoSize)
-            else if ($activeEdit.type === "template") templates.update(updateAutoSize)
+            if ($activeEdit.type === "overlay" || $activeEdit.type === "template") editTargetItems($activeEdit.type, $activeEdit.id, items, (edited) => (edited.textFit = "none"))
             return
         }
 
         const location = { page: "edit" as const, show: $activeShow!, slide: getLayoutRef()[$activeEdit.slide!]?.id, items }
         // separate location ids so the different keys don't get coalesced into one history entry
         history({ id: "setItems", newData: { style: { key: "textFit", values: ["none"] } }, location: { ...location, id: "textFit" } })
-
-        function updateAutoSize(a: any) {
-            if (!a[$activeEdit.id!]?.items) return a
-            items.forEach((i) => {
-                if (!a[$activeEdit.id!].items[i]) return
-                a[$activeEdit.id!].items[i].textFit = "none"
-                delete a[$activeEdit.id!].items[i].autoFontSize
-            })
-            a[$activeEdit.id!].modified = Date.now()
-            return a
-        }
     }
 
     function updateValue(e: any) {
@@ -619,12 +593,18 @@
             }
 
             let override = $activeEdit.id + "#" + allItems.join(",")
-            history({
-                id: "UPDATE",
-                oldData: { id: $activeEdit.id },
-                newData: { key: "items", data: currentItems, indexes: allItems },
-                location: { page: "edit", id: $activeEdit.type + "_items", override }
-            })
+            if ($activeEdit.type === "template") {
+                // not "UPDATE", which would change the screen while the outputs are locked
+                const changed = sourceItems.map((old, i) => currentItems[allItems.indexOf(i)] || old)
+                storeTargetItems({ type: "template", id: $activeEdit.id }, changed, override)
+            } else {
+                history({
+                    id: "UPDATE",
+                    oldData: { id: $activeEdit.id },
+                    newData: { key: "items", data: currentItems, indexes: allItems },
+                    location: { page: "edit", id: "overlay_items", override }
+                })
+            }
             scheduleRestore()
             return
         }

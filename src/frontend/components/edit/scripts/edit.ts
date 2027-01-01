@@ -1,7 +1,7 @@
 import { get } from "svelte/store"
 import type { Popups } from "../../../../types/Main"
 import type { DrawerTabIds } from "../../../../types/Tabs"
-import { activeDrawerTab, activePage, activePopup, drawer } from "../../../stores"
+import { activeDrawerTab, activeEdit, activePage, activePopup, drawer } from "../../../stores"
 import { hexToRgb } from "../../helpers/color"
 import { setDrawerTabData } from "../../helpers/historyHelpers"
 
@@ -91,8 +91,9 @@ export function openDrawer(id: string, openPopup = false) {
         return
     }
 
-    // the Bible page has the Media tab below it too, with its own choices
-    if (id !== "media" || get(activePage) !== "bible") activePage.set("show")
+    // the Bible page and the editor of a template have the Media tab below them too, with their own choices
+    const staysOnPage = id === "media" && (get(activePage) === "bible" || (get(activePage) === "edit" && get(activeEdit).type === "template"))
+    if (!staysOnPage) activePage.set("show")
 
     // set sub tab
     const drawerPageId = drawerPages[id]

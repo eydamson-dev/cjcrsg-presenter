@@ -3,13 +3,10 @@
     import { onDestroy } from "svelte"
     import { customActionActivation } from "./components/actions/actions"
     import DrawTabs from "./components/draw/DrawTabs.svelte"
-    import { allToolsOpened, hasTextBar } from "./components/edit/editorPage"
     import EditorHeader from "./components/edit/EditorHeader.svelte"
-    import ItemTextBar from "./components/edit/ItemTextBar.svelte"
+    import TemplateEditTools from "./components/edit/TemplateEditTools.svelte"
     import Navigation from "./components/edit/Navigation.svelte"
     import LazyLoad from "./components/helpers/LazyLoad.svelte"
-    import T from "./components/helpers/T.svelte"
-    import MaterialButton from "./components/inputs/MaterialButton.svelte"
     import ChatWidget from "./components/chat/ChatWidget.svelte"
     import ProfileChangerMenu from "./components/main/ProfileChangerMenu.svelte"
     import Tipbar from "./components/main/Tipbar.svelte"
@@ -95,8 +92,8 @@
             {:else if page === "edit"}
                 {#if !$focusMode}
                     <EditorHeader />
-                    {#if $hasTextBar}
-                        <ItemTextBar />
+                    {#if $activeEdit.type === "template" || $activeEdit.type === "overlay"}
+                        <TemplateEditTools />
                     {/if}
                 {/if}
                 <LazyLoad component={() => import("./components/edit/Editor.svelte")} show={page === "edit"} />
@@ -139,15 +136,9 @@
                         <LazyLoad component={() => import("./components/edit/EffectTools.svelte")} show={$activeEdit.type === "effect"} />
                     {:else if $activeEdit.type === "scene"}
                         <LazyLoad component={() => import("./components/edit/SceneTools.svelte")} show={$activeEdit.type === "scene"} />
-                    {:else if $activeEdit.type === "overlay" || $activeEdit.type === "template" || $showsCache[$activeShow?.id || ""]}
+                    {:else if $activeEdit.type !== "overlay" && $activeEdit.type !== "template" && $showsCache[$activeShow?.id || ""]}
                         {#if $focusMode || (($activeEdit.type || "show") === "show" && $editMode !== "default")}
                             <!-- show nothing -->
-                        {:else if $hasTextBar && !$allToolsOpened}
-                            <div class="allTools">
-                                <MaterialButton id="allTools" variant="outlined" icon="options" on:click={() => allToolsOpened.set(true)}>
-                                    <T id="present.all_tools" />
-                                </MaterialButton>
-                            </div>
                         {:else}
                             <LazyLoad component={() => import("./components/edit/EditTools.svelte")} show={!$focusMode} />
                         {/if}
@@ -243,12 +234,6 @@
     .center.hasHeader > :global(.editor) {
         flex: 1;
         min-height: 0;
-    }
-
-    .allTools {
-        display: flex;
-        flex-direction: column;
-        padding: 10px;
     }
 
     .left,

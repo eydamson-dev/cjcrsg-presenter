@@ -124,6 +124,12 @@ body.unfocused ::highlight(selection) {
     background-color: rgb(128 128 128 / 0.4);
 }
 
+/* an opened list takes the color of its field: see-through there (as with --hover) makes the list white */
+option {
+    color: var(--text);
+    background-color: var(--primary-darkest);
+}
+
 h1,
 h2,
 h3,

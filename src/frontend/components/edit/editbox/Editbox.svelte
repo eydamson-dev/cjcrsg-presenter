@@ -46,10 +46,10 @@
     let cropActive = false
     let cropPreview = { top: 0, right: 0, bottom: 0, left: 0 }
 
-    // "Play" of a presentation: the picture of this box is its video while it plays
+    // "Play" of the tools: the picture of this box is its video while it plays
     const playingHere = writable(false)
     setContext("playingHere", playingHere)
-    $: playingHere.set(!plain && (ref.type || "show") === "show" && $playingItem === index)
+    $: playingHere.set(!plain && $playingItem === index)
 
     // reduce opacity of all items on top, so we can fully see and control the selected item
     function overlapsSelected(elem: HTMLElement | undefined, selectedItems: number[], currentIndex: number, _style?: string, _slideItems?: Item[]) {

@@ -19,7 +19,7 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { running, start, stop } from "./app.mjs"
-import { builderText, checkerText, findWorktree, forReader, markProgress, newestCopy, parsePlan, parseReport, planProblems, putPart, reportProblems } from "./plan.mjs"
+import { builderText, checkerText, findWorktree, forReader, markProgress, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, reportProblems } from "./plan.mjs"
 
 const argv = process.argv.slice(2)
 const inApp = argv.includes("--look") || argv.includes("--find") // the long test in the real app
@@ -379,11 +379,22 @@ async function look(plan, rows) {
     save()
 }
 
-function publish(plan) {
+function pulls(cwd, ...args) {
     // without --repo, gh takes the project that this one is a fork of
-    const address = git(state.tree, "remote", "get-url", "origin")
-    const repo = ["--repo", address.replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")]
-    const gh = (...args) => execFileSync("gh", ["pr", ...args, ...repo], { cwd: state.tree, encoding: "utf8" }).trim()
+    const address = git(cwd, "remote", "get-url", "origin")
+    const repo = address.replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")
+    return execFileSync("gh", ["pr", ...args, "--repo", repo], { cwd, encoding: "utf8" }).trim()
+}
+
+/** The owner: "create just one PR". A new branch next to an open pull request is refused. */
+function checkOnePull({ branch }) {
+    if (value("--repo") || flag("--no-push")) return
+    const other = pullToJoin(JSON.parse(pulls(mainRepo, "list", "--author", "@me", "--state", "open", "--json", "number,headRefName")), branch)
+    if (other) finish("plan", `Pull request ${other.number} is still open, and there is only one at a time. Put "branch: ${other.headRefName}" in the plan: the build then goes into it.`)
+}
+
+function publish(plan) {
+    const gh = (...args) => pulls(state.tree, ...args)
     git(state.tree, "push", "-q", "-u", "origin", state.branch)
     const report = existsSync(join(out, "report.md")) ? readFileSync(join(out, "report.md"), "utf8") : ""
     const seen = parseReport(report).rows
@@ -460,6 +471,7 @@ function codeFolder({ branch }) {
 
 const problems = planProblems(readPlan(), folder, codeFolder(readPlan()))
 if (problems.length) finish("plan", `The plan has gaps:\n- ${problems.join("\n- ")}`)
+checkOnePull(readPlan())
 if (flag("--check")) finish("done", `The plan is complete: ${readPlan().steps.length} steps, ${readPlan().rows.length} rows to check.`)
 
 mkdirSync(out, { recursive: true })

@@ -74,7 +74,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   (In "Add to service" they are replaced by "Song" and "Presentation", see "Simpler Add to service".)
 - The library keeps one "New" button. When it is empty, or a search finds nothing, the two buttons are in the middle and
   "New" is hidden. After a search, the typed words are the name.
-- The search field is always open, right after "More…", also when the library is closed.
+- The search field is always open, right after the tabs, also when the library is closed.
 - The open tab's results come first. "Also found" below lists all the results of the other tabs, with the Bible as the
   last line. Pressing one opens it in the middle and changes nothing on the screen.
 - The start screen has no "Quick search" button (20 is newer than 14). Ctrl+G still opens it.
@@ -177,8 +177,8 @@ The owner asked for the app to be made easier while away. These are the choices 
   screen, each thing is a button with its name that takes only that off.
 - **One press to start.** "New service" makes a service named after the next Sunday. "Add to service" is a button with
   words. Media, audio and overlays have the same plus button as the library, and scripture has "Add to service".
-- **Fewer tabs.** Templates, Calendar and Functions are behind "More…". Settings lists the common pages first and the
-  others under "Advanced".
+- **All tabs at the bottom.** Templates, Calendar and Functions were behind "More…" until 2027-01-01. Owner: "i want you to just
+  show all the tabs". Settings lists the common pages first and the others under "Advanced".
 - **Same controls everywhere.** Overlays and templates with text have the text controls of the Present page above them.
   The older tools are behind "All editing tools".
 - **Empty slides say what to do**, and the text controls wait until there is text.
@@ -349,3 +349,16 @@ to the chapter before and after are above the verses on the right.
 
 Chosen by Claude, not by the owner: a click on a verse shows it and also selects it; one selected verse that is on the screen moves
 along with Next and Back; the message when a Bible cannot be read, "Try again" and the copyright line are in the right list.
+
+## The tools of a presentation for templates and overlays (accepted 2027-01-01)
+
+![A template before and after, with the Text tab](68-template-tools-text.png)
+![The Template tab and the Background tab](69-template-tools-template-background.png)
+![The Common tab](70-template-tools-common.png)
+![An overlay](71-overlay-tools.png)
+
+- **Templates:** "when i edit a template, the tool panel is not available and it has as different tools set on it".
+- **Overlays:** "Yes, overlays too". The tabs Text, Overlay and Common: "Looks right".
+
+Chosen by Claude, not by the owner: an overlay has no Background tab, and its Overlay tab only has the row Items; "Always place empty
+slide first" shows only after a first slide is chosen; the background color keeps the color field it had, with gradients and "None".

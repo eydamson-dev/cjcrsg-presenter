@@ -33,6 +33,7 @@
     /** there are other items to be in front of */
     export let canLayer = false
     export let hasCopied = false
+    export let canPasteToAll = true
     /** of a video, for the exact numbers */
     export let playing: { volume: number; speed: number } | null = null
 
@@ -84,7 +85,7 @@
     $: layers = getActions({ front: "present.in_front", back: "present.behind" }, $dictionary)
     $: itemActions = getActions({ duplicate: "actions.duplicate", delete: "actions.delete" }, $dictionary)
     $: styleActions = getActions({ copyStyle: "present.copy_style", resetStyle: "present.reset_style" }, $dictionary)
-    $: pasteActions = getActions({ pasteStyle: "actions.paste", pasteToAll: "present.to_all_slides" }, $dictionary)
+    $: pasteActions = getActions({ pasteStyle: "actions.paste", ...(canPasteToAll ? { pasteToAll: "present.to_all_slides" } : {}) }, $dictionary)
     const act = (id: string | number) => dispatch("action", id as ItemAction)
 
     const setPlace = (to: string | number) => send({ key: "place", to: String(to) as PlaceTool, slide: resolution })

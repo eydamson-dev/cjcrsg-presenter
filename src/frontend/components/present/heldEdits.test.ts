@@ -23,7 +23,7 @@ vi.mock("../media/video/videoPlayer", () => ({ VideoPlayer: player }))
 vi.mock("../output/clear", () => ({ clearBackground: vi.fn() }))
 
 import * as stores from "../../stores"
-import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
+import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTargetItems, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, keepShownTemplate, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
 import { editedOutputs, startLiveState } from "./liveState"
 
 const { activeTimers, media, outLocked, outputs, overlays, scriptureSettings, showsCache, styles, templates, timers } = stores as any
@@ -283,6 +283,34 @@ describe("the look of scripture", () => {
         setColor("newest")
         expect(getColors()).toEqual(["newer", "newest"])
         setColor("newer")
+        expect(get(heldTemplates)).toEqual({})
+    })
+    it("keeps the old items of a template while its tools change them, but not of an overlay", () => {
+        show([VERSES])
+        templates.update((a: any) => ({ ...a, scripture: { ...a.scripture, items: [{ autoFontSize: 40 }] } }))
+        editTargetItems("template", "scripture", [0, 5], (item) => (item.textFit = "none"))
+        expect((get(shownTemplates) as any).scripture.items).toEqual([{ autoFontSize: 40 }])
+        expect((get(templates) as any).scripture.items).toEqual([{ textFit: "none" }])
+
+        overlays.set({ clock: { items: [{}] } })
+        editTargetItems("overlay", "clock", [0], (item) => (item.textFit = "none"))
+        expect((get(overlays) as any).clock.items).toEqual([{ textFit: "none" }])
+    })
+    it("keeps the old template while it is typed in, until it is typed back", () => {
+        show([VERSES])
+        const type = (value: string) =>
+            keepShownTemplate("scripture", () =>
+                templates.update((a: any) => {
+                    a.scripture.items = [{ value }]
+                    return a
+                })
+            )
+        templates.update((a: any) => ({ ...a, scripture: { ...a.scripture, items: [{ value: "a" }] } }))
+        type("ab")
+        type("abc")
+        expect((get(shownTemplates) as any).scripture.items).toEqual([{ value: "a" }])
+        expect((get(templates) as any).scripture.items).toEqual([{ value: "abc" }])
+        type("a")
         expect(get(heldTemplates)).toEqual({})
     })
     it("waits in a show only when the output has its own template", () => {

@@ -33,7 +33,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | What an output really shows | `components/output/Output.svelte`, `components/output/layers/` |
 | Put a slide on the screen, clear it | `components/present/playSlide.ts`, `components/helpers/output.ts`, `components/output/clear.ts` |
 | Service list, "Add to service", start screen | `components/show/Projects.svelte`, `components/service/` |
-| Bottom drawer and its tabs | `components/drawer/`, `components/service/drawerTabs.ts` |
+| Bottom drawer and its tabs | `components/drawer/`, `components/library/tabButtons.ts` |
 | Bible page: Bibles, search, verses, right side; what is on the screen and what comes next (`showVerses.ts`) | `components/bible/` |
 | AI chat beside the Bible: the instructions to the AI (`askBible.ts`), the chats, connecting an AI | `components/bible/chat/`, `src/electron/ai/llm/` |
 | Songs and presentations: kind and icon (only `kinds.ts` decides), open tab, its button, moving | `components/library/` |
@@ -41,6 +41,7 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 | "New song" and "New presentation" buttons | `components/service/NewItemButtons.svelte`, `components/main/popups/createShow/newItem.ts` |
 | "Search lyrics online" | `components/lyricsSearch/` |
 | Editor for overlays, templates, media, audio | `components/edit/` (`editorPage.ts` opens and closes it) |
+| Tools of a template and overlay (shared ones: `components/present/ItemTools.svelte`) | `components/edit/TemplateEditTools.svelte` |
 | Slide drawing area, text style tools | `components/edit/editors/SlideEditor.svelte`, `components/edit/tools/BoxStyle.svelte`, `components/edit/scripts/textStyle.ts` |
 | Pop-ups | `components/main/popups/`, listed in `utils/popup.ts` |
 | Right-click menus | `components/context/` |
@@ -80,6 +81,8 @@ Paths are in `src/frontend/` unless they start with `src/`. `components/` is sho
 - The owner starts the build with `/start-build`. A script builds the plan in small sessions with unit tests. No long tests
   in the app: the owner confirms the work in a demo.
   One build is one branch and one pull request, however big it is.
+- Only one pull request is open at a time, in every session. Before making a branch: `gh pr list --repo eydamson-dev/cjcrsg-presenter`. One is open:
+  work on its branch, also for something else. Only an urgent bug gets its own.
 - Work on a feature from the folder of its branch, never from `main`: `main` can have older instructions. Move there first.
   Only a clear bug or a wrong word is fixed right away.
 - Always set the model and effort of subagents and new sessions yourself: the cheapest that does the task correctly.

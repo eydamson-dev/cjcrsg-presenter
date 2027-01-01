@@ -171,11 +171,8 @@ test("Launch electron app", async () => {
         await drawer.locator("button#songs").click({ timeout: timeoutMs })
         await expect(librarySong).toHaveCount(1, { timeout: timeoutMs })
 
-        // Tabs that are used less are behind "More"
-        await expect(drawer.locator("button#functions")).toHaveCount(0)
-        await drawer.locator("#moreTabs").click({ timeout: timeoutMs })
-        await expect(drawer.locator("button#functions")).toBeVisible({ timeout: timeoutMs })
-        await drawer.locator("#moreTabs").click({ timeout: timeoutMs })
+        // All of the tabs are shown
+        for (const id of ["templates", "calendar", "functions"]) await expect(drawer.locator(`button#${id}`)).toBeVisible({ timeout: timeoutMs })
 
         // The plus button in the library adds the song to the service again
         const serviceItems = window.locator("#projectArea").getByText("New Test Song")

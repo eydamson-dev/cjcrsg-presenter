@@ -14,6 +14,8 @@
     export let active: number[] = []
     /** drag one to change the order, or right-click it */
     export let canArrange = false
+    /** its entries copy and delete on other slides, which a template and overlay do not have */
+    export let hasSlideMenu = true
     export let disabled = false
 
     const dispatch = createEventDispatcher<{ pick: { index: number; add: boolean }; order: number[] }>()
@@ -59,7 +61,7 @@
         {@const isTarget = $dragOverIndex === i && !$draggedIndices.includes(i)}
         <div class="spot" class:dragged={$draggedIndices.includes(i)} class:before={isTarget && !isAfter} class:after={isTarget && isAfter} role="none" draggable={canDrag} on:dragstart={(e) => startDrag(e, i)} on:dragover={(e) => dragOver(e, i)} on:drop={(e) => drop(e, i)} on:dragend={() => canDrag && drag.onDragEnd()}>
             <!-- the menu reads the index from the id -->
-            <button type="button" id={canArrange ? `#${index}` : undefined} class="itemButton {canArrange ? 'context #arrange_item' : ''}" class:active={active.includes(index)} aria-pressed={active.includes(index)} data-title={getTitle(item, $timers)} {disabled} on:click={(e) => dispatch("pick", { index, add: e.ctrlKey || e.metaKey || e.shiftKey })}>
+            <button type="button" id={canArrange ? `#${index}` : undefined} class="itemButton {canArrange && hasSlideMenu ? 'context #arrange_item' : ''}" class:active={active.includes(index)} aria-pressed={active.includes(index)} data-title={getTitle(item, $timers)} {disabled} on:click={(e) => dispatch("pick", { index, add: e.ctrlKey || e.metaKey || e.shiftKey })}>
                 {words || translateText(key, $dictionary)}
             </button>
         </div>

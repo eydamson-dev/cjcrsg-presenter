@@ -72,11 +72,11 @@
         {#if $activeEdit.type === "overlay"}
             <OverlayEditor />
 
-            <ItemAddMenu />
+            <ItemAddMenu hasPlus={false} />
         {:else if $activeEdit.type === "template"}
             <TemplateEditor />
 
-            <ItemAddMenu />
+            <ItemAddMenu hasPlus={false} />
         {:else if $activeEdit.type === "scene"}
             <SceneEditor />
         {:else if $activeEdit.type === "effect"}

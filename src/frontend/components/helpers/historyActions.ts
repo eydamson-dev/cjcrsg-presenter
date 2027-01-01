@@ -9,7 +9,7 @@ import { EMPTY_SHOW_SLIDE } from "../../values/empty"
 import { customActionActivation } from "../actions/actions"
 import { getItemText } from "../edit/scripts/textStyle"
 import { getItemKind } from "../library/kinds"
-import { editScriptureChoice, editTemplates } from "../present/heldEdits"
+import { editScriptureChoice, editTemplates, keepShownTemplate } from "../present/heldEdits"
 import { hasOwnBackground, keepOwnColor } from "../present/ownBackground"
 import { isEditingSlides } from "../present/presentScreen"
 import { clone, keysToID } from "./array"
@@ -144,10 +144,13 @@ function handleUpdate(obj, data, initializing) {
         if (changed) data.changed = changed
     }
 
-    updater.store.update((a) => {
-        if (deleting) return revertOrDeleteElement(a)
-        return updateElement(a)
-    })
+    const apply = () =>
+        updater.store.update((a) => {
+            if (deleting) return revertOrDeleteElement(a)
+            return updateElement(a)
+        })
+    if (updater.store === templates) keepShownTemplate(id, apply)
+    else apply()
 
     if (!deleting && updater.select) updater.select(id, data, initializing)
 

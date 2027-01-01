@@ -58,14 +58,14 @@
         return true
     }
 
-    // the "Crop" button of a presentation is lit while it is open
-    $: isSlideItem = (ref?.type || "show") === "show" && !plain
+    // the "Crop" button of the tools is lit while it is open. The small pictures have none
+    $: hasCropButton = !plain
     function tellButton(opened: boolean) {
-        if (!isSlideItem) return
+        if (!hasCropButton) return
         if (opened) openedCrop.set(index)
         else if ($openedCrop === index) openedCrop.set(null)
     }
-    $: if (isSlideItem) followButton($openedCrop === index)
+    $: if (hasCropButton) followButton($openedCrop === index)
     function followButton(wanted: boolean) {
         if (wanted !== cropEditMode && (!wanted || (!isLocked && item))) setCrop(wanted)
     }

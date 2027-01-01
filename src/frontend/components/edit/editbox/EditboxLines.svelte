@@ -13,6 +13,7 @@
     import { getLayoutRef } from "../../helpers/show"
     import { _show } from "../../helpers/shows"
     import { getStyles } from "../../helpers/style"
+    import { keepShownTemplate } from "../../present/heldEdits"
     import autosize, { getAutoSizeOptions } from "../scripts/autosize"
     import { readText } from "../scripts/readText"
     import { calculateShapeVerticalOffset, getShapeFloatSide } from "../scripts/shapeOutside"
@@ -261,7 +262,7 @@
         if (item) item.lines = newLines
 
         if ($activeEdit.type === "overlay") overlays.update(setNewLines)
-        else if ($activeEdit.type === "template") templates.update(setNewLines)
+        else if ($activeEdit.type === "template") keepShownTemplate($activeEdit.id || "", () => templates.update(setNewLines))
         else if (ref.type === "stage") {
             stageShows.update((a) => {
                 if (!a[$activeStage.id!]?.items?.[ref.id]) return a

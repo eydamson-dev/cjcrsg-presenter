@@ -103,6 +103,13 @@ Add a line here when a change people can see is merged.
 - One template button everywhere, with a small picture of the template and a pencil to edit it. ([#19])
 - One window to choose a template, with folders and a search. ([#19])
 - Drag a template onto a song, one slide or the Bible page. ([#19])
+- A template is edited with the same tools above it as a presentation: text, pictures, timers and the other items. It also has
+  a tab for its settings, and one for its background color, picture or video. ([#36])
+- While the outputs are locked, the screen keeps the template as it was. The changes show when you unlock. ([#36])
+
+## Overlays
+
+- An overlay is edited with the same tools too, with "Add text", "Add picture", "Add timer" and "Add other" above it. ([#36])
 
 ## Backgrounds
 
@@ -155,7 +162,8 @@ Add a line here when a change people can see is merged.
 ## Easier to use
 
 - Plain words: Present, Songs, Presentations and Service, in place of Show, Shows and Project. ([#3], [#15])
-- Fewer tabs. Templates, Calendar and Functions are behind "More…", and Settings lists the common pages first. ([#3], [#4])
+- The bottom panel always shows all of its tabs. ([#36])
+- Settings lists the common pages first. ([#3], [#4])
 - Empty tabs say what they are for and have the button that fills them. ([#4])
 - More room for the editor, and it also works in small windows. ([#4])
 
@@ -165,6 +173,7 @@ Add a line here when a change people can see is merged.
 - A light and dark switch at the top. ([#1])
 - No usage statistics are sent. ([#1])
 - Its own settings and data, separate from an installed FreeShow. ([#1])
+- One line installs or updates the app, on Windows and Linux. ([#31], [#34])
 
 ![Light colors](features/light.png)
 
@@ -188,3 +197,6 @@ cameras, templates, imports from other programs, and cloud services.
 [#26]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/26
 [#28]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/28
 [#29]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/29
+[#31]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/31
+[#34]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/34
+[#36]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/36
