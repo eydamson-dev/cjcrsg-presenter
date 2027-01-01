@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the newest CJCRSG Presenter on Linux, or updates it.
 #   curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash
-#   the same with "| bash -s -- --beta" for the newest test version
+#   the same with "| bash -s -- --beta" for the newest test version, or "| bash -s -- --version 1.7.0" for that one
 set -euo pipefail
 
 REPO="eydamson-dev/cjcrsg-presenter"
@@ -15,17 +15,18 @@ stop() {
 }
 clean_up() { if [ -n "$TMP" ]; then rm -rf "$TMP"; fi; }
 
-# The newest tag. Test versions count only with "beta", or when there is no normal version yet.
-newest_tag() {
+# The tag of the version that was asked for, or else the newest. Test versions count only with "beta", or when there is no normal
+# version yet.
+find_tag() { # yes for test versions, the version or nothing
     local list
     list=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=100") || stop "Could not reach GitHub. Check the internet and try again."
-    printf '%s\n' "$list" | tr ',' '\n' | awk -F'"' -v beta="$1" '
-        /"tag_name":/ { tag = $4 }
+    printf '%s\n' "$list" | tr ',' '\n' | awk -F'"' -v beta="$1" -v asked="$2" '
+        /"tag_name":/ { tag = $4; if (tag == "v" asked) found = tag }
         /"prerelease":/ {
             if (any == "") any = tag
             if (normal == "" && $0 ~ /false/) normal = tag
         }
-        END { print (beta == "yes" || normal == "") ? any : normal }'
+        END { if (asked != "") print found; else print (beta == "yes" || normal == "") ? any : normal }'
 }
 
 download() { # file of the release, where to save it
@@ -89,16 +90,22 @@ DESKTOP
 
 # all in one function, so that nothing runs when only a part of this file arrives
 main() {
-    local beta="no"
+    local beta="no" asked=""
     case "${1:-}" in
         "") ;;
         --beta) beta="yes" ;;
-        *) stop "Use no option for the normal version, or --beta for the newest test version." ;;
+        --version)
+            asked="${2:-}"
+            asked="${asked#v}"
+            if [ -z "$asked" ]; then stop "Say which version, for example: --version 1.7.0"; fi
+            ;;
+        *) stop "Use no option for the newest normal version, --beta for the newest test version, or --version 1.7.0 for that one." ;;
     esac
     command -v curl >/dev/null || stop "This needs curl. Install it, then run this again."
     trap clean_up EXIT
 
-    TAG=$(newest_tag "$beta")
+    TAG=$(find_tag "$beta" "$asked")
+    if [ -z "$TAG" ] && [ -n "$asked" ]; then stop "There is no version $asked. See https://github.com/$REPO/releases"; fi
     if [ -z "$TAG" ]; then stop "There is no version to install yet."; fi
     VERSION="${TAG#v}"
     say "Installing $NAME $VERSION"
@@ -106,7 +113,7 @@ main() {
     case "$(uname -s)" in
         Linux) install_linux ;;
         Darwin) stop "There is no version for Mac yet." ;;
-        *) stop "This is for Linux. On Windows, download the .exe file from https://github.com/$REPO/releases" ;;
+        *) stop "This is for Linux. How to install on Windows: https://github.com/$REPO#install" ;;
     esac
     say "Done. Open $NAME from your apps. If it is open now, close it and open it again."
 }
