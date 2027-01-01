@@ -349,3 +349,16 @@ to the chapter before and after are above the verses on the right.
 
 Chosen by Claude, not by the owner: a click on a verse shows it and also selects it; one selected verse that is on the screen moves
 along with Next and Back; the message when a Bible cannot be read, "Try again" and the copyright line are in the right list.
+
+## The tools of a presentation for templates and overlays (accepted 2027-01-01)
+
+![A template before and after, with the Text tab](68-template-tools-text.png)
+![The Template tab and the Background tab](69-template-tools-template-background.png)
+![The Common tab](70-template-tools-common.png)
+![An overlay](71-overlay-tools.png)
+
+- **Templates:** "when i edit a template, the tool panel is not available and it has as different tools set on it".
+- **Overlays:** "Yes, overlays too". The tabs Text, Overlay and Common: "Looks right".
+
+Chosen by Claude, not by the owner: an overlay has no Background tab, and its Overlay tab only has the row Items; "Always place empty
+slide first" shows only after a first slide is chosen; the background color keeps the color field it had, with gradients and "None".
