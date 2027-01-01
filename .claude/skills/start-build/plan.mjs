@@ -268,3 +268,8 @@ export function markProgress(folder, finished) {
     writeFileSync(`${path}.tmp`, marked)
     renameSync(`${path}.tmp`, path)
 }
+
+/** The open pull request that a new build must go into: there is only one at a time. Nothing when this branch is in it already. */
+export function pullToJoin(open, branch) {
+    return open.some((pull) => pull.headRefName === branch) ? null : open[0] || null
+}

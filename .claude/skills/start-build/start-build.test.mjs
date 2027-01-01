@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
-import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, putPart, readCode, reportProblems, withProgress } from "./plan.mjs"
+import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, readCode, reportProblems, withProgress } from "./plan.mjs"
 
 const PLAN = `---
 title: A window
@@ -292,4 +292,11 @@ test("the plan shows a green check at each finished step, and stays the same pla
     assert.match(marked, /- ✅ 1\. One\n- ✅ 2\. Two\n- ⬜ 3\. Three\n\n## Owner/)
     assert.deepEqual(parsePlan(marked), parsePlan(text))
     assert.equal(withProgress(marked, ["1"]), marked)
+})
+
+test("a new build goes into the pull request that is open", () => {
+    const open = [{ number: 35, headRefName: "feat/all-bottom-tabs" }]
+    assert.equal(pullToJoin(open, "feat/template-tools").number, 35)
+    assert.equal(pullToJoin(open, "feat/all-bottom-tabs"), null)
+    assert.equal(pullToJoin([], "feat/template-tools"), null)
 })

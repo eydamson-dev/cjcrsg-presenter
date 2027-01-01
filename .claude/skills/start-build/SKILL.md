@@ -25,6 +25,8 @@ test. `--look` adds the old test in the real app (about 40 minutes for 45 rows):
 
 **One build is one branch and one pull request**, however big it is and whatever happens on the way:
 
+- **Only one pull request is open at a time.** The owner: "i want that you create just one PR whenvere we do a build". Is one open, also from
+  another session or for other work: its branch goes in the plan, and the build goes into it. The script refuses a new branch then.
 - Big work is one plan with more steps, never a second plan for the second half.
 - Several items at once: give their plans the same `branch`. The script goes on in the same folder and adds each to the same pull request.
 - It needs work that still waits for the owner's test: use that branch, so it comes in that pull request. Never one on top of another.
