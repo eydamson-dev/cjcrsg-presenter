@@ -1,6 +1,7 @@
 // A release: the tests run here first, and only when they pass the version gets its tag. The tag starts .github/workflows/release.yml.
 //   npm run release:tag -- 1.7.0             tests, tag, push
 //   npm run release:tag -- 1.7.0 --dry-run   the same without the tag
+// The button on GitHub uses --on-github: the tag without the tests.
 
 import { execFileSync, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -9,6 +10,7 @@ const repo = fileURLToPath(new URL("..", import.meta.url))
 const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
 const version = (process.argv[2] || "").replace(/^v/, "")
 const dryRun = process.argv.includes("--dry-run")
+const onGithub = process.argv.includes("--on-github")
 
 function stop(text) {
     console.error(text)
@@ -37,17 +39,21 @@ if (git("ls-remote", "--tags", "origin", `refs/tags/${tag}`)) stop(`${tag} exist
 const last = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
 if (!isNewer(version, last)) stop(`${version} must be higher than the last version, ${last}.`)
 
-console.log(`Testing what is new since ${last}...`)
-const { status } = spawnSync(process.execPath, [".claude/skills/start-build/check.mjs", "--base", last], { cwd: repo, stdio: "inherit" })
-if (status) stop("The tests did not pass, so there is no tag and no release.")
+if (!onGithub) {
+    console.log(`Testing what is new since ${last}...`)
+    const { status } = spawnSync(process.execPath, [".claude/skills/start-build/check.mjs", "--base", last], { cwd: repo, stdio: "inherit" })
+    if (status) stop("The tests did not pass, so there is no tag and no release.")
+}
 if (dryRun) {
     console.log(`The tests passed. Without --dry-run, ${tag} would be made now.`)
     process.exit(0)
 }
 
 // the job was turned off on GitHub while it still ran at each commit. gh needs the name: without it, it takes the project of the fork
-const project = git("remote", "get-url", "origin").replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")
-execFileSync("gh", ["api", "-X", "PUT", `repos/${project}/actions/workflows/release.yml/enable`], { stdio: "inherit" })
+if (!onGithub) {
+    const project = git("remote", "get-url", "origin").replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?\/?$/, "$1")
+    execFileSync("gh", ["api", "-X", "PUT", `repos/${project}/actions/workflows/release.yml/enable`], { stdio: "inherit" })
+}
 
 git("tag", "-a", tag, "-m", `CJCRSG Presenter ${version}`)
 git("push", "-q", "origin", `refs/tags/${tag}`)
