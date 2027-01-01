@@ -2,12 +2,13 @@
 #   irm https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.ps1 | iex
 # The newest test version:
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.ps1))) -Beta
+# One version: the same with -Version 1.7.0 in place of -Beta.
 # Keep this file in plain ASCII, and working in the PowerShell 5.1 that comes with Windows.
-param([switch]$Beta)
+param([switch]$Beta, [string]$Version)
 
 # in a block of its own, so that the settings below do not stay in the window of the user. "exit" would close that window
 & {
-    param([bool]$Beta)
+    param([bool]$Beta, [string]$Asked)
     $ErrorActionPreference = "Stop"
     # the progress bar makes downloads very slow in PowerShell 5.1
     $ProgressPreference = "SilentlyContinue"
@@ -26,8 +27,13 @@ param([switch]$Beta)
 
         # test versions count only with -Beta, or when there is no normal version yet
         $releases = @($list | Where-Object { $_.tag_name -and -not $_.draft })
-        $release = $releases | Where-Object { $Beta -or -not $_.prerelease } | Select-Object -First 1
-        if (-not $release) { $release = $releases | Select-Object -First 1 }
+        if ($Asked) {
+            $release = $releases | Where-Object { $_.tag_name -eq "v$Asked" } | Select-Object -First 1
+            if (-not $release) { throw "There is no version $Asked. See https://github.com/$repo/releases" }
+        } else {
+            $release = $releases | Where-Object { $Beta -or -not $_.prerelease } | Select-Object -First 1
+            if (-not $release) { $release = $releases | Select-Object -First 1 }
+        }
         if (-not $release) { throw "There is no version to install yet." }
         $version = $release.tag_name -replace "^v", ""
         $file = $release.assets | Where-Object { $_.name -like "*-x64.exe" } | Select-Object -First 1
@@ -50,4 +56,4 @@ param([switch]$Beta)
     } finally {
         if (Test-Path $folder) { Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue }
     }
-} $Beta.IsPresent
+} $Beta.IsPresent ($Version -replace "^v", "")
