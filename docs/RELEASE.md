@@ -41,7 +41,7 @@ GitHub builds them in about 10 minutes. See how far it is under
 3. For a test version, "Set as a pre-release" must be on.
 4. Press "Publish release".
 
-Now everybody can download it, and the install line in the [README](../README.md#install) finds it.
+Now everybody can download it, and the install lines in the [README](../README.md#install) find it.
 
 ## Who gets it
 

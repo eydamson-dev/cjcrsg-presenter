@@ -106,7 +106,7 @@ main() {
     case "$(uname -s)" in
         Linux) install_linux ;;
         Darwin) stop "There is no version for Mac yet." ;;
-        *) stop "This is for Linux. On Windows, download the .exe file from https://github.com/$REPO/releases" ;;
+        *) stop "This is for Linux. How to install on Windows: https://github.com/$REPO#install" ;;
     esac
     say "Done. Open $NAME from your apps. If it is open now, close it and open it again."
 }

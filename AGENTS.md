@@ -123,7 +123,7 @@ node .claude/skills/start-build/app.mjs start     # a hidden copy of the app wit
 - No CI for commits or pull requests. A release, only when the owner asks and says the version: `npm run release:tag -- 1.7.0` on the newest
   `main` runs the tests here, then makes the tag. Only a tag starts GitHub, which builds the installers as a draft.
   The button there (Actions, Release, "Run workflow") makes the tag without the tests. Steps for the owner: `docs/RELEASE.md`.
-  `1.7.0-beta.1` is a test version. `install.sh` installs a published release on Linux. No Mac version yet: there is no Mac to test it on.
+  `1.7.0-beta.1` is a test version. `install.sh` (Linux) and `install.ps1` (Windows) install a published release. No Mac version yet: there is no Mac to test it on.
 - This is the owner's own fork: no account, signing or store entry of FreeShow in the builds.
 - `npm run build` rewrites `public/index.html`. Never commit that change: the dev server then shows a blank page.
 - `npm start` runs the app for development. It stops whatever is using port 3000.

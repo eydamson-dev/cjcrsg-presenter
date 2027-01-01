@@ -53,8 +53,19 @@ To try the newest test version, use this line:
 curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash -s -- --beta
 ```
 
-**Windows:** download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it.
-If Windows says that it protected your PC, press "More info" and then "Run anyway".
+**Windows:** open PowerShell from the Start menu and paste this line. Paste it again later to get the newest version.
+
+```powershell
+irm https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.ps1 | iex
+```
+
+To try the newest test version, use this line:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.ps1))) -Beta
+```
+
+Or download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it. If Windows says that it protected your PC, press "More info" and then "Run anyway".
 
 There is no version for Mac yet.
 
