@@ -175,7 +175,7 @@ Add a line here when a change people can see is merged.
 - Its own settings and data, separate from an installed FreeShow. ([#1])
 - One line installs or updates the app, on Windows and Linux. ([#31], [#34])
 - The app updates itself with one press, and shows what changed. It asks before it restarts. "Check for updates" is in the
-  Help menu.
+  Help menu. ([#37])
 
 ![Light colors](features/light.png)
 
@@ -202,3 +202,4 @@ cameras, templates, imports from other programs, and cloud services.
 [#31]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/31
 [#34]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/34
 [#36]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/36
+[#37]: https://github.com/eydamson-dev/cjcrsg-presenter/pull/37
