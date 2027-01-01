@@ -1,5 +1,5 @@
 import { get } from "svelte/store"
-import type { Item, Show } from "../../../types/Show"
+import type { Item } from "../../../types/Show"
 import { activeEdit, copyPasteEdit, refreshEditSlide, showsCache } from "../../stores"
 import { filterItemStyle, getBoxStyle, getItemStyle } from "../edit/scripts/itemClipboard"
 import { DEFAULT_ITEM_STYLE } from "../edit/scripts/itemHelpers"
@@ -7,7 +7,8 @@ import { itemBoxes, type EditInput } from "../edit/values/boxes"
 import { clone } from "../helpers/array"
 import { isSlideLocked } from "../helpers/show"
 import { changeCommon, readCommon } from "./commonTools"
-import { storeShow } from "./storeShow"
+import { canChangeTarget, getTargetItems, storeSlideItems, storeTargetItems, type ItemTarget } from "./itemTarget"
+import { canChangeShow } from "./setBackground"
 
 // What the tabs do with whole items: their order, copies, places, and all of their style. Each is one step to undo.
 
@@ -15,23 +16,20 @@ export type ItemAction = "front" | "back" | "duplicate" | "delete" | "copyStyle"
 
 type ChangeItems = (items: Item[], slideId: string) => Item[]
 
-/** Returns false when it is locked or gone. */
-function changeItems(showId: string, slideIds: string[], change: ChangeItems, keepTemplate = false, override = "") {
-    const show = get(showsCache)[showId]
-    if (!show || show.locked) return false
+/** Returns false when it is locked or gone. Only a show has more slides than the one. */
+function changeItems(target: ItemTarget, change: ChangeItems, keepTemplate = false, override = "", toAllSlides = false) {
+    if (target.type !== "show") return canChangeTarget(target) && storeTargetItems(target, change(clone(getTargetItems(target)), target.id), override)
 
-    const slides = clone(show.slides)
-    const unlocked = slideIds.filter((id) => slides[id] && !isSlideLocked(showId, id))
+    const { showId } = target
+    const show = get(showsCache)[showId]
+    if (!show || !canChangeShow(show)) return false
+
+    const slideIds = toAllSlides ? Object.keys(show.slides || {}) : [target.slideId]
+    const unlocked = slideIds.filter((id) => show.slides[id] && !isSlideLocked(showId, id))
     if (!unlocked.length) return false
 
-    unlocked.forEach((id) => {
-        slides[id].items = change(slides[id].items || [], id)
-        if (!keepTemplate && slides[id].settings?.template) delete slides[id].settings.template
-    })
-
-    // a template would change the items back the next time the show is opened
-    const settings: Show["settings"] = keepTemplate ? show.settings : { ...clone(show.settings), template: null }
-    storeShow(showId, { slides, settings }, override)
+    const changed = Object.fromEntries(unlocked.map((id) => [id, change(clone(show.slides[id].items || []), id)]))
+    storeSlideItems(showId, changed, override, keepTemplate)
     return true
 }
 
@@ -42,9 +40,9 @@ function select(items: number[]) {
 }
 
 /** "order" has the old indexes in the new order. The same items stay selected. */
-export function orderItems(showId: string, slideId: string, order: number[]) {
+export function orderItems(target: ItemTarget, order: number[]) {
     if (order.every((a, i) => a === i)) return
-    if (!changeItems(showId, [slideId], (items) => order.map((i) => items[i]).filter(Boolean), true)) return
+    if (!changeItems(target, (items) => order.map((i) => items[i]).filter(Boolean), true)) return
     select(
         get(activeEdit)
             .items.map((i) => order.indexOf(i))
@@ -63,9 +61,9 @@ export function getLayerOrder(count: number, chosen: number[], to: "front" | "ba
 // a copy right on top of the first one can't be seen
 const COPY_DISTANCE = 40
 
-export function duplicateItems(showId: string, slideId: string, indexes: number[]) {
+export function duplicateItems(target: ItemTarget, indexes: number[]) {
     let first = 0
-    const isChanged = changeItems(showId, [slideId], (items) => {
+    const isChanged = changeItems(target, (items) => {
         first = items.length
         const copies = indexes.map((i) => {
             const { linkId: _link, fromTemplate: _template, ...copy } = clone(items[i])
@@ -78,21 +76,21 @@ export function duplicateItems(showId: string, slideId: string, indexes: number[
     if (isChanged) select(indexes.map((_, i) => first + i))
 }
 
-export function deleteItems(showId: string, slideId: string, indexes: number[]) {
-    if (changeItems(showId, [slideId], (items) => items.filter((_, i) => !indexes.includes(i)))) select([])
+export function deleteItems(target: ItemTarget, indexes: number[]) {
+    if (changeItems(target, (items) => items.filter((_, i) => !indexes.includes(i)))) select([])
 }
 
-export function setItemStyles(showId: string, slideId: string, styles: { [index: number]: string }) {
-    changeItems(showId, [slideId], (items) => items.map((item, i) => (styles[i] === undefined ? item : { ...item, style: styles[i] })))
+export function setItemStyles(target: ItemTarget, styles: { [index: number]: string }) {
+    changeItems(target, (items) => items.map((item, i) => (styles[i] === undefined ? item : { ...item, style: styles[i] })))
 }
 
 /** Changes each of these items. Changes with the same "override" right after each other become one step. */
-export function changeSlideItems(showId: string, slideId: string, indexes: number[], change: (item: Item) => Item, override = "") {
-    const items = get(showsCache)[showId]?.slides?.[slideId]?.items || []
+export function changeSlideItems(target: ItemTarget, indexes: number[], change: (item: Item) => Item, override = "") {
+    const items = getTargetItems(target)
     // nothing to store, such as when a slider is let go where it already is
     if (indexes.every((i) => !items[i] || JSON.stringify(change(clone(items[i]))) === JSON.stringify(items[i]))) return
 
-    changeItems(showId, [slideId], (all) => all.map((item, i) => (indexes.includes(i) ? change(item) : item)), false, override)
+    changeItems(target, (all) => all.map((item, i) => (indexes.includes(i) ? change(item) : item)), false, override)
 }
 
 // WHOLE STYLE
@@ -189,12 +187,12 @@ export function copyWholeStyle(items: Item[]) {
 export const hasCopiedStyle = (copied: any, items: Item[]) => !!copied.item?.length || items.some((item) => copied[`text${getType(item)}`]?.length)
 
 /** On all slides it's for the items at the same place in the list, or for all items when "indexes" is empty. */
-export function pasteWholeStyle(showId: string, slideId: string, indexes: number[], toAllSlides = false) {
+export function pasteWholeStyle(target: ItemTarget, indexes: number[], toAllSlides = false) {
     const copied = get(copyPasteEdit)
     const places: CopiedStyle[] = copied.item || []
-    const slideIds = toAllSlides ? Object.keys(get(showsCache)[showId]?.slides || {}) : [slideId]
+    const isOnAll = toAllSlides && target.type === "show"
 
-    changeItems(showId, slideIds, (items) => {
+    const change: ChangeItems = (items) => {
         const counts: { [type: string]: number } = {}
         return items.map((item, i) => {
             if (indexes.length && !indexes.includes(i)) return item
@@ -204,13 +202,14 @@ export function pasteWholeStyle(showId: string, slideId: string, indexes: number
             const boxes: CopiedStyle[] = copied[`text${type}`] || []
             const samePlaces = places.filter((a) => !a.type || a.type === type)
             // a text should not move to where a picture was on slides that are not seen now
-            if (toAllSlides && !boxes.length && !samePlaces.length) return item
+            if (isOnAll && !boxes.length && !samePlaces.length) return item
 
-            return applyWholeStyle(item, boxes[position] || boxes[0], samePlaces[position] || samePlaces[0] || (toAllSlides ? undefined : places[0]))
+            return applyWholeStyle(item, boxes[position] || boxes[0], samePlaces[position] || samePlaces[0] || (isOnAll ? undefined : places[0]))
         })
-    })
+    }
+    changeItems(target, change, false, "", isOnAll)
 }
 
-export function resetWholeStyles(showId: string, slideId: string, indexes: number[]) {
-    changeItems(showId, [slideId], (items) => items.map((item, i) => (indexes.includes(i) ? resetWholeStyle(item) : item)))
+export function resetWholeStyles(target: ItemTarget, indexes: number[]) {
+    changeItems(target, (items) => items.map((item, i) => (indexes.includes(i) ? resetWholeStyle(item) : item)))
 }

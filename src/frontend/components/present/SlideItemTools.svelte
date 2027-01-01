@@ -46,6 +46,8 @@
 
     showAsButtons()
 
+    $: target = { type: "show" as const, showId, slideId }
+
     // SELECTED ITEMS
 
     // copies, as the tools change them
@@ -79,7 +81,7 @@
     function changePictures(change: (item: Item) => Item, isDrag = false) {
         if (isLocked) return
         if (isDrag) dragId = dragId || Date.now()
-        changeSlideItems(showId, slideId, selection.indexes, change, dragId ? `item_values_${slideId}_${dragId}` : "")
+        changeSlideItems(target, selection.indexes, change, dragId ? `item_values_${slideId}_${dragId}` : "")
         if (!isDrag) dragId = 0
     }
     const setValues = (values: Partial<Item>, isDrag = false) => changePictures((old) => ({ ...old, ...values }), isDrag)
@@ -177,7 +179,7 @@
         if (after.every((style, i) => style === before[i])) return
 
         placesBefore = placesBefore || { key: selectionKey, styles: Object.fromEntries(indexes.map((id, i) => [id, before[i]])) }
-        setItemStyles(showId, slideId, Object.fromEntries(indexes.map((id, i) => [id, after[i]])))
+        setItemStyles(target, Object.fromEntries(indexes.map((id, i) => [id, after[i]])))
     }
 
     function resetLineUp() {
@@ -187,7 +189,7 @@
             return [i, addStyleString(addStyleString(items[Number(i)].style, ["left", left ?? null]), ["top", top ?? null])]
         })
         placesBefore = null
-        setItemStyles(showId, slideId, Object.fromEntries(placed))
+        setItemStyles(target, Object.fromEntries(placed))
     }
 
     // COMMON
@@ -203,7 +205,7 @@
     }
 
     $: firstIndex = selection.indexes[0] ?? -1
-    const changeBox = (change: CommonChange) => changeSlideBoxes(showId, slideId, selection.indexes, change, openedSlides)
+    const changeBox = (change: CommonChange) => changeSlideBoxes(target, selection.indexes, change, openedSlides)
 
     // everything on the slide should not be gone by one press
     $: canArrange = chosen.length > 0 || items.length === 1
@@ -216,16 +218,16 @@
         if (action === "copyStyle") {
             copyWholeStyle(kindItems)
             newToast("actions.copied")
-        } else if (action === "pasteStyle") pasteWholeStyle(showId, slideId, indexes)
-        else if (action === "pasteToAll") pasteWholeStyle(showId, slideId, chosen, true)
-        else if (action === "resetStyle") resetWholeStyles(showId, slideId, indexes)
+        } else if (action === "pasteStyle") pasteWholeStyle(target, indexes)
+        else if (action === "pasteToAll") pasteWholeStyle(target, chosen, true)
+        else if (action === "resetStyle") resetWholeStyles(target, indexes)
         else {
             if (action === "duplicate") {
                 // the same tools go on with the copy
                 isDuplicating = true
-                duplicateItems(showId, slideId, indexes)
-            } else if (action === "delete") deleteItems(showId, slideId, indexes)
-            else orderItems(showId, slideId, getLayerOrder(items.length, indexes, action))
+                duplicateItems(target, indexes)
+            } else if (action === "delete") deleteItems(target, indexes)
+            else orderItems(target, getLayerOrder(items.length, indexes, action))
             // the items have other places in the list now
             openedKey = ""
         }
@@ -274,7 +276,7 @@
                 </div>
             {:else if selection.kind && item.type === "timer"}
                 <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-                    <TimerTools {showId} {slideId} indexes={selection.indexes} items={kindItems} {item} showFonts={show.settings?.customFonts || []} disabled={isLocked} />
+                    <TimerTools {target} indexes={selection.indexes} items={kindItems} {item} showFonts={show.settings?.customFonts || []} disabled={isLocked} />
                 </div>
             {:else if selection.kind}
                 <div class:isLocked>
@@ -288,7 +290,7 @@
             {/if}
         {:else if openTool === "slide"}
             <div class="scrollContent" class:isLocked style="--drawer: {$drawer.height}px;">
-                <SlideTools {showId} {show} {slideId} {index} {items} {chosen} {hasBackground} disabled={isLocked} on:pick={(e) => pick(e.detail)} on:order={(e) => orderItems(showId, slideId, e.detail)} />
+                <SlideTools {showId} {show} {slideId} {index} {items} {chosen} {hasBackground} disabled={isLocked} on:pick={(e) => pick(e.detail)} on:order={(e) => orderItems(target, e.detail)} />
             </div>
         {:else if openTool === "background"}
             <!-- the controls in it are faded on their own -->

@@ -17,6 +17,7 @@
     import { readColor, writeColor } from "./commonTools"
     import { editTimer } from "./heldEdits"
     import { changeSlideItems } from "./itemActions"
+    import { getTargetKey, type ItemTarget } from "./itemTarget"
     import SegmentedButtons from "./SegmentedButtons.svelte"
     import TimerList from "./TimerList.svelte"
     import { changeKind, formatTime, getKind, getLook, getStart, QUICK_MINUTES, readShadow, setLook, setSeconds, typedTime, WARN_TIMES, writeShadow, type Look, type Shadow } from "./timerTools"
@@ -27,8 +28,7 @@
 
     // The tools of a timer. A change of the timer is for all slides with it, a change of its look is for this slide.
 
-    export let showId: string
-    export let slideId: string
+    export let target: ItemTarget
     export let indexes: number[]
     /** the items at "indexes" */
     export let items: Item[]
@@ -60,7 +60,7 @@
         if (disabled) return
         // a press after a drag is its own step
         dragId = isDrag ? dragId || Date.now() : 0
-        changeSlideItems(showId, slideId, indexes, edit, isDrag ? `item_values_${slideId}_${dragId}` : "")
+        changeSlideItems(target, indexes, edit, isDrag ? `item_values_${getTargetKey(target)}_${dragId}` : "")
     }
     const setStyle = (key: string, value: string | null, isDrag = false) => changeItems((old) => ({ ...old, style: addStyleString(old.style || "", [key, value]) }), isDrag)
     const setView = (values: { padding?: boolean; showHours?: boolean }) => changeItems((old) => ({ ...old, timer: { ...old.timer!, ...values } }))
@@ -87,8 +87,10 @@
 
     /** As a new timer on a slide, it starts when the slide is shown. */
     function startWithSlide() {
+        // a template or overlay is not shown as a slide of a service
+        if (target.type !== "show") return
         const index = $activeEdit.slide ?? -1
-        if (!slideHasAction(getLayoutRef(showId)[index]?.data?.actions, "start_slide_timers")) addSlideAction(index, "start_slide_timers")
+        if (!slideHasAction(getLayoutRef(target.showId)[index]?.data?.actions, "start_slide_timers")) addSlideAction(index, "start_slide_timers")
     }
 
     function newTimer() {
@@ -167,7 +169,7 @@
         startTry(id, from, Math.round(time), end, !!timer.overflow)
     }
     // another timer or slide is chosen
-    $: tryKey = JSON.stringify([showId, slideId, indexes, id])
+    $: tryKey = JSON.stringify([getTargetKey(target), indexes, id])
     $: if (tryKey) stopTry()
     onDestroy(stopTry)
 

@@ -95,7 +95,7 @@
         if (isLocked || !ref) return
 
         const { id } = ref
-        selection.keep(() => changeSlideText(showId, id, targets, change, targets.length === 1 ? $selection : null))
+        selection.keep(() => changeSlideText({ type: "show", showId, slideId: id }, targets, change, targets.length === 1 ? $selection : null))
     }
 
     function changeAutoSize(value: string) {
@@ -103,7 +103,7 @@
 
         const { id } = ref
         selection.keep(() =>
-            changeSlideItems(showId, id, targets, (old) => {
+            changeSlideItems({ type: "show", showId, slideId: id }, targets, (old) => {
                 const item = changeItemWithTool(old, autoSizeChange(value))
                 // it's measured again
                 delete item.autoFontSize

@@ -1,62 +1,64 @@
 import { get } from "svelte/store"
-import type { Show } from "../../../types/Show"
+import type { Item, Show } from "../../../types/Show"
 import { activeEdit, selected, showsCache } from "../../stores"
 import { clone } from "../helpers/array"
 import { getLayoutRef, isSlideLocked } from "../helpers/show"
 import { getBoxChange, getOpenedStyle, getUndoKey, type CommonChange } from "./commonTools"
-import { storeShow } from "./storeShow"
+import { canChangeTarget, getTargetItems, storeSlideItems, storeTargetItems, type ItemTarget } from "./itemTarget"
 import { changeTextItem, isTextItem, type TextChange, type TextSelection } from "./textStyles"
 
-/** Changes the look of some of the text boxes on a slide. */
-export function changeSlideText(showId: string, slideId: string, itemIndexes: number[], change: TextChange, selection: TextSelection = null) {
-    const show = get(showsCache)[showId]
-    if (!show?.slides?.[slideId]) return
+const getSlideId = (target: ItemTarget) => (target.type === "show" ? target.slideId : target.id)
 
-    const slides = clone(show.slides)
-    const slide = slides[slideId]
+/** Changes the look of some of the text boxes. */
+export function changeSlideText(target: ItemTarget, itemIndexes: number[], change: TextChange, selection: TextSelection = null) {
+    if (!canChangeTarget(target)) return
+
+    const items = clone(getTargetItems(target))
     itemIndexes.forEach((i) => {
-        if (!isTextItem(slide.items[i])) return
-        slide.items[i] = changeTextItem(slide.items[i], change, selection)
+        if (!isTextItem(items[i])) return
+        items[i] = changeTextItem(items[i], change, selection)
         // it's measured again
-        delete slide.items[i].autoFontSize
+        delete items[i].autoFontSize
     })
-    if (slide.settings?.template) delete slide.settings.template
 
-    // a template would change the look back the next time the show is opened
-    const settings = { ...clone(show.settings), template: null }
-    storeShow(showId, { slides, settings }, `slide_text_${slideId}_${change.key}_${itemIndexes.join()}`)
+    storeTargetItems(target, items, `slide_text_${getSlideId(target)}_${change.key}_${itemIndexes.join()}`)
 }
 
 /**
  * Changes the boxes of these items, or of all items when there are no indexes, and of all items on the other selected slides.
- * "opened" has the slides from when the tab was opened, for Size and Reset.
+ * "opened" has the slides from when the tab was opened, for Size and Reset. A template or overlay is there by its own id.
  */
-export function changeSlideBoxes(showId: string, slideId: string, itemIndexes: number[], change: CommonChange, opened?: Show["slides"]) {
-    const show = get(showsCache)[showId]
-    if (!show?.slides?.[slideId] || show.locked || isSlideLocked(showId, slideId)) return
+export function changeSlideBoxes(target: ItemTarget, itemIndexes: number[], change: CommonChange, opened?: Show["slides"]) {
+    if (!canChangeTarget(target)) return
 
-    const slides = clone(show.slides)
-    const items = slides[slideId].items || []
+    const slideId = getSlideId(target)
+    const items = getTargetItems(target)
     const chosen = itemIndexes.length ? itemIndexes.filter((i) => items[i]) : items.map((_item, i) => i)
     if (!chosen.length) return
     const changeBox = getBoxChange(change, items[chosen[0]]?.style)
 
-    const slideIds = [slideId, ...getOtherSelectedSlides(showId, slideId).filter((id) => slides[id] && !isSlideLocked(showId, id))]
-    slideIds.forEach((id) => {
-        const slide = slides[id]
-        slide.items?.forEach((item, i) => {
+    const changeBoxes = (id: string, old: Item[]) => {
+        const next = clone(old)
+        next.forEach((item, i) => {
             if (!item || (id === slideId && !chosen.includes(i))) return
             item.style = changeBox(item.style, getOpenedStyle(opened, id, i))
             // it's measured again
             delete item.autoFontSize
         })
-        if (slide.settings?.template) delete slide.settings.template
-    })
-
-    // a template would change the box back the next time the show is opened
-    const settings = { ...clone(show.settings), template: null }
+        return next
+    }
     const undoKey = getUndoKey(change)
-    storeShow(showId, { slides, settings }, undoKey && `slide_box_${slideIds.join()}_${undoKey}_${chosen.join()}`)
+    const getOverride = (ids: string[]) => (undoKey ? `slide_box_${ids.join()}_${undoKey}_${chosen.join()}` : "")
+
+    if (target.type !== "show") {
+        storeTargetItems(target, changeBoxes(slideId, items), getOverride([slideId]))
+        return
+    }
+
+    const { showId } = target
+    const slides = get(showsCache)[showId].slides
+    const slideIds = [slideId, ...getOtherSelectedSlides(showId, slideId).filter((id) => slides[id] && !isSlideLocked(showId, id))]
+    storeSlideItems(showId, Object.fromEntries(slideIds.map((id) => [id, changeBoxes(id, slides[id].items || [])])), getOverride(slideIds))
 }
 
 /** A slide can be more than once in the arrangement, but it's only changed once. */
