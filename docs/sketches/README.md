@@ -74,7 +74,7 @@ Picture 6 still shows dropdowns above the lyrics. Pictures 8 and 9 replace those
   (In "Add to service" they are replaced by "Song" and "Presentation", see "Simpler Add to service".)
 - The library keeps one "New" button. When it is empty, or a search finds nothing, the two buttons are in the middle and
   "New" is hidden. After a search, the typed words are the name.
-- The search field is always open, right after "More…", also when the library is closed.
+- The search field is always open, right after the tabs, also when the library is closed.
 - The open tab's results come first. "Also found" below lists all the results of the other tabs, with the Bible as the
   last line. Pressing one opens it in the middle and changes nothing on the screen.
 - The start screen has no "Quick search" button (20 is newer than 14). Ctrl+G still opens it.
@@ -177,8 +177,8 @@ The owner asked for the app to be made easier while away. These are the choices 
   screen, each thing is a button with its name that takes only that off.
 - **One press to start.** "New service" makes a service named after the next Sunday. "Add to service" is a button with
   words. Media, audio and overlays have the same plus button as the library, and scripture has "Add to service".
-- **Fewer tabs.** Templates, Calendar and Functions are behind "More…". Settings lists the common pages first and the
-  others under "Advanced".
+- **All tabs at the bottom.** Templates, Calendar and Functions were behind "More…" until 2027-01-01. Owner: "i want you to just
+  show all the tabs". Settings lists the common pages first and the others under "Advanced".
 - **Same controls everywhere.** Overlays and templates with text have the text controls of the Present page above them.
   The older tools are behind "All editing tools".
 - **Empty slides say what to do**, and the text controls wait until there is text.

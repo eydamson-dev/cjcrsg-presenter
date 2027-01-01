@@ -155,7 +155,7 @@ Add a line here when a change people can see is merged.
 ## Easier to use
 
 - Plain words: Present, Songs, Presentations and Service, in place of Show, Shows and Project. ([#3], [#15])
-- Fewer tabs. Templates, Calendar and Functions are behind "More…", and Settings lists the common pages first. ([#3], [#4])
+- The bottom panel shows all of its tabs, and Settings lists the common pages first. ([#3], [#4])
 - Empty tabs say what they are for and have the button that fills them. ([#4])
 - More room for the editor, and it also works in small windows. ([#4])
 
