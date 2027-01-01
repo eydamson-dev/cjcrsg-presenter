@@ -37,8 +37,7 @@
 
         try {
             const currentVersion = $version
-            const includeBeta = currentVersion.includes("-beta") || $special.betaVersionAlert
-            const updateData = await getUpdateData(currentVersion, includeBeta)
+            const updateData = await getUpdateData(currentVersion)
 
             latestVersion = updateData.latestVersion
             changelog = (updateData.changelog || "").replaceAll("\r\n", "<br>").replaceAll("-", "•")

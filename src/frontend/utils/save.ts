@@ -364,6 +364,9 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
 }
 
 export function initializeClosing(skipPopup = false) {
+    // "Restart now" skips the popup. After any other way to close, the app stays closed.
+    if (!skipPopup) sendMain(Main.UPDATE_FORGET_RESTART)
+
     // don't save automatically if an error has happened in case it breaks something
     if (!skipPopup && (get(special).showClosePopup || get(errorHasOccurred))) activePopup.set("unsaved")
     // "saved" does not count for all minor changes, but should be fine

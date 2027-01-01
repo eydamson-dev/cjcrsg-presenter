@@ -5,6 +5,9 @@ import type { PowerPointState } from "../../electron/output/ppt/powerPointState"
 import type { RtmpStatus, StreamStats } from "../Output"
 import type { TrimmedShows } from "../Show"
 
+// of the download of a new version, "done" and "total" are bytes
+export type UpdateState = { state: "downloading"; done: number; total: number } | { state: "ready"; version: string } | { state: "failed" } | { state: "stopped" }
+
 export enum ToMain {
     ALERT = "ALERT",
     TOAST = "TOAST",
@@ -24,6 +27,7 @@ export enum ToMain {
     STREAM_STATS = "STREAM_STATS",
     ICECAST_STATUS = "ICECAST_STATUS",
     GPU_HEALTH = "GPU_HEALTH",
+    UPDATE_STATE = "UPDATE_STATE",
     // AI
     AI_STATUS = "AI_STATUS",
     AI_TRANSCRIPT = "AI_TRANSCRIPT",
@@ -64,6 +68,7 @@ export interface ToMainSendPayloads {
     [ToMain.STREAM_STATS]: { outputId: string; stats: StreamStats | null }
     [ToMain.ICECAST_STATUS]: { connected: boolean; connecting?: boolean; error?: string }
     [ToMain.GPU_HEALTH]: { issue: "compositing" | "video-decode"; platform: string; vendorName: string; vaDriverMissing: boolean; packages: string[]; permissionDenied?: boolean }
+    [ToMain.UPDATE_STATE]: UpdateState
     // Unified provider callbacks
     [ToMain.PROVIDER_CONNECT]: { providerId: ContentProviderId; success: boolean; isFirstConnection?: boolean }
     [ToMain.PROVIDER_PROJECTS]: { providerId: ContentProviderId; categoryName: string; shows: any; projects: any; pcoPlans?: { planId: string; serviceTypeId: string; name: string; date: string; updatedAt?: string; itemsCount?: number }[] }

@@ -80,6 +80,11 @@ export enum Main {
     ////
     SHOWS = "SHOWS",
     AUTO_UPDATE = "AUTO_UPDATE",
+    CAN_UPDATE = "CAN_UPDATE",
+    UPDATE_DOWNLOAD = "UPDATE_DOWNLOAD",
+    UPDATE_STOP = "UPDATE_STOP",
+    UPDATE_RESTART = "UPDATE_RESTART",
+    UPDATE_FORGET_RESTART = "UPDATE_FORGET_RESTART",
     URL = "URL",
     LANGUAGE = "LANGUAGE",
     GET_PATHS = "GET_PATHS",
@@ -385,6 +390,7 @@ export interface MainReturnPayloads {
     [Main.CLOSE]: boolean | void
     [Main.MAXIMIZED]: boolean
     /////////////////////
+    [Main.CAN_UPDATE]: boolean
     [Main.GET_CONFIG_DATA]: string
     [Main.BIBLE]: { id: string; error?: string; content?: [string, Bible] }
     [Main.SHOW]: { id: string; error?: string; content?: [string, Show] }

@@ -1,54 +1,88 @@
 <script lang="ts">
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
-    import { activePopup, popupData, special } from "../../../stores"
-    import T from "../../helpers/T.svelte"
-    import HRule from "../../input/HRule.svelte"
-    import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import { activePopup, popupData, updateState, version } from "../../../stores"
     import { registerPopupSubmit } from "../../../utils/popup"
+    import T from "../../helpers/T.svelte"
+    import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import UpdateNotes from "./UpdateNotes.svelte"
+    import UpdateProgress from "./UpdateProgress.svelte"
 
-    registerPopupSubmit(download)
+    $: state = $updateState?.state
+    $: isReady = state === "ready"
 
-    let changelog = ($popupData.changelog || "").replaceAll("\r\n", "<br>").replaceAll("-", "•")
+    // Enter never restarts: the window can open by itself while somebody types
+    registerPopupSubmit(() => {
+        if (!isReady && state !== "downloading") download()
+    })
 
     function download() {
-        sendMain(Main.URL, "https://github.com/eydamson-dev/cjcrsg-presenter/releases")
+        sendMain(Main.UPDATE_DOWNLOAD)
+    }
 
+    function close() {
         activePopup.set(null)
-        popupData.set({})
+    }
+
+    // "Restart now" comes where "Go on working" was, so a press in the first moment was meant for that one
+    let readyTime = 0
+    $: if (isReady) readyTime = Date.now()
+
+    let isRestarting = false
+    function restart() {
+        if (isRestarting || Date.now() - readyTime < 800) return
+        isRestarting = true
+        sendMain(Main.UPDATE_RESTART)
     }
 </script>
 
-{#if $special.autoUpdates}
-    <div class="auto_update">
-        <T id="about.download_auto" />
-    </div>
+{#if isReady}
+    <p class="text"><T id="about.restart_text" /></p>
 
-    <HRule title="setup.or" />
+    <div class="buttons">
+        <MaterialButton variant="outlined" style="flex: 1;" on:click={close}>
+            <T id="about.later_close" />
+        </MaterialButton>
+        <MaterialButton variant="contained" style="flex: 1;" on:click={restart}>
+            <T id="about.restart_now" />
+        </MaterialButton>
+    </div>
+{:else}
+    <p class="version"><T id="about.you_have" replace={[$version]} /></p>
+
+    <UpdateNotes changelog={$popupData?.changelog} />
+
+    {#if state === "downloading" || state === "failed"}
+        <UpdateProgress />
+    {:else}
+        <div class="buttons">
+            <MaterialButton variant="outlined" style="flex: 1;" on:click={close}>
+                <T id="about.later" />
+            </MaterialButton>
+            <MaterialButton variant="contained" style="flex: 1;" icon="download" on:click={download}>
+                <T id="about.update_now" />
+            </MaterialButton>
+        </div>
+    {/if}
 {/if}
 
-<MaterialButton variant="contained" icon="download" on:click={download}>
-    <T id="about.download_latest" />
-</MaterialButton>
-
-<div class="changelog">
-    <h3 style="color: var(--text);text-decoration: underline solid var(--secondary);"><T id="about.changes" /></h3>
-    {@html changelog}
-</div>
-
 <style>
-    .auto_update {
-        max-width: 650px;
-        font-size: 0.9em;
+    .text {
+        margin: 0;
+        line-height: 1.5;
+        white-space: normal;
     }
 
-    .changelog {
-        margin-top: 20px;
-        max-height: 300px;
-        overflow-y: auto;
+    .version {
+        margin: 0 0 14px;
+        opacity: 0.8;
+        font-size: 0.9em;
+        white-space: normal;
+    }
 
-        padding: 20px;
-        background-color: var(--primary-darker);
-        border-radius: 8px;
+    .buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
     }
 </style>

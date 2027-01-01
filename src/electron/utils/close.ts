@@ -9,6 +9,7 @@ import { OutputHelper } from "../output/OutputHelper"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
+import { installAndRestart } from "./updater"
 import { SpeechToText } from "../ai/stt/SpeechToTextManager"
 import { unsetPlayingAudio } from "../audio/nowPlaying"
 
@@ -24,6 +25,22 @@ export function saveAndClose() {
     sendMain(Main.CLOSE, true)
 }
 
+// "Restart now" in the update window was pressed, and the app did not close yet
+let restartAsked = false
+export function saveAndRestart() {
+    restartAsked = true
+    saveAndClose()
+}
+
+export function isRestarting() {
+    return restartAsked
+}
+
+// closing was stopped, or the person closes the app in another way
+export function forgetRestart() {
+    if (!isExiting) restartAsked = false
+}
+
 let isExiting = false
 export async function exitApp() {
     if (isExiting) return
@@ -36,7 +53,7 @@ export async function exitApp() {
     SpeechToText.stop()
 
     RtmpStreamer.stopAll()
-    await OutputHelper.Lifecycle.closeAllOutputs()
+    await OutputHelper.Lifecycle.closeAllOutputs().catch((err) => console.error("Failed closing outputs:", err))
     NdiReceiver.stopReceiversNDI()
     StreamReceiverHost.stop()
 
@@ -65,7 +82,8 @@ export async function exitApp() {
     }
 
     try {
-        app.quit()
+        if (restartAsked) installAndRestart()
+        else app.quit()
 
         // shouldn't need to use exit!
         setTimeout(() => {
