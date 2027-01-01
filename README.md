@@ -41,7 +41,7 @@ The songs and names in the pictures are examples.
 
 ## Install
 
-**Linux and Mac:** open the terminal and paste this line. Paste it again later to get the newest version.
+**Linux:** open the terminal and paste this line. Paste it again later to get the newest version.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash
@@ -55,6 +55,8 @@ curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/
 
 **Windows:** download the `.exe` file from the [releases](https://github.com/eydamson-dev/cjcrsg-presenter/releases) and open it.
 If Windows says that it protected your PC, press "More info" and then "Run anyway".
+
+There is no version for Mac yet.
 
 ## Run it from the code
 

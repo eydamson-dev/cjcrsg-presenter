@@ -43,8 +43,7 @@ jobs:
           - name: "Linux arm64"
             os: ubuntu-24.04-arm
             fpm: "true"
-          - name: "MacOS"
-            os: macos-latest
+          # no Mac version yet: there is no Mac to test it on. To make it again, add "MacOS" with "os: macos-latest" here
 
     defaults:
       run:

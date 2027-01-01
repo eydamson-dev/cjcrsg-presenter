@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the newest CJCRSG Presenter on Linux or Mac, or updates it.
+# Installs the newest CJCRSG Presenter on Linux, or updates it.
 #   curl -fsSL https://raw.githubusercontent.com/eydamson-dev/cjcrsg-presenter/main/install.sh | bash
 #   the same with "| bash -s -- --beta" for the newest test version
 set -euo pipefail
@@ -87,28 +87,6 @@ DESKTOP
     if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$data/applications" || true; fi
 }
 
-install_mac() {
-    local arch="x64" folder="/Applications"
-    # "uname -m" says Intel when the terminal itself runs as an Intel app
-    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then arch="arm64"; fi
-    if [ ! -w "$folder" ]; then
-        folder="$HOME/Applications"
-        mkdir -p "$folder"
-    fi
-    if pgrep -x "$NAME" >/dev/null; then stop "$NAME is open. Close it, then run this again."; fi
-
-    local app="$folder/$NAME.app"
-    TMP=$(mktemp -d "$folder/.cjcrsg-presenter.XXXXXX")
-    download "CJCRSG-Presenter-$VERSION-$arch.zip" "$TMP/app.zip"
-    ditto -xk "$TMP/app.zip" "$TMP/new"
-    codesign --verify --deep --strict "$TMP/new/$NAME.app" || stop "The downloaded app is not complete. Try again."
-    if [ -e "$app" ]; then mv "$app" "$TMP/old.app"; fi
-    if ! mv "$TMP/new/$NAME.app" "$app"; then
-        if [ -e "$TMP/old.app" ]; then mv "$TMP/old.app" "$app"; fi
-        stop "Could not put the app in $folder."
-    fi
-}
-
 # all in one function, so that nothing runs when only a part of this file arrives
 main() {
     local beta="no"
@@ -127,8 +105,8 @@ main() {
 
     case "$(uname -s)" in
         Linux) install_linux ;;
-        Darwin) install_mac ;;
-        *) stop "This is for Linux and Mac. On Windows, download the .exe file from https://github.com/$REPO/releases" ;;
+        Darwin) stop "There is no version for Mac yet." ;;
+        *) stop "This is for Linux. On Windows, download the .exe file from https://github.com/$REPO/releases" ;;
     esac
     say "Done. Open $NAME from your apps. If it is open now, close it and open it again."
 }
