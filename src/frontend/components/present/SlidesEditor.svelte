@@ -18,14 +18,13 @@
     import { toggleShowLock } from "../show/showOptions"
     import Reference from "../slide/Reference.svelte"
     import Center from "../system/Center.svelte"
-    import AddOther from "./AddOther.svelte"
+    import AddItems from "./AddItems.svelte"
     import ItemHeader from "./ItemHeader.svelte"
     import { changeSlideItems } from "./itemActions"
     import { changeSlideText } from "./slideActions"
     import { getBackgroundMedia, getSlideBackground, type SlideBackground } from "./slideBackground"
     import SlideItemTools from "./SlideItemTools.svelte"
     import SlidePicker from "./SlidePicker.svelte"
-    import PictureButton from "./PictureButton.svelte"
     import { storeShow } from "./storeShow"
     import TextControls from "./TextControls.svelte"
     import { isTextItem, readTextStyles, type TextChange } from "./textStyles"
@@ -177,8 +176,6 @@
 
     let hideCloudConflict = false
     $: hasCloudConflict = !hideCloudConflict && isActiveShowInUseByCloudUser({ $activeShow, $cloudUsers })
-
-    const BUTTON = "padding: 7px 12px;"
 </script>
 
 <svelte:window on:keydown={keydown} />
@@ -191,12 +188,7 @@
 
 <!-- "editTools" keeps the text and items selected -->
 <div class="tools editTools" class:low={$drawer.height > 40}>
-    <div class="add">
-        <MaterialButton variant="outlined" icon="text" style={BUTTON} disabled={isLocked} on:click={() => add("text")}><T id="present.add_text" /></MaterialButton>
-        <PictureButton disabled={isLocked} on:picked={(e) => add("media", { src: e.detail })}><T id="present.add_picture" /></PictureButton>
-        <MaterialButton variant="outlined" icon="clock" style={BUTTON} disabled={isLocked} on:click={() => add("timer")}><T id="present.add_timer" /></MaterialButton>
-        <AddOther disabled={isLocked} on:add={(e) => add(e.detail.type, e.detail.options)} on:icon={chooseIcon} />
-    </div>
+    <AddItems disabled={isLocked} on:add={(e) => add(e.detail.type, e.detail.options)} on:icon={chooseIcon} />
 
     {#if slide}
         <SlideItemTools {showId} show={currentShow} slideId={ref.id} {index} hasBackground={!!background} {isLocked}>
@@ -251,28 +243,6 @@
         z-index: 10;
         background-color: var(--primary);
         border-bottom: 1px solid var(--primary-lighter);
-    }
-
-    .add {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        padding: 9px 14px 2px;
-    }
-
-    @media screen and (max-width: 1150px) {
-        .add {
-            gap: 4px;
-        }
-        .add > :global(button),
-        .add > :global(.addOther button) {
-            padding-inline: 5px !important;
-            font-size: 0.78em;
-        }
-        .add > :global(button svg),
-        .add > :global(.addOther button svg) {
-            display: none;
-        }
     }
 
     /* the Background tab needs the room, when there is little of it */
