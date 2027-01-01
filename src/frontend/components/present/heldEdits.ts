@@ -64,6 +64,28 @@ export function editTemplates(ids: string[], change: (template: Template, id: st
     if (existing.length) editAll(templates, heldTemplates, existing, change)
 }
 
+/** Changes some items of a template or overlay without a step to undo. The screen keeps the old template while the outputs are locked. */
+export function editTargetItems(type: "template" | "overlay", id: string, indexes: number[], change: (item: any) => void) {
+    const apply = (value: { items: Item[]; modified?: number }) => {
+        if (!value?.items) return
+        indexes.forEach((i) => {
+            const item = value.items[i]
+            if (!item) return
+            change(item)
+            // it's measured again
+            delete item.autoFontSize
+        })
+        value.modified = Date.now()
+    }
+
+    if (type === "template") editTemplates([id], apply)
+    else
+        overlays.update((a) => {
+            apply(a[id])
+            return a
+        })
+}
+
 /** Chooses the template for all scripture. */
 export function editScriptureChoice(templateId: string) {
     const shown = get(shownScripture)

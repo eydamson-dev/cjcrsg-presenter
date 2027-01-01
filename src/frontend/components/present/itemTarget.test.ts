@@ -58,6 +58,11 @@ describe("where the items are", () => {
         expect(locations[2]).toEqual({ page: "none" })
     })
 
+    it("can edit an overlay that is locked to the output", () => {
+        overlays.set({ t: { locked: true, items } })
+        expect(canChangeTarget(overlay)).toBe(true)
+    })
+
     it("stores nothing when it is gone, locked or can only be read", () => {
         const refused = (target: ItemTarget) => {
             expect(canChangeTarget(target)).toBe(false)
@@ -72,8 +77,6 @@ describe("where the items are", () => {
         refused(template)
         refused(overlay)
         mocks.access = {}
-        overlays.set({ t: { locked: true, items } })
-        refused(overlay)
         expect(mocks.history).not.toHaveBeenCalled()
         expect(mocks.store).not.toHaveBeenCalled()
     })

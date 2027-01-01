@@ -31,7 +31,8 @@ export function canChangeTarget(target: ItemTarget) {
 
     const overlay = get(overlays)[target.id]
     const profile = getAccess("overlays")
-    return !!overlay && !overlay.locked && profile.global !== "read" && profile[overlay.category || ""] !== "read"
+    // "overlay.locked" only keeps it on the screen when the others are cleared, it can still be edited
+    return !!overlay && profile.global !== "read" && profile[overlay.category || ""] !== "read"
 }
 
 /** Stores the items of some slides of a show as one step. The caller leaves out the locked ones. */

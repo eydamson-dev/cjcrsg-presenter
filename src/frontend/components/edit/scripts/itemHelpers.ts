@@ -20,6 +20,7 @@ import { getLayoutRef } from "../../helpers/show"
 import { dynamicValueText, getVariableValue, replaceDynamicValues } from "../../helpers/showActions"
 import { _show } from "../../helpers/shows"
 import { getStyles, removeText } from "../../helpers/style"
+import { storeTargetItems } from "../../present/itemTarget"
 import { itemBoxes } from "../values/boxes"
 import { getLikelyPosition } from "./autoPosition"
 import { getItemText, setCaret } from "./textStyle"
@@ -163,8 +164,12 @@ export function addItem(type: ItemType, id: string | null = null, options: any =
         const ref = getLayoutRef()
         const slideId = ref[get(activeEdit).slide!]?.id
         history({ id: "UPDATE", newData: { data: hData, key: "slides", keys: [slideId], subkey: "items", index: hIndex }, oldData: { id: get(activeShow)?.id }, location: { page: "edit", id: "show_key" } })
+    } else if (get(activeEdit).type === "template") {
+        // not "UPDATE", which would change the screen while the outputs are locked
+        const items = index === -1 ? [...currentItems, newData] : (hData as Item[])
+        storeTargetItems({ type: "template", id: get(activeEdit).id! }, items)
     } else {
-        // overlay, template
+        // overlay
         history({ id: "UPDATE", newData: { data: hData, key: "items", index: hIndex }, oldData: { id: get(activeEdit).id }, location: { page: "edit", id: get(activeEdit).type } })
     }
 

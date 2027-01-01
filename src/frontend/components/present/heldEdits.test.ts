@@ -23,7 +23,7 @@ vi.mock("../media/video/videoPlayer", () => ({ VideoPlayer: player }))
 vi.mock("../output/clear", () => ({ clearBackground: vi.fn() }))
 
 import * as stores from "../../stores"
-import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
+import { changeHeldTimer, editMedia, editPlaying, editScriptureChoice, editTargetItems, editTemplates, editTimer, heldMedia, heldPlaying, heldScripture, heldTemplates, heldTimers, releaseHeld, releaseShownAgain, shownMedia, shownScripture, shownTemplates, shownTimers } from "./heldEdits"
 import { editedOutputs, startLiveState } from "./liveState"
 
 const { activeTimers, media, outLocked, outputs, overlays, scriptureSettings, showsCache, styles, templates, timers } = stores as any
@@ -284,6 +284,17 @@ describe("the look of scripture", () => {
         expect(getColors()).toEqual(["newer", "newest"])
         setColor("newer")
         expect(get(heldTemplates)).toEqual({})
+    })
+    it("keeps the old items of a template while its tools change them, but not of an overlay", () => {
+        show([VERSES])
+        templates.update((a: any) => ({ ...a, scripture: { ...a.scripture, items: [{ autoFontSize: 40 }] } }))
+        editTargetItems("template", "scripture", [0, 5], (item) => (item.textFit = "none"))
+        expect((get(shownTemplates) as any).scripture.items).toEqual([{ autoFontSize: 40 }])
+        expect((get(templates) as any).scripture.items).toEqual([{ textFit: "none" }])
+
+        overlays.set({ clock: { items: [{}] } })
+        editTargetItems("overlay", "clock", [0], (item) => (item.textFit = "none"))
+        expect((get(overlays) as any).clock.items).toEqual([{ textFit: "none" }])
     })
     it("waits in a show only when the output has its own template", () => {
         const slide = { id: "john", layout: "all", index: 0 }
