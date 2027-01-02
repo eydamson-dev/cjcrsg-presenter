@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { notesSince, releaseProblem } from "../../../scripts/changelog.mjs"
-import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest } from "./check.mjs"
+import { missingWords, newProblems, readPrettier, readSvelteCheck, readTypes, readVitest, run } from "./check.mjs"
 import { builderText, checkerText, findPart, findWorktree, forReader, newestCopy, parsePlan, parseReport, planProblems, pullToJoin, putPart, readCode, reportProblems, versionProblem, withProgress } from "./plan.mjs"
 
 const PLAN = `---
@@ -326,4 +326,14 @@ test("a pull request raises the version and says what is new", () => {
     assert.match(versionProblem("1.7.1", "1.7.1", CHANGELOG), /must be higher than 1\.7\.1/)
     assert.match(versionProblem("1.8.0", "1.7.1", CHANGELOG), /no lines for 1\.8\.0/)
     assert.match(versionProblem("1.8.0", "1.7.1", ""), /no lines/)
+})
+
+test("a check that exits at once loses no output, also when it is read late", async () => {
+    const script = 'for (let i = 0; i < 5000; i++) process.stdout.write("line " + i + "\\n"); process.stdout.write("COMPLETED"); process.exit(1)'
+    const result = run(tmpdir(), process.execPath, ["-e", script])
+    // as busy as when all checks run: nothing is read while the command writes and exits
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000)
+    const { code, out } = await result
+    assert.equal(code, 1)
+    assert.ok(out.endsWith("line 4999\nCOMPLETED"))
 })

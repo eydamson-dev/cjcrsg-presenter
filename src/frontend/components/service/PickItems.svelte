@@ -411,7 +411,7 @@
         max-width: 100%;
         height: 40px;
         font-weight: bold;
-        color: white;
+        color: var(--secondary-text);
         background-color: var(--secondary);
         border-radius: 50px;
     }

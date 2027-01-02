@@ -4,8 +4,8 @@
 // --app also makes the real build and goes through the app test. Ends with 1 if something is new.
 
 import { execFileSync, spawn } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
@@ -76,16 +76,28 @@ export function missingWords(diff, words) {
 
 const short = (text = "", length = 900) => (text.length > length ? text.slice(0, length) + " ..." : text)
 
-function run(repo, command, args, env = {}) {
+// The output goes to a file, not a pipe: svelte-check exits without waiting for a pipe,
+// so the end is lost when this process is slow to read
+export function run(repo, command, args, env = {}) {
     return new Promise((done) => {
         const { NODE_ENV: _, ...clean } = process.env // svelte-check reports false errors with it
-        const child = spawn(command, args, { cwd: repo, env: { ...clean, FORCE_COLOR: "0", NO_COLOR: "1", ...env } })
-        let out = ""
+        const folder = mkdtempSync(join(tmpdir(), "cjcrsg-check-"))
+        const file = join(folder, "out")
+        const fd = openSync(file, "w")
+        const child = spawn(command, args, { cwd: repo, env: { ...clean, FORCE_COLOR: "0", NO_COLOR: "1", ...env }, stdio: ["pipe", fd, "pipe"] })
+        closeSync(fd)
         let err = ""
-        child.stdout.on("data", (data) => (out += data))
+        let ended = false
+        const end = (code, error = err) => {
+            if (ended) return // "close" also comes after "error"
+            ended = true
+            const out = readFileSync(file, "utf8")
+            rmSync(folder, { recursive: true, force: true })
+            done({ code, out, err: error })
+        }
         child.stderr.on("data", (data) => (err += data))
-        child.on("error", (error) => done({ code: 1, out, err: String(error) }))
-        child.on("close", (code) => done({ code, out, err }))
+        child.on("error", (error) => end(1, String(error)))
+        child.on("close", (code) => end(code))
     })
 }
 
