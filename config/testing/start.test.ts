@@ -202,10 +202,37 @@ test("Launch electron app", async () => {
         await librarySearch.press("Escape")
         await expect(librarySearch).toHaveValue("", { timeout: timeoutMs })
 
+        // The pick window closes with Done, and still with Escape
+        const pickWindow = window.locator(".pickItems")
+        const done = pickWindow.getByRole("button", { name: "Done", exact: true })
+        await window.locator(".addButton").first().click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
+        // taken out and marked again, so the service ends with the same songs
+        const mark = pickWindow.locator(".row", { hasText: "New Test Song" }).locator(".mark")
+        await mark.click({ timeout: timeoutMs })
+        await expect(serviceItems).toHaveCount(1, { timeout: timeoutMs })
+        await mark.click({ timeout: timeoutMs })
+        await expect(serviceItems).toHaveCount(2, { timeout: timeoutMs })
+        await done.click({ timeout: timeoutMs })
+        await expect(pickWindow).toHaveCount(0, { timeout: timeoutMs })
+        await window.locator(".addButton").first().click({ timeout: timeoutMs })
+        await window.locator(".addMenu").getByText("Song", { exact: true }).click({ timeout: timeoutMs })
+        await expect(done).toBeVisible({ timeout: timeoutMs })
+        await window.keyboard.press("Escape")
+        await expect(pickWindow).toHaveCount(0, { timeout: timeoutMs })
+
         // A presentation has its tools in tabs
         await window.locator(".addButton").first().click({ timeout: timeoutMs })
         await window.locator(".addMenu").getByText("Presentation", { exact: true }).click({ timeout: timeoutMs })
-        await window.locator(".pickItems").getByText("New presentation").click({ timeout: timeoutMs })
+        // with none in the service, Done is still at the bottom, level with "New presentation"
+        await expect(done).toBeVisible({ timeout: timeoutMs })
+        await expect(pickWindow.locator(".line")).toHaveCount(0)
+        const bottom = async (button: typeof done) => {
+            const box = (await button.boundingBox())!
+            return Math.round(box.y + box.height)
+        }
+        await expect.poll(async () => (await bottom(done)) - (await bottom(pickWindow.locator("button.new"))), { timeout: timeoutMs }).toBe(0)
+        await pickWindow.getByText("New presentation").click({ timeout: timeoutMs })
         await expect(window.locator(".toolTabs [role=tab]")).toHaveText(["Text", "Item", "Slide", "Filters"], { timeout: timeoutMs })
         await serviceItems.first().click({ timeout: timeoutMs })
         await expect(window.locator(".songTools")).toBeVisible({ timeout: timeoutMs })
