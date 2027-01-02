@@ -278,7 +278,7 @@ export function pullToJoin(open, branch) {
 /** Why the pull request cannot be made yet, or "". Each one raises the version, and says what is new in it. */
 export function versionProblem(version, main, changelog) {
     const how = "Then commit, and start the same command again."
-    if (!isNormalVersion(version) || !isNewer(version, main)) return `The version in package.json is ${version}, and it must be higher than ${main}, the one in main. Raise it in package.json and package-lock.json (fixes: the last number, new things: the middle one), and write its lines in docs/CHANGELOG.md. ${how}`
+    if (!isNormalVersion(version) || !isNewer(version, main)) return `The version in package.json is ${version}, and it must be higher than ${main}, the one in main. Raise it in package.json and package-lock.json (small things — fixes and small features: the last number; big new things: the middle one), and write its lines in docs/CHANGELOG.md. ${how}`
     if (!hasNotes(changelog, version)) return `docs/CHANGELOG.md has no lines for ${version}. Add "## ${version}" with lines that start with "- ". ${how}`
     return ""
 }

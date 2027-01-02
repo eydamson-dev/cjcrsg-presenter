@@ -1,3 +1,7 @@
+## 1.7.2
+
+- "Add to service" has a Done button. It closes the window, like the X and Esc.
+
 ## 1.7.1
 
 - The Linux install script: the icon of the app shows at once, also on a computer where another program keeps a list of icons.

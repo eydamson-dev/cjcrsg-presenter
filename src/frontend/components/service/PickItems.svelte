@@ -172,6 +172,10 @@
                 </div>
             </div>
         {/if}
+
+        <div class="doneWrap">
+            <button class="done" on:click={() => activePopup.set(null)}>{translateText("actions.done", $dictionary)}</button>
+        </div>
     </div>
 </div>
 
@@ -395,5 +399,20 @@
     }
     .more {
         margin-inline-start: 11px;
+    }
+
+    .doneWrap {
+        display: flex;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .done {
+        width: 300px;
+        max-width: 100%;
+        height: 40px;
+        font-weight: bold;
+        color: var(--secondary-text);
+        background-color: var(--secondary);
+        border-radius: 50px;
     }
 </style>

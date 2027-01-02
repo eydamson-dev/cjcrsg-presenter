@@ -123,8 +123,9 @@ node .claude/skills/start-build/app.mjs start     # a hidden copy of the app wit
 - FreeShow has about 200 old type errors, some failing tests and unformatted files. Leave them, and format only the files you change.
 - The hidden copy cannot reach the desktop, the real data or the graphics card (that once crashed the PC): do not start one another way.
   `app.mjs run` goes through steps and makes pictures (`checker.md` has the helpers). One at a time, and `app.mjs stop` at the end.
-- No CI for commits or pull requests. Every pull request raises the version in `package.json` and `package-lock.json` (fixes 1.7.1,
-  new things 1.8.0) and writes its lines in `docs/CHANGELOG.md`. A release, only when the owner asks: `npm run release:tag` on the
+- No CI for commits or pull requests. Every pull request raises the version in `package.json` and `package-lock.json` (small things —
+  fixes and small features: the last number; big new things: the middle one — the owner: "its just a small feature", 2027-01-02) and
+  writes its lines in `docs/CHANGELOG.md`. A release, only when the owner asks: `npm run release:tag` on the
   newest `main` runs the tests, then tags that version. Only a tag, or the button (Actions, Release, "Run workflow", no tests), starts
   GitHub, which builds a draft: `docs/RELEASE.md`. `install.sh` (Linux) and `install.ps1` (Windows) install it. No Mac version yet: no Mac to test on.
 - This is the owner's own fork: no account, signing or store entry of FreeShow in the builds.
